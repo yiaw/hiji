@@ -176,6 +176,38 @@ trailers: merges with them and older merges without them verify
 exactly the same, and the submodule and Git LFS limits described
 under Limitations apply unchanged.
 
+## Sign the merge commit
+
+Pass `--gpg-sign` (or `-S`) to GPG-sign the merge commit with your
+default key, or `--gpg-sign=<key-id>` for a specific key, like a
+manual git merge:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --gpg-sign=<key-id> --json
+git -C ./merged log --show-signature -1
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
+The key id is checked before anything is written: a key with no
+secret key in your gpg keyring is refused with failure code
+`invalid_gpg_key` in `--json` output, and no output folder is
+created. `--dry-run` only validates the key; it does not sign and
+does not prompt for a passphrase. If signing itself fails partway
+(for example a wrong passphrase or a stopped agent), the half-made
+output is cleaned up and the failure code is `gpg_sign_failed`.
+`--no-gpg-sign` turns signing off for this merge even when your git
+config sets `commit.gpgsign=true`; when both flags are given, the
+last one wins, as in git. Without either flag nothing changes: your
+git config decides, exactly as before. In `--json` output the plan
+and the result carry a `gpg_sign` field (`null` with no flag, `true`
+for `--gpg-sign`, the key id string for `--gpg-sign=<key-id>`,
+`false` for `--no-gpg-sign`). Signing flags work with `--dry-run`
+and the merge itself, not with `--verify` (refused with
+`invalid_gpg_sign` before anything is checked); `--verify` on a
+signed merge works as usual and the `Hiji-Source:` trailers are
+unchanged. The submodule and Git LFS limits under Limitations apply
+unchanged.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and

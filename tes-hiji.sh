@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.12.0" ] || gagal "version bukan hiji 0.12.0"
+[ "$("$BIN" --version)" = "hiji 0.13.0" ] || gagal "version bukan hiji 0.13.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -493,5 +493,50 @@ assert [f["code"] for f in d["failures"]] == ["invalid_trailer"], d
 PYEOF4
 "$BIN" --verify "$TMP/hasil-trailer" "$TMP/repo-a" "$TMP/repo-b" --trailer "Rilis=0.12.0" 2>/dev/null \
   && gagal "--trailer bareng --verify teks harusnya gagal"
+
+# --gpg-sign: kunci tes sementara, bukan kunci pengguna
+export GNUPGHOME="$TMP/gnupg"; mkdir -p "$GNUPGHOME"; chmod 700 "$GNUPGHOME"
+gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key \
+  'Tes Hiji <tes@contoh.id>' ed25519 sign never >/dev/null 2>&1 \
+  || gagal "buat kunci gpg tes gagal"
+KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/{print $5; exit}')
+[ -n "$KEYID" ] || gagal "keyid tes kosong"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-gpg" --gpg-sign="$KEYID" --json > "$TMP/out26.json" \
+  || gagal "gabung --gpg-sign harusnya lolos"
+grep -q "\"gpg_sign\":\"$KEYID\"" "$TMP/out26.json" || gagal "gpg_sign keyid tidak tampil di JSON gabung"
+git -C "$TMP/hasil-gpg" cat-file commit HEAD | grep -q '^gpgsig ' \
+  || gagal "commit gabungan tidak bertanda tangan"
+"$BIN" --verify "$TMP/hasil-gpg" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out26b.json" \
+  || gagal "verify hasil bertanda tangan harusnya lolos"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-gpg-dry" --dry-run --json --gpg-sign > "$TMP/out26c.json" \
+  || gagal "dry-run --gpg-sign harusnya lolos"
+grep -q '"gpg_sign":true' "$TMP/out26c.json" || gagal "dry-run gpg_sign bukan true"
+[ ! -e "$TMP/hasil-gpg-dry" ] || gagal "dry-run --gpg-sign menulis output"
+# keyid ngarang: invalid_gpg_key sebelum menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-gpg-buruk" --json --gpg-sign=DEADBEEFDEADBEEF > "$TMP/out26d.json" 2>/dev/null \
+  && gagal "--gpg-sign keyid ngarang harusnya gagal"
+grep -q '"code":"invalid_gpg_key"' "$TMP/out26d.json" || gagal "keyid ngarang tidak berkode invalid_gpg_key"
+[ ! -e "$TMP/hasil-gpg-buruk" ] || gagal "keyid ngarang menulis output"
+# bareng --verify: invalid_gpg_sign sebelum memeriksa apa pun
+"$BIN" --verify "$TMP/tidak-ada-gpg" "$TMP/repo-a" "$TMP/repo-b" --gpg-sign --json > "$TMP/out26e.json" 2>/dev/null \
+  && gagal "--gpg-sign bareng --verify harusnya gagal"
+grep -q '"code":"invalid_gpg_sign"' "$TMP/out26e.json" || gagal "--gpg-sign bareng verify tidak berkode invalid_gpg_sign"
+# --no-gpg-sign mengalahkan config commit.gpgsign=true; flag terakhir menang
+printf '[commit]\n\tgpgsign = true\n[user]\n\tsigningkey = %s\n' "$KEYID" > "$TMP/gitconfig-tes"
+GIT_CONFIG_GLOBAL="$TMP/gitconfig-tes" "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nogpg" \
+  --gpg-sign="$KEYID" --no-gpg-sign --json > "$TMP/out26f.json" \
+  || gagal "gabung --no-gpg-sign harusnya lolos"
+grep -q '"gpg_sign":false' "$TMP/out26f.json" || gagal "gpg_sign bukan false sesudah --no-gpg-sign terakhir"
+git -C "$TMP/hasil-nogpg" cat-file commit HEAD | grep -q '^gpgsig ' \
+  && gagal "--no-gpg-sign kalah lawan config commit.gpgsign"
+# gagal tanda tangan di tengah (gpg.program palsu, masukan Heimdall):
+# output dibersihkan, kode gpg_sign_failed
+printf '[gpg]\n\tprogram = /bin/false\n' > "$TMP/gitconfig-gpg-gagal"
+GIT_CONFIG_GLOBAL="$TMP/gitconfig-gpg-gagal" "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-gpg-gagal" \
+  --gpg-sign="$KEYID" --json > "$TMP/out26g.json" 2>/dev/null \
+  && gagal "tanda tangan gagal di tengah harusnya gagal"
+grep -q '"code":"gpg_sign_failed"' "$TMP/out26g.json" || gagal "gagal tengah tidak berkode gpg_sign_failed"
+[ ! -e "$TMP/hasil-gpg-gagal" ] || gagal "gagal tengah meninggalkan output setengah jadi"
+unset GNUPGHOME
 
 echo "SEMUA TES LULUS"

@@ -23,15 +23,23 @@ struct Args {
     /// Nilai mentah --trailer "kunci=nilai" sesuai urutan flag;
     /// divalidasi di real_main sebelum apa pun diperiksa/ditulis.
     trailers: Vec<String>,
+    /// Tanda tangan commit gabungan: None tanpa flag (perilaku
+    /// lama, config git yang menentukan), Some(None) --gpg-sign,
+    /// Some(Some(keyid)) --gpg-sign=<keyid>; --no-gpg-sign
+    /// disimpan sebagai gpg_sign_off. Flag terakhir yang menang.
+    gpg_sign: Option<Option<String>>,
+    gpg_sign_off: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
   --trailer <key=value>  Custom merge commit trailer, repeatable, written before the Hiji-Source trailers (Hiji- keys are reserved; not with --verify)
+  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
+  --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -50,6 +58,8 @@ fn parse_args() -> Result<Args, String> {
     let mut committer: Option<String> = None;
     let mut date: Option<String> = None;
     let mut trailers: Vec<String> = Vec::new();
+    let mut gpg_sign: Option<Option<String>> = None;
+    let mut gpg_sign_off = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut json = false;
@@ -84,6 +94,16 @@ fn parse_args() -> Result<Args, String> {
             }
             "--trailer" => {
                 trailers.push(it.next().ok_or("waduh, --trailer butuh bentuk kunci=nilai")?)
+            }
+            "--gpg-sign" | "-S" => { gpg_sign = Some(None); gpg_sign_off = false; }
+            "--no-gpg-sign" => { gpg_sign = None; gpg_sign_off = true; }
+            s if s.starts_with("--gpg-sign=") => {
+                gpg_sign = Some(Some(s["--gpg-sign=".len()..].to_string()));
+                gpg_sign_off = false;
+            }
+            s if s.starts_with("-S") && s.len() > 2 => {
+                gpg_sign = Some(Some(s[2..].to_string()));
+                gpg_sign_off = false;
             }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
@@ -166,7 +186,63 @@ fn parse_args() -> Result<Args, String> {
         committer,
         date,
         trailers,
+        gpg_sign,
+        gpg_sign_off,
     })
+}
+
+/// Bentuk JSON rencana tanda tangan, konsisten preseden
+/// author/date/message: null tanpa flag, true --gpg-sign tanpa
+/// keyid, string keyid, false --no-gpg-sign.
+fn gpg_sign_json(args: &Args) -> String {
+    if args.gpg_sign_off {
+        return "false".to_string();
+    }
+    match &args.gpg_sign {
+        None => "null".to_string(),
+        Some(None) => "true".to_string(),
+        Some(Some(key)) => json_str(key),
+    }
+}
+
+/// Keyid --gpg-sign=<keyid> divalidasi sebelum menulis (kontrak
+/// Aegir): bentuk aman saja, lalu kunci rahasianya harus ada di
+/// gpg. Tanpa keyid, kunci bawaan git yang dipakai; kalau
+/// user.signingkey terpasang, kunci itu yang diperiksa. Dry-run
+/// hanya memvalidasi, tidak menandatangani dan tidak memicu
+/// prompt passphrase.
+fn validasi_gpg_sign(args: &Args) -> Result<(), String> {
+    let Some(key_opt) = &args.gpg_sign else { return Ok(()) };
+    let key = match key_opt {
+        Some(k) => {
+            let k = k.trim();
+            if k.is_empty()
+                || k.len() > 128
+                || !k.chars().all(|c| c.is_ascii_alphanumeric() || "._@+-".contains(c))
+            {
+                return Err(format!(
+                    "waduh, keyid --gpg-sign '{k}' bentuknya tidak aman, pakai keyid atau sidik jari kunci gpg kamu"
+                ));
+            }
+            Some(k.to_string())
+        }
+        None => git(&["config", "--get", "user.signingkey"], None)
+            .ok()
+            .filter(|v| !v.trim().is_empty()),
+    };
+    if let Some(key) = key {
+        let ada = Command::new("gpg")
+            .args(["--batch", "--list-secret-keys", "--with-colons", &key])
+            .output()
+            .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).contains("sec:"))
+            .unwrap_or(false);
+        if !ada {
+            return Err(format!(
+                "waduh, kunci rahasia gpg '{key}' tidak ketemu, periksa keyid-nya atau buat kuncinya dulu; belum ada yang kutulis"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Pesan commit gabungan kustom: tidak boleh kosong, dan tidak
@@ -641,6 +717,19 @@ fn kerjakan(
         cmd.push("-p");
         cmd.push(&h.commit);
     }
+    // Tanda tangan commit gabungan: -S[keyid] atau
+    // --no-gpg-sign yang mengalahkan config commit.gpgsign.
+    // Tanpa flag tidak ditambah apa pun, perilaku lama persis.
+    let gpg_arg;
+    if args.gpg_sign_off {
+        cmd.push("--no-gpg-sign");
+    } else if let Some(key_opt) = &args.gpg_sign {
+        gpg_arg = match key_opt {
+            Some(key) => format!("-S{}", key.trim()),
+            None => "-S".to_string(),
+        };
+        cmd.push(&gpg_arg);
+    }
     cmd.push("-m");
     cmd.push(&pesan);
     // Tanpa --author perilaku lama persis (hiji <hiji@localhost>,
@@ -680,10 +769,19 @@ fn kerjakan(
         env_commit.push(("GIT_AUTHOR_DATE", t));
         env_commit.push(("GIT_COMMITTER_DATE", t));
     }
-    let commit_gabung = if args.author.is_some() || args.committer.is_some() || args.date.is_some() {
-        git_env_force(&cmd, Some(output), &env_commit)?
+    let hasil_commit = if args.author.is_some() || args.committer.is_some() || args.date.is_some() {
+        git_env_force(&cmd, Some(output), &env_commit)
     } else {
-        git_env(&cmd, Some(output), &env_commit)?
+        git_env(&cmd, Some(output), &env_commit)
+    };
+    let commit_gabung = match hasil_commit {
+        Ok(c) => c,
+        Err(e) if args.gpg_sign.is_some() => {
+            return Err(format!(
+                "waduh, tanda tangan gpg commit gabungan gagal, output setengah jadi dibersihkan: {e}"
+            ));
+        }
+        Err(e) => return Err(e),
     };
 
     git(&["update-ref", "HEAD", &commit_gabung], Some(output))?;
@@ -710,7 +808,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"gpg_sign\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(&commit_gabung),
             args.message
@@ -730,6 +828,7 @@ fn kerjakan(
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
             trailers_json(trailers),
+            gpg_sign_json(args),
             sumber_json.join(",")
         ));
     }
@@ -867,7 +966,9 @@ fn json_gagal_gabung(output: &Path, kode: &str, pesan: &str) -> String {
 fn gagal_awal(args: &Args, kode: &str, pesan: String) -> String {
     if args.json && args.dry_run {
         json_gagal_dry(&args.output, kode, &pesan)
-    } else if args.json && !args.verify {
+    } else if args.json && args.verify {
+        json_gagal_awal(&args.output, kode, &pesan)
+    } else if args.json {
         json_gagal_gabung(&args.output, kode, &pesan)
     } else {
         pesan
@@ -881,6 +982,8 @@ fn kode_gagal_gabung(pesan: &str) -> &'static str {
         "shallow_source"
     } else if pesan.contains("tidak ada di repo") || pesan.contains("tidak ketemu") {
         "branch_not_found"
+    } else if pesan.contains("tanda tangan gpg") {
+        "gpg_sign_failed"
     } else if pesan.contains("tidak ditemukan atau tidak bisa diakses")
         || pesan.contains("gagal mengambil repo")
     {
@@ -998,7 +1101,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"gpg_sign\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         args.message
             .as_deref()
@@ -1017,6 +1120,7 @@ fn dry_run_json(
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
         trailers_json(trailers),
+            gpg_sign_json(args),
         sumber_json.join(","),
         args.sources.len()
     ))
@@ -1433,6 +1537,22 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    // --gpg-sign/--no-gpg-sign cuma buat gabung/dry-run; bareng
+    // --verify ditolak invalid_gpg_sign sebelum memeriksa apa pun
+    // (Aegir), keyid yang tidak ada invalid_gpg_key sebelum menulis.
+    if args.gpg_sign.is_some() || args.gpg_sign_off {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_gpg_sign",
+                "waduh, --gpg-sign/--no-gpg-sign cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if let Err(e) = validasi_gpg_sign(&args) {
+            return Err(gagal_awal(&args, "invalid_gpg_key", e));
+        }
+    }
+
     // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
     // sebelum apa pun ditulis.
     let mut terlihat: Vec<String> = Vec::new();
@@ -1521,18 +1641,28 @@ fn real_main() -> Result<String, String> {
             Some(c) => format!("\n  committer: {c}"),
             None => String::new(),
         };
+        let gpg_baris = if args.gpg_sign_off {
+            "\n  gpg sign: off (--no-gpg-sign)".to_string()
+        } else {
+            match &args.gpg_sign {
+                Some(Some(k)) => format!("\n  gpg sign: key {k}"),
+                Some(None) => "\n  gpg sign: default key".to_string(),
+                None => String::new(),
+            }
+        };
         let date_baris = match &args.date {
             Some(d) => format!("\n  date   : {d}"),
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
             author_baris,
             committer_baris,
             date_baris,
+            gpg_baris,
         ));
     }
 
