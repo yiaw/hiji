@@ -18,12 +18,14 @@ struct Args {
     json: bool,
     message: Option<String>,
     author: Option<String>,
+    date: Option<String>,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--date <rfc3339>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--date <rfc3339>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
+  --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -39,6 +41,7 @@ fn parse_args() -> Result<Args, String> {
     let mut branch_list: Vec<String> = Vec::new();
     let mut message: Option<String> = None;
     let mut author: Option<String> = None;
+    let mut date: Option<String> = None;
     let mut dry_run = false;
     let mut verify = false;
     let mut json = false;
@@ -64,6 +67,9 @@ fn parse_args() -> Result<Args, String> {
             }
             "--author" => {
                 author = Some(it.next().ok_or("waduh, --author butuh bentuk \"Nama <email>\"")?)
+            }
+            "--date" => {
+                date = Some(it.next().ok_or("waduh, --date butuh tanggal ISO 8601 berzona waktu, mis. 2026-12-27T01:01:00+07:00")?)
             }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
@@ -143,6 +149,7 @@ fn parse_args() -> Result<Args, String> {
         json,
         message,
         author,
+        date,
     })
 }
 
@@ -217,6 +224,85 @@ fn validasi_author(author: &str) -> Result<(String, String), String> {
         return Err(gagal());
     }
     Ok((nama.to_string(), email.to_string()))
+}
+
+
+/// Tanggal commit gabungan dari --date: ISO 8601 lengkap berzona
+/// waktu (putusan Aegir). Tanpa zona hasil beda antar mesin, jadi
+/// ditolak; tanggal kalender tidak ada (30 Februari) dan sebelum
+/// epoch juga ditolak sebelum menulis. Kembalikan (ternormalisasi,
+/// epoch detik, zona git +HHMM). Tanggal masa depan dibiarkan:
+/// git mengizinkan dan bisa disengaja buat tes.
+fn validasi_tanggal(tanggal: &str) -> Result<(String, i64, String), String> {
+    let gagal = || {
+        "waduh, --date bentuknya ISO 8601 berzona waktu, mis. 2026-12-27T01:01:00+07:00 atau 2026-12-26T18:01:00Z".to_string()
+    };
+    let t = tanggal.trim();
+    let b = t.as_bytes();
+    // YYYY-MM-DDTHH:MM:SS lalu Z atau +HH:MM / -HH:MM, persis.
+    if b.len() != 20 && b.len() != 25 {
+        return Err(gagal());
+    }
+    let angka = |i: usize, n: usize| -> Result<i64, String> {
+        let mut v: i64 = 0;
+        for k in 0..n {
+            if !b[i + k].is_ascii_digit() {
+                return Err(gagal());
+            }
+            v = v * 10 + (b[i + k] - b'0') as i64;
+        }
+        Ok(v)
+    };
+    if b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' {
+        return Err(gagal());
+    }
+    let (tahun, bulan, hari) = (angka(0, 4)?, angka(5, 2)?, angka(8, 2)?);
+    let (jam, menit, detik) = (angka(11, 2)?, angka(14, 2)?, angka(17, 2)?);
+    let kabisat = tahun % 4 == 0 && (tahun % 100 != 0 || tahun % 400 == 0);
+    let hari_bulan = [31, if kabisat { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if !(1..=12).contains(&bulan)
+        || hari < 1
+        || hari > hari_bulan[(bulan - 1) as usize]
+        || jam > 23
+        || menit > 59
+        || detik > 59
+    {
+        return Err(gagal());
+    }
+    let (tanda, zh, zm) = if b.len() == 20 {
+        if b[19] != b'Z' {
+            return Err(gagal());
+        }
+        (1i64, 0i64, 0i64)
+    } else {
+        if (b[19] != b'+' && b[19] != b'-') || b[22] != b':' {
+            return Err(gagal());
+        }
+        (if b[19] == b'-' { -1 } else { 1 }, angka(20, 2)?, angka(23, 2)?)
+    };
+    if zh > 23 || zm > 59 {
+        return Err(gagal());
+    }
+    // Hari sejak epoch, algoritma days-from-civil (Howard Hinnant).
+    let y = if bulan <= 2 { tahun - 1 } else { tahun };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (bulan + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + hari - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let hari_epoch = era * 146_097 + doe - 719_468;
+    let epoch = hari_epoch * 86_400 + jam * 3600 + menit * 60 + detik
+        - tanda * (zh * 3600 + zm * 60);
+    if epoch < 0 {
+        return Err("waduh, --date sebelum 1970-01-01T00:00:00Z tidak diterima, timestamp negatif tidak aman lintas alat".to_string());
+    }
+    let zona = format!("{}{:02}{:02}", if tanda < 0 { "-" } else { "+" }, zh, zm);
+    let normal = format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{}{:02}:{:02}",
+        tahun, bulan, hari, jam, menit, detik,
+        if tanda < 0 { "-" } else { "+" }, zh, zm
+    );
+    Ok((normal, epoch, zona))
 }
 
 /// Jalankan git, kembalikan stdout. Error berisi stderr git apa adanya.
@@ -481,31 +567,33 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
     // karena itu pilihan eksplisit user; committer tetap hiji,
     // jujur soal siapa yang membuat commit gabungannya dan
     // membedakannya dari commit biasa user (vonis Hephaestus).
-    let commit_gabung = match &args.author {
-        Some(author) => {
-            let (nama_author, email_author) =
-                validasi_author(author).expect("author sudah divalidasi sebelum menulis");
-            git_env_force(
-                &cmd,
-                Some(output),
-                &[
-                    ("GIT_AUTHOR_NAME", &nama_author),
-                    ("GIT_AUTHOR_EMAIL", &email_author),
-                    ("GIT_COMMITTER_NAME", "hiji"),
-                    ("GIT_COMMITTER_EMAIL", "hiji@localhost"),
-                ],
-            )?
-        }
-        None => git_env(
-            &cmd,
-            Some(output),
-            &[
-                ("GIT_AUTHOR_NAME", "hiji"),
-                ("GIT_AUTHOR_EMAIL", "hiji@localhost"),
-                ("GIT_COMMITTER_NAME", "hiji"),
-                ("GIT_COMMITTER_EMAIL", "hiji@localhost"),
-            ],
-        )?,
+    // --date memasang author date dan committer date sekaligus
+    // (putusan Aegir) supaya gabungan bisa diulang persis; format
+    // internal git "@epoch zona" tidak ambigu. Flag eksplisit
+    // menang lawan environment, sama seperti --author.
+    let tanggal_git = args.date.as_ref().map(|d| {
+        let (_, epoch, zona) =
+            validasi_tanggal(d).expect("tanggal sudah divalidasi sebelum menulis");
+        format!("@{epoch} {zona}")
+    });
+    let (nama_author, email_author) = match &args.author {
+        Some(author) => validasi_author(author).expect("author sudah divalidasi sebelum menulis"),
+        None => ("hiji".to_string(), "hiji@localhost".to_string()),
+    };
+    let mut env_commit: Vec<(&str, &str)> = vec![
+        ("GIT_AUTHOR_NAME", &nama_author),
+        ("GIT_AUTHOR_EMAIL", &email_author),
+        ("GIT_COMMITTER_NAME", "hiji"),
+        ("GIT_COMMITTER_EMAIL", "hiji@localhost"),
+    ];
+    if let Some(t) = &tanggal_git {
+        env_commit.push(("GIT_AUTHOR_DATE", t));
+        env_commit.push(("GIT_COMMITTER_DATE", t));
+    }
+    let commit_gabung = if args.author.is_some() || args.date.is_some() {
+        git_env_force(&cmd, Some(output), &env_commit)?
+    } else {
+        git_env(&cmd, Some(output), &env_commit)?
     };
 
     git(&["update-ref", "HEAD", &commit_gabung], Some(output))?;
@@ -532,7 +620,7 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"date\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(&commit_gabung),
             args.message
@@ -540,6 +628,10 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
             args.author
+                .as_deref()
+                .map(json_str)
+                .unwrap_or_else(|| "null".to_string()),
+            args.date
                 .as_deref()
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
@@ -791,13 +883,17 @@ fn dry_run_json(args: &Args, nama: &[String]) -> Result<String, String> {
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"date\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         args.message
             .as_deref()
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
         args.author
+            .as_deref()
+            .map(json_str)
+            .unwrap_or_else(|| "null".to_string()),
+        args.date
             .as_deref()
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
@@ -1163,6 +1259,23 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    // --date sama seperti --author: cuma gabung/dry-run,
+    // divalidasi dan dinormalkan sebelum apa pun ditulis,
+    // kode invalid_date.
+    if let Some(d) = &args.date {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_date",
+                "waduh, --date cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        match validasi_tanggal(d) {
+            Ok((normal, _, _)) => args.date = Some(normal),
+            Err(e) => return Err(gagal_awal(&args, "invalid_date", e)),
+        }
+    }
+
     // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
     // sebelum apa pun ditulis.
     let mut terlihat: Vec<String> = Vec::new();
@@ -1247,12 +1360,17 @@ fn real_main() -> Result<String, String> {
             Some(a) => format!("\n  author : {a}"),
             None => String::new(),
         };
+        let date_baris = match &args.date {
+            Some(d) => format!("\n  date   : {d}"),
+            None => String::new(),
+        };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
             author_baris,
+            date_baris,
         ));
     }
 
@@ -1339,7 +1457,7 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{baca_trailer, json_escape, nama_default, validasi_author, validasi_pesan};
+    use super::{baca_trailer, json_escape, nama_default, validasi_author, validasi_pesan, validasi_tanggal};
 
     #[test]
     fn nama_dari_url_ssh_dan_https() {
@@ -1372,6 +1490,40 @@ mod tests {
         // menyebut trailer di tengah kalimat bukan baris trailer
         assert!(validasi_pesan("catatan soal Hiji-Source: tetap otomatis").is_ok());
         assert!(validasi_pesan(&"x".repeat(10_001)).is_err());
+    }
+
+    #[test]
+    fn tanggal_validasi() {
+        assert_eq!(
+            validasi_tanggal("1970-01-01T00:00:00Z").unwrap(),
+            ("1970-01-01T00:00:00+00:00".to_string(), 0, "+0000".to_string())
+        );
+        // 2026-12-27T01:01:00+07:00 = 2026-12-26T18:01:00Z
+        assert_eq!(
+            validasi_tanggal("2026-12-27T01:01:00+07:00").unwrap().1,
+            validasi_tanggal("2026-12-26T18:01:00Z").unwrap().1
+        );
+        assert!(validasi_tanggal("2024-02-29T12:00:00Z").is_ok());
+        for buruk in [
+            "",
+            "2026-12-27",
+            "2026-12-27T01:01:00",
+            "2026-02-30T01:01:00Z",
+            "2023-02-29T01:01:00Z",
+            "2026-13-01T01:01:00Z",
+            "2026-12-27T24:01:00Z",
+            "2026-12-27T01:01:60Z",
+            "2026-12-27T01:01:00+0700",
+            "1969-12-31T23:59:59Z",
+            "1970-01-01T00:30:00+01:00",
+            "besok pagi",
+            "2026-12-27T01:01:00+24:00",
+            "2026-12-27 01:01:00+07:00",
+            "2026-12-27t01:01:00z",
+            "2026-12-31T23:59:60+07:00",
+        ] {
+            assert!(validasi_tanggal(buruk).is_err(), "{buruk}");
+        }
     }
 
     #[test]

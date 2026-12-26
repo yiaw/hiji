@@ -100,6 +100,27 @@ itself, not with `--verify`; in `--json` output it appears as an
 `author` field on both the dry-run plan and the merge result (`null`
 when no `--author` was given).
 
+## Merge commit date
+
+Pass `--date` with a full ISO 8601 timestamp including its time zone
+to set both the author date and the committer date of the merge
+commit, so a merge can be repeated exactly:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --date "2026-12-27T01:01:00+07:00"
+hiji ./repo-a ./repo-b ./merged --date "2026-12-26T18:01:00Z" --json
+```
+
+A timestamp without a time zone is refused, because the result would
+depend on the machine that runs the merge; impossible calendar dates
+(such as 30 February) and dates before `1970-01-01T00:00:00Z` are
+refused too, before anything is written, with failure code
+`invalid_date` in `--json` output. Future dates are allowed. Source
+histories keep their original dates untouched. `--date` works with
+`--dry-run` and the merge itself, not with `--verify`; in `--json`
+output it appears as a `date` field (`null` when no `--date` was
+given).
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and

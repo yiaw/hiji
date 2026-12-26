@@ -322,4 +322,34 @@ done
   && gagal "--author bareng --verify harusnya gagal"
 grep -q '"author":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --author harusnya author null"
 
+# 23. --date: tanggal author+committer commit gabungan persis,
+# bentuk rusak/tanpa zona/sebelum epoch ditolak invalid_date
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-date" --dry-run --json --date "2026-12-27T01:01:00+07:00" > "$TMP/out23.json" \
+  || gagal "dry-run --json --date harusnya lolos"
+python3 - "$TMP/out23.json" <<'PYEOF3' || gagal "json dry-run --date isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["date"] == "2026-12-27T01:01:00+07:00", d
+PYEOF3
+[ ! -e "$TMP/hasil-date" ] || gagal "dry-run --date menulis folder output"
+GIT_AUTHOR_DATE="2020-01-01T00:00:00Z" GIT_COMMITTER_DATE="2020-01-01T00:00:00Z" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-date" --json --date "2026-12-27T01:01:00+07:00" > "$TMP/out23b.json" \
+  || gagal "gabung --json --date harusnya lolos"
+grep -q '"date":"2026-12-27T01:01:00+07:00"' "$TMP/out23b.json" || gagal "json gabung --date salah"
+[ "$(git -C "$TMP/hasil-date" log -1 --format='%aI')" = "2026-12-27T01:01:00+07:00" ] \
+  || gagal "author date commit gabungan bukan --date"
+[ "$(git -C "$TMP/hasil-date" log -1 --format='%cI')" = "2026-12-27T01:01:00+07:00" ] \
+  || gagal "committer date commit gabungan bukan --date"
+"$BIN" --verify "$TMP/hasil-date" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out23c.json" \
+  || gagal "verify hasil ber-date harusnya lolos"
+for buruk in "2026-12-27" "2026-12-27T01:01:00" "2026-02-30T01:01:00Z" "1969-12-31T23:59:59Z" "besok"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-date-buruk" --json --date "$buruk" > "$TMP/out23d.json" 2>/dev/null \
+    && gagal "--date rusak harusnya gagal: $buruk"
+  grep -q '"code":"invalid_date"' "$TMP/out23d.json" || gagal "--date rusak tidak berkode invalid_date: $buruk"
+  [ ! -e "$TMP/hasil-date-buruk" ] || gagal "--date rusak menulis folder output: $buruk"
+done
+"$BIN" --verify "$TMP/hasil-date" "$TMP/repo-a" "$TMP/repo-b" --date "2026-12-27T01:01:00+07:00" 2>/dev/null \
+  && gagal "--date bareng --verify harusnya gagal"
+grep -q '"date":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --date harusnya date null"
+
 echo "SEMUA TES LULUS"
