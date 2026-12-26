@@ -208,6 +208,7 @@ fn validasi_nama(nama: &str, label: &str) -> Result<(), String> {
         || nama == ".git"
         || nama.contains('/')
         || nama.contains('\\')
+        || nama.chars().any(|c| c.is_control())
     {
         return Err(format!(
             "waduh, nama folder {label} '{nama}' tidak valid, pakai satu nama folder saja tanpa garis miring"
@@ -264,6 +265,18 @@ fn fetch_repo(
     branch_diminta: &Option<String>,
     label: &str,
 ) -> Result<HasilRepo, String> {
+    // Sumber lokal shallow riwayatnya kepotong; gabung dari situ
+    // tidak bisa membuktikan riwayat utuh, tolak dengan jelas
+    // sebelum fetch (masukan Aegir).
+    if Path::new(repo).is_dir()
+        && git(&["rev-parse", "--is-shallow-repository"], Some(Path::new(repo)))
+            .map(|v| v == "true")
+            .unwrap_or(false)
+    {
+        return Err(format!(
+            "waduh, repo {label} '{repo}' shallow, riwayatnya kepotong; ambil dulu riwayat penuhnya (git fetch --unshallow) baru gabung"
+        ));
+    }
     let branch = tentukan_branch(repo, branch_diminta, label)?;
     let refspec = format!("+refs/heads/{branch}:refs/hiji/{label}");
     git(
@@ -312,10 +325,24 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
         .enumerate()
         .map(|(i, src)| format!("{}: {} (branch {})", nama[i], src.repo, hasil[i].branch))
         .collect();
+    // Trailer catatan sumber: folder, branch, dan sha head tiap
+    // sumber saat digabung. --verify memakai trailer ini sebagai
+    // acuan, jadi sumber yang bergerak sesudah gabung tidak bikin
+    // verify gagal palsu. Folder boleh berisi spasi; pembaca trailer
+    // mengambil sha dan branch dari kanan.
+    let trailer: Vec<String> = (0..args.sources.len())
+        .map(|i| {
+            format!(
+                "Hiji-Source: {} {} {}",
+                nama[i], hasil[i].branch, hasil[i].commit
+            )
+        })
+        .collect();
     let pesan = format!(
-        "Hiji: gabung repo {}\n\n{}",
+        "Hiji: gabung repo {}\n\n{}\n\n{}",
         nama.join(" dan "),
-        daftar.join("\n")
+        daftar.join("\n"),
+        trailer.join("\n")
     );
     let mut cmd: Vec<&str> = vec!["commit-tree", &tree];
     for h in &hasil {
@@ -362,6 +389,41 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
     ))
 }
 
+/// Baca trailer Hiji-Source dari pesan commit: (folder, branch, sha).
+/// Sha dan branch diambil dari kanan supaya folder boleh berisi spasi.
+fn baca_trailer(pesan: &str) -> Vec<(String, String, String)> {
+    // Hanya blok terakhir (footer) yang dibaca; baris mirip trailer
+    // di badan pesan bukan acuan sah (masukan Poseidon).
+    let footer = pesan.rsplit("\n\n").next().unwrap_or("");
+    let mut hasil = Vec::new();
+    for baris in footer.lines() {
+        let Some(sisa) = baris.trim().strip_prefix("Hiji-Source:") else {
+            continue;
+        };
+        let bagian: Vec<&str> = sisa.trim().rsplitn(3, ' ').collect();
+        if bagian.len() == 3
+            && bagian[0].len() >= 7
+            && bagian[0].chars().all(|c| c.is_ascii_hexdigit())
+        {
+            let folder = bagian[2].trim();
+            if folder.is_empty()
+                || folder.contains('/')
+                || folder.contains('\\')
+                || folder == ".."
+                || folder.starts_with('-')
+            {
+                continue;
+            }
+            hasil.push((
+                folder.to_string(),
+                bagian[1].to_string(),
+                bagian[0].to_string(),
+            ));
+        }
+    }
+    hasil
+}
+
 /// Periksa hasil gabungan terhadap sumbernya: commit gabungan berparent
 /// semua head sumber, riwayat tiap sumber terjangkau dari HEAD output,
 /// dan tree folder tiap sumber cocok dengan tree head sumbernya.
@@ -380,85 +442,138 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     let head = git(&["rev-parse", "HEAD^{commit}"], Some(output))
         .map_err(|_| format!("waduh, {} belum punya commit", output.display()))?;
 
-    let mut heads: Vec<String> = Vec::new();
     let mut baris: Vec<String> = Vec::new();
     let mut gagal: Vec<String> = Vec::new();
+
+    // Repo shallow riwayatnya kepotong, bukti utuh tidak bisa diberikan.
+    if git(&["rev-parse", "--is-shallow-repository"], Some(output))
+        .map(|v| v == "true")
+        .unwrap_or(false)
+    {
+        gagal.push("repo output shallow, riwayatnya kepotong".to_string());
+    }
+
+    // Ambil head sumber sekarang (buat info bergerak/tidak dan
+    // sebagai acuan cadangan hasil gabungan lama tanpa trailer).
+    let mut sekarang: Vec<Option<HasilRepo>> = Vec::new();
     for (i, src) in args.sources.iter().enumerate() {
         let repo = normalkan_repo(&src.repo);
-        let label = format!("verify-{}", i + 1);
-        match fetch_repo(output, &repo, &src.branch, &label) {
-            Ok(h) => {
-                // riwayat sumber harus terjangkau dari HEAD output
-                let terjangkau = git(
-                    &["merge-base", "--is-ancestor", &h.commit, &head],
-                    Some(output),
-                )
-                .is_ok();
-                // tree folder di HEAD vs tree head sumber
-                let tree_folder = git(
-                    &["rev-parse", &format!("{head}:{}", nama[i])],
-                    Some(output),
-                );
-                let tree_sumber = git(
-                    &["rev-parse", &format!("{}^{{tree}}", h.commit)],
-                    Some(output),
-                );
-                // tree kosong git: sumber tanpa file memang tidak
-                // menghasilkan folder di output (masukan Hephaestus)
-                const TREE_KOSONG: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-                let status_folder = match (&tree_folder, &tree_sumber) {
-                    (Err(_), Ok(b)) if b == TREE_KOSONG => {
-                        "sumber kosong, folder memang tidak ada".to_string()
-                    }
-                    (Ok(a), Ok(b)) if a == b => "folder cocok persis".to_string(),
-                    (Ok(_), Ok(_)) => {
-                        "folder ada tapi isinya berubah sesudah gabung".to_string()
-                    }
-                    _ => {
-                        gagal.push(format!("folder {}/ tidak ada di output", nama[i]));
-                        "folder TIDAK ADA".to_string()
-                    }
-                };
-                if !terjangkau {
-                    gagal.push(format!(
-                        "riwayat {} tidak terjangkau dari HEAD output",
-                        src.repo
-                    ));
-                }
-                baris.push(format!(
-                    "- {}/ dari {} (branch {}, {} commit): riwayat {}, {}",
-                    nama[i],
-                    src.repo,
-                    h.branch,
-                    h.jumlah_commit,
-                    if terjangkau { "utuh" } else { "TIDAK terjangkau" },
-                    status_folder
-                ));
-                heads.push(h.commit);
-            }
+        match fetch_repo(output, &repo, &src.branch, &format!("verify-{}", i + 1)) {
+            Ok(h) => sekarang.push(Some(h)),
             Err(e) => {
                 gagal.push(format!("sumber {} tidak bisa diambil: {e}", src.repo));
-                heads.push(String::new());
+                sekarang.push(None);
             }
         }
     }
 
-    // commit gabungan: merge commit di riwayat HEAD yang parent-nya
-    // persis semua head sumber
+    // Cari commit gabungan bertrailer Hiji-Source yang foldernya
+    // persis daftar folder sumber, urut. Trailer jadi acuan utama:
+    // sha di trailer adalah head sumber saat digabung.
     let merges = git(&["rev-list", "--merges", &head], Some(output)).unwrap_or_default();
-    let mut ketemu = false;
+    let mut commit_gabung: Option<String> = None;
+    let mut acuan_trailer: Vec<String> = Vec::new();
     for m in merges.lines() {
+        let pesan = git(&["log", "-1", "--format=%B", m], Some(output)).unwrap_or_default();
+        let trailer = baca_trailer(&pesan);
+        if trailer.len() == nama.len()
+            && trailer.iter().enumerate().all(|(i, t)| t.0 == nama[i])
+        {
+            commit_gabung = Some(m.to_string());
+            acuan_trailer = trailer.into_iter().map(|t| t.2).collect();
+            break;
+        }
+    }
+    let pakai_trailer = commit_gabung.is_some();
+    if pakai_trailer {
+        baris.push(
+            "- acuan: trailer Hiji-Source di commit gabungan (head sumber saat digabung)"
+                .to_string(),
+        );
+    }
+
+    let mut acuan: Vec<String> = Vec::new();
+    for (i, src) in args.sources.iter().enumerate() {
+        let Some(h) = &sekarang[i] else {
+            acuan.push(String::new());
+            continue;
+        };
+        let sha = if pakai_trailer {
+            acuan_trailer[i].clone()
+        } else {
+            h.commit.clone()
+        };
+        // sha acuan harus benar-benar ada di repo output; trailer
+        // yang menunjuk objek tidak dikenal = trailer rusak/palsu.
+        if git(&["rev-parse", &format!("{sha}^{{commit}}")], Some(output)).is_err() {
+            gagal.push(format!(
+                "sha acuan {} buat folder {}/ tidak ada di repo output",
+                &sha[..8.min(sha.len())],
+                nama[i]
+            ));
+            acuan.push(sha);
+            continue;
+        }
+        let terjangkau = git(&["merge-base", "--is-ancestor", &sha, &head], Some(output)).is_ok();
+        let tree_folder = git(&["rev-parse", &format!("{head}:{}", nama[i])], Some(output));
+        let tree_sumber = git(&["rev-parse", &format!("{sha}^{{tree}}")], Some(output));
+        const TREE_KOSONG: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+        let status_folder = match (&tree_folder, &tree_sumber) {
+            (Err(_), Ok(b)) if b == TREE_KOSONG => {
+                "sumber kosong, folder memang tidak ada".to_string()
+            }
+            (Ok(a), Ok(b)) if a == b => "folder cocok persis".to_string(),
+            (Ok(_), Ok(_)) => "folder ada tapi isinya berubah sesudah gabung".to_string(),
+            _ => {
+                gagal.push(format!("folder {}/ tidak ada di output", nama[i]));
+                "folder TIDAK ADA".to_string()
+            }
+        };
+        if !terjangkau {
+            gagal.push(format!(
+                "riwayat {} tidak terjangkau dari HEAD output",
+                src.repo
+            ));
+        }
+        let jumlah = git(&["rev-list", "--count", &sha], Some(output))
+            .unwrap_or_else(|_| h.jumlah_commit.clone());
+        let bergerak = if pakai_trailer && h.commit != sha {
+            format!(
+                ", sumber bergerak sejak gabung (head sekarang {})",
+                &h.commit[..8.min(h.commit.len())]
+            )
+        } else {
+            String::new()
+        };
+        baris.push(format!(
+            "- {}/ dari {} (branch {}, {} commit): riwayat {}, {}{}",
+            nama[i],
+            src.repo,
+            h.branch,
+            jumlah,
+            if terjangkau { "utuh" } else { "TIDAK terjangkau" },
+            status_folder,
+            bergerak
+        ));
+        acuan.push(sha);
+    }
+
+    // commit gabungan berparent persis semua sha acuan
+    let mut ketemu = false;
+    let calon: Vec<&str> = match &commit_gabung {
+        Some(m) => vec![m.as_str()],
+        None => merges.lines().collect(),
+    };
+    for m in calon {
         let parents = git(&["rev-list", "--parents", "-n", "1", m], Some(output))
             .unwrap_or_default();
         let daftar: Vec<&str> = parents.split_whitespace().skip(1).collect();
-        if daftar.len() == heads.len()
-            && heads.iter().all(|h| daftar.contains(&h.as_str()))
-        {
+        if daftar.len() == acuan.len() && acuan.iter().all(|h| daftar.contains(&h.as_str())) {
             ketemu = true;
             baris.push(format!(
                 "- commit gabungan {} berparent {} head sumber",
                 &m[..8.min(m.len())],
-                heads.len()
+                acuan.len()
             ));
             break;
         }
@@ -470,7 +585,6 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         );
     }
 
-    // bersihkan ref sementara
     for i in 0..args.sources.len() {
         let _ = git(
             &["update-ref", "-d", &format!("refs/hiji/verify-{}", i + 1)],
@@ -643,7 +757,7 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::nama_default;
+    use super::{baca_trailer, nama_default};
 
     #[test]
     fn nama_dari_url_ssh_dan_https() {
@@ -654,5 +768,27 @@ mod tests {
         assert_eq!(nama_default("https://github.com/org/repo.git/"), "repo");
         assert_eq!(nama_default("https://github.com/org/my.repo_v2"), "my.repo_v2");
         assert_eq!(nama_default("/home/user/proyek/undangi"), "undangi");
+    }
+
+    #[test]
+    fn trailer_folder_boleh_spasi() {
+        let pesan = "Hiji: gabung repo a dan b\n\nHiji-Source: folder saya main 0123456789abcdef0123456789abcdef01234567\nHiji-Source: b fitur/x fedcba9876543210fedcba9876543210fedcba98\n";
+        let t = baca_trailer(pesan);
+        assert_eq!(t.len(), 2);
+        assert_eq!(t[0].0, "folder saya");
+        assert_eq!(t[0].1, "main");
+        assert_eq!(t[1].1, "fitur/x");
+        assert!(baca_trailer("tidak ada trailer").is_empty());
+        // trailer di badan pesan, bukan footer: bukan acuan
+        assert!(baca_trailer(
+            "judul\n\nHiji-Source: a main 0123456789abcdef0123456789abcdef01234567\n\nparagraf penutup"
+        )
+        .is_empty());
+        // folder kabur ditolak
+        assert!(baca_trailer(
+            "judul\n\nHiji-Source: ../a main 0123456789abcdef0123456789abcdef01234567"
+        )
+        .is_empty());
+        assert!(baca_trailer("Hiji-Source: a main bukanhex!").is_empty());
     }
 }

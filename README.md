@@ -35,6 +35,15 @@ parents are exactly the source heads. The exit code is non-zero when
 anything is missing, so it can gate a script or CI step. Temporary
 refs used during verification are removed afterwards.
 
+The merge commit records where it came from: one
+`Hiji-Source: <folder> <branch> <head-sha>` trailer per source.
+Verify uses those trailers as its reference, so a source repository
+that moved on after the merge is reported as moved instead of
+failing the check, and a trailer pointing at an object that is not
+in the output fails. Merges made before trailers existed are
+checked against the current source heads, as before. A shallow
+output repository fails verification, because its history is cut.
+
 ## Features
 
 - Sources can be local paths or git URLs.
@@ -46,6 +55,17 @@ refs used during verification are removed afterwards.
 - Source repositories are not modified.
 - The tool never pushes on its own. It prints a summary and the manual push steps at the end.
 - `--verify` proves a merged output against its sources: merge-commit parents, reachable histories, and folder trees, with a non-zero exit code on any gap.
+- The merge commit carries a `Hiji-Source:` trailer per source (folder, branch, head at merge time), so `--verify` stays accurate after the sources move on.
+
+## If a source is a shallow clone
+
+Hiji refuses shallow sources, because a cut history cannot prove a
+complete merge. Deepen the clone first, then merge again:
+
+```bash
+git -C <source-repo> fetch --unshallow
+hiji <source-repo> <other-repo> <output-folder>
+```
 
 ## Installation
 

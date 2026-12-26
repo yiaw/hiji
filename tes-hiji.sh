@@ -132,4 +132,25 @@ cd "$TMP/hasil-berubah" && git add -A && git -c user.name=tes -c user.email=tes@
   || gagal "verify folder berubah harusnya tetap lolos"
 grep -q "berubah sesudah gabung" "$TMP/out15.txt" || gagal "verify tidak melaporkan folder berubah"
 
+# 16. trailer catatan sumber: ada di commit gabungan, dan verify
+# tetap lolos walau sumber bergerak sesudah gabung (acuan trailer)
+git -C "$TMP/hasil" log -1 --format=%B | grep -q "^Hiji-Source: repo-a main [0-9a-f]\{40\}$" \
+  || gagal "trailer Hiji-Source repo-a tidak ada di commit gabungan"
+cp -r "$TMP/repo-a" "$TMP/repo-a-bergerak"
+cd "$TMP/repo-a-bergerak" && echo "commit baru" >> isi.txt \
+  && git add -A && git -c user.name=tes -c user.email=tes@localhost commit -qm "bergerak sesudah gabung"
+"$BIN" --verify "$TMP/hasil" "$TMP/repo-a-bergerak" "$TMP/repo-b" --nama repo-a --nama repo-b --branch main --branch fitur > "$TMP/out16.txt" \
+  || gagal "verify sesudah sumber bergerak harusnya tetap lolos"
+grep -q "sumber bergerak sejak gabung" "$TMP/out16.txt" \
+  || gagal "verify tidak melaporkan sumber bergerak"
+grep -q "trailer Hiji-Source" "$TMP/out16.txt" \
+  || gagal "verify tidak menyebut acuan trailer"
+
+# 17. sumber shallow ditolak jelas, output tidak tertinggal
+git clone -q --depth 1 "file://$TMP/repo-a" "$TMP/repo-a-shallow"
+"$BIN" "$TMP/repo-a-shallow" "$TMP/repo-b" "$TMP/hasil-shallow" > "$TMP/out17.txt" 2>&1 \
+  && gagal "sumber shallow harusnya ditolak"
+grep -q "shallow" "$TMP/out17.txt" || gagal "penolakan shallow tidak dijelaskan"
+[ ! -e "$TMP/hasil-shallow" ] || gagal "output shallow tertinggal"
+
 echo "SEMUA TES LULUS"
