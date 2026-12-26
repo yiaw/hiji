@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Skrip tes gabung-repo (bagian tes: Kratos, dirakit koordinator dari spesifikasinya).
+# Skrip tes Hiji (bagian tes: Kratos, dirakit koordinator dari spesifikasinya).
 set -u
-BIN="${1:-./target/release/gabung-repo}"
+BIN="${1:-./target/release/hiji}"
 BIN="$(cd "$(dirname "$BIN")" && pwd)/$(basename "$BIN")"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -56,5 +56,12 @@ JUMLAH="$(find "$TMP/hasil-bentrok" -maxdepth 1 -mindepth 1 -type d ! -name .git
 # 5. repo sumber tidak berubah
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] || gagal "repo A berubah"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] || gagal "repo B berubah"
+
+# 6. nama Hiji di help dan version, dry-run tidak menulis
+"$BIN" --help | grep -q "Usage: hiji" || gagal "help tidak menyebut hiji"
+"$BIN" --version | grep -q "^hiji " || gagal "version tidak menyebut hiji"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-dry" --dry-run > /dev/null \
+  || gagal "dry-run exit bukan nol"
+[ ! -e "$TMP/hasil-dry" ] || gagal "dry-run menulis folder output"
 
 echo "SEMUA TES LULUS"

@@ -16,7 +16,7 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: gabung-repo <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run]\n\nMerge two git repositories into one, preserving both commit histories.\nEach source lands in its own folder inside the output repository.\n\nOptions:\n  --nama-a <folder>    Folder name for repo A (default: repo name)\n  --nama-b <folder>    Folder name for repo B (default: repo name)\n  --branch-a <branch>  Branch of repo A (default: its main branch)\n  --branch-b <branch>  Branch of repo B (default: its main branch)\n  --dry-run            Print the merge plan and exit without writing anything\n  -h, --help           Show this help"
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run]\n\nMerge two git repositories into one, preserving both commit histories.\nEach source lands in its own folder inside the output repository.\n\nOptions:\n  --nama-a <folder>    Folder name for repo A (default: repo name)\n  --nama-b <folder>    Folder name for repo B (default: repo name)\n  --branch-a <branch>  Branch of repo A (default: its main branch)\n  --branch-b <branch>  Branch of repo B (default: its main branch)\n  --dry-run            Print the merge plan and exit without writing anything\n  --version            Show version\n  -h, --help           Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -31,6 +31,7 @@ fn parse_args() -> Result<Args, String> {
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--help" | "-h" => return Err(usage().to_string()),
+            "--version" => return Err(format!("hiji {}", env!("CARGO_PKG_VERSION"))),
             "--nama-a" => nama_a = Some(it.next().ok_or("waduh, --nama-a butuh nama folder")?),
             "--nama-b" => nama_b = Some(it.next().ok_or("waduh, --nama-b butuh nama folder")?),
             "--branch-a" => branch_a = Some(it.next().ok_or("waduh, --branch-a butuh nama branch")?),
@@ -191,13 +192,13 @@ fn fetch_repo(
     label: &str,
 ) -> Result<HasilRepo, String> {
     let branch = tentukan_branch(repo, branch_diminta, label)?;
-    let refspec = format!("+refs/heads/{branch}:refs/gabung/{label}");
+    let refspec = format!("+refs/heads/{branch}:refs/hiji/{label}");
     git(
         &["fetch", "--quiet", "--no-tags", repo, &refspec],
         Some(output),
     )
     .map_err(|e| format!("waduh, gagal mengambil repo {label} '{repo}': {e}"))?;
-    let refname = format!("refs/gabung/{label}^{{commit}}");
+    let refname = format!("refs/hiji/{label}^{{commit}}");
     let commit = git(&["rev-parse", &refname], Some(output))?;
     let jumlah = git(&["rev-list", "--count", &commit], Some(output))?;
     Ok(HasilRepo {
@@ -232,7 +233,7 @@ fn kerjakan(args: &Args, nama_a: &str, nama_b: &str) -> Result<String, String> {
     // Commit gabungan berparent head A dan head B, jadi riwayat
     // kedua repo tetap bisa ditelusuri dari commit ini.
     let pesan = format!(
-        "Gabung repo {nama_a} dan {nama_b}\n\n{nama_a}: {} (branch {})\n{nama_b}: {} (branch {})",
+        "Hiji: gabung repo {nama_a} dan {nama_b}\n\n{nama_a}: {} (branch {})\n{nama_b}: {} (branch {})",
         args.repo_a, a.branch, args.repo_b, b.branch
     );
     let commit_gabung = git_env(
@@ -248,10 +249,10 @@ fn kerjakan(args: &Args, nama_a: &str, nama_b: &str) -> Result<String, String> {
         ],
         Some(output),
         &[
-            ("GIT_AUTHOR_NAME", "gabung-repo"),
-            ("GIT_AUTHOR_EMAIL", "gabung-repo@localhost"),
-            ("GIT_COMMITTER_NAME", "gabung-repo"),
-            ("GIT_COMMITTER_EMAIL", "gabung-repo@localhost"),
+            ("GIT_AUTHOR_NAME", "hiji"),
+            ("GIT_AUTHOR_EMAIL", "hiji@localhost"),
+            ("GIT_COMMITTER_NAME", "hiji"),
+            ("GIT_COMMITTER_EMAIL", "hiji@localhost"),
         ],
     )?;
 
@@ -385,7 +386,7 @@ fn main() -> ExitCode {
             println!("{ringkasan}");
             ExitCode::SUCCESS
         }
-        Err(e) if e.starts_with("Usage:") => {
+        Err(e) if e.starts_with("Usage:") || e.starts_with("hiji ") => {
             println!("{e}");
             ExitCode::SUCCESS
         }

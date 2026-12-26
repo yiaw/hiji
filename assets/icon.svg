@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Hiji logo: two repositories merging into a plus sign">
+  <rect width="256" height="256" rx="56" fill="#15181c"/>
+  <!-- two repositories, top corners -->
+  <rect x="30" y="30" width="52" height="46" rx="10" fill="none" stroke="#f2ede4" stroke-width="10"/>
+  <rect x="174" y="30" width="52" height="46" rx="10" fill="none" stroke="#e4572e" stroke-width="10"/>
+  <!-- the plus: repo A (cream) + repo B (orange) become one -->
+  <path d="M108 78h40v50h50v40h-50v58h-40v-58H58v-40h50z" fill="#f2ede4"/>
+  <path d="M128 78h20v50h50v40h-50v58h-20z" fill="#e4572e"/>
+</svg>
