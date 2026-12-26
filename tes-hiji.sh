@@ -378,4 +378,120 @@ done
   && gagal "--committer bareng --verify harusnya gagal"
 grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --committer harusnya committer null"
 
+# 25. --trailer: trailer kustom berulang urut di JSON dry-run+gabung,
+# tertulis sebelum blok Hiji-Source, kunci Hiji- palsu dan bentuk
+# rusak ditolak invalid_trailer sebelum menulis, bareng --verify
+# ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
+# bertrailer dan hasil lama sama-sama lolos
+[ "$("$BIN" --version)" = "hiji 0.12.0" ] || gagal "version bukan hiji 0.12.0"
+grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
+  --trailer "Rilis=0.12.0" \
+  --trailer "Co-authored-by=Sinta <sinta@example.com>" \
+  --trailer "Co-authored-by=Bima <bima@example.com>" \
+  --trailer "Catatan=a=b" > "$TMP/out25.json" \
+  || gagal "dry-run --json --trailer harusnya lolos"
+python3 - "$TMP/out25.json" <<'PYEOF4' || gagal "json dry-run --trailer isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True, d
+assert d["trailers"] == [
+    {"key": "Rilis", "value": "0.12.0"},
+    {"key": "Co-authored-by", "value": "Sinta <sinta@example.com>"},
+    {"key": "Co-authored-by", "value": "Bima <bima@example.com>"},
+    {"key": "Catatan", "value": "a=b"},
+], d
+PYEOF4
+[ ! -e "$TMP/hasil-trailer" ] || gagal "dry-run --trailer menulis folder output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --json \
+  --trailer "Rilis=0.12.0" \
+  --trailer "Co-authored-by=Sinta <sinta@example.com>" \
+  --trailer "Co-authored-by=Bima <bima@example.com>" \
+  --trailer "Catatan=a=b" > "$TMP/out25b.json" \
+  || gagal "gabung --json --trailer harusnya lolos"
+python3 - "$TMP/out25b.json" <<'PYEOF4' || gagal "json gabung --trailer isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and len(d["merge_commit"]) == 40, d
+assert [t["key"] for t in d["trailers"]] == ["Rilis", "Co-authored-by", "Co-authored-by", "Catatan"], d
+assert d["trailers"][0] == {"key": "Rilis", "value": "0.12.0"}, d
+PYEOF4
+git -C "$TMP/hasil-trailer" log -1 --format=%B > "$TMP/pesan-trailer.txt"
+python3 - "$TMP/pesan-trailer.txt" <<'PYEOF4' || gagal "trailer kustom tidak urut sebelum Hiji-Source di commit gabungan"
+import sys
+baris = [l for l in open(sys.argv[1]).read().splitlines() if l.strip()]
+kustom = ["Rilis: 0.12.0",
+          "Co-authored-by: Sinta <sinta@example.com>",
+          "Co-authored-by: Bima <bima@example.com>",
+          "Catatan: a=b"]
+posisi = [baris.index(k) for k in kustom]
+assert posisi == sorted(posisi), baris
+hiji = [i for i, l in enumerate(baris) if l.startswith("Hiji-Source: ")]
+assert len(hiji) == 2 and max(posisi) < min(hiji), baris
+assert hiji == [len(baris) - 2, len(baris) - 1], baris
+PYEOF4
+"$BIN" --verify "$TMP/hasil-trailer" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out25c.json" \
+  || gagal "verify hasil bertrailer kustom harusnya lolos"
+grep -q '"ok":true' "$TMP/out25c.json" || gagal "verify bertrailer tidak ok"
+"$BIN" --verify "$TMP/hasil-json-gabung" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out25d.json" \
+  || gagal "verify hasil lama tanpa trailer kustom harusnya lolos"
+grep -q '"ok":true' "$TMP/out25d.json" || gagal "verify hasil lama tidak ok"
+# tanpa --trailer, trailers [] di JSON gabung dan dry-run lama
+grep -q '"trailers":\[\]' "$TMP/out19d.json" || gagal "gabung --json tanpa --trailer harusnya trailers []"
+grep -q '"trailers":\[\]' "$TMP/out20.json" || gagal "dry-run --json tanpa --trailer harusnya trailers []"
+# teks tanpa --json tetap ringkasan lama
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer-teks" --trailer "Rilis=0.12.0" > "$TMP/out25e.txt" \
+  || gagal "gabung teks --trailer harusnya lolos"
+grep -q "beres, repo gabungan jadi" "$TMP/out25e.txt" || gagal "ringkasan teks --trailer berubah"
+grep -q "trailers" "$TMP/out25e.txt" && gagal "ringkasan teks --trailer memuat field JSON"
+# bentuk rusak: semua invalid_trailer, satu objek JSON, tanpa output
+KUNCI_PANJANG=$(printf 'K%.0s' $(seq 1 65))
+NILAI_PANJANG=$(printf 'x%.0s' $(seq 1 513))
+for buruk in "Hiji-Source=palsu" "hiji-source=palsu" "HIJI-APA-SAJA=palsu" \
+  "tanpa-sama-dengan" "=nilai" "1Kunci=nilai" "-Kunci=nilai" \
+  "Kunci_rusak=nilai" "Kunci=" "Kunci= nilai" \
+  "$KUNCI_PANJANG=nilai" "Kunci=$NILAI_PANJANG" \
+  $'Kunci=nilai\nbaris-baru' $'Kunci=nilai\x01'; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer-buruk" --json --trailer "$buruk" > "$TMP/out25f.json" 2>/dev/null \
+    && gagal "--trailer rusak harusnya gagal: $buruk"
+  python3 - "$TMP/out25f.json" <<'PYEOF4' || gagal "--trailer rusak tidak satu objek JSON invalid_trailer"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is False, d
+assert [f["code"] for f in d["failures"]] == ["invalid_trailer"], d
+PYEOF4
+  [ ! -e "$TMP/hasil-trailer-buruk" ] || gagal "--trailer rusak menulis folder output: $buruk"
+done
+# lewat batas jumlah dan total
+ARGS_BANYAK=()
+for i in $(seq 1 17); do ARGS_BANYAK+=(--trailer "Kunci$i=nilai"); done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer-buruk" --json "${ARGS_BANYAK[@]}" > "$TMP/out25g.json" 2>/dev/null \
+  && gagal "17 trailer harusnya gagal"
+grep -q '"code":"invalid_trailer"' "$TMP/out25g.json" || gagal "17 trailer tidak berkode invalid_trailer"
+[ ! -e "$TMP/hasil-trailer-buruk" ] || gagal "17 trailer menulis folder output"
+NILAI_510=$(printf 'x%.0s' $(seq 1 510))
+ARGS_TOTAL=()
+for i in $(seq 1 9); do ARGS_TOTAL+=(--trailer "K=$NILAI_510"); done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer-buruk" --json "${ARGS_TOTAL[@]}" > "$TMP/out25h.json" 2>/dev/null \
+  && gagal "total trailer lewat 4096 harusnya gagal"
+grep -q '"code":"invalid_trailer"' "$TMP/out25h.json" || gagal "total trailer lewat batas tidak berkode invalid_trailer"
+[ ! -e "$TMP/hasil-trailer-buruk" ] || gagal "total trailer lewat batas menulis folder output"
+# dry-run --json trailer palsu juga invalid_trailer tanpa output
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer-buruk" --dry-run --json --trailer "Hiji-Source=palsu" > "$TMP/out25i.json" 2>/dev/null \
+  && gagal "dry-run --trailer palsu harusnya gagal"
+grep -q '"code":"invalid_trailer"' "$TMP/out25i.json" || gagal "dry-run trailer palsu tidak berkode invalid_trailer"
+[ ! -e "$TMP/hasil-trailer-buruk" ] || gagal "dry-run trailer palsu menulis folder output"
+# bareng --verify ditolak invalid_trailer sebelum memeriksa apa pun:
+# output tidak ada pun kodenya invalid_trailer, bukan output_missing
+"$BIN" --verify "$TMP/tidak-ada-trailer" "$TMP/repo-a" "$TMP/repo-b" --trailer "Rilis=0.12.0" --json > "$TMP/out25j.json" 2>/dev/null \
+  && gagal "--trailer bareng --verify harusnya gagal"
+python3 - "$TMP/out25j.json" <<'PYEOF4' || gagal "--trailer bareng --verify tidak satu objek JSON invalid_trailer"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is False, d
+assert [f["code"] for f in d["failures"]] == ["invalid_trailer"], d
+PYEOF4
+"$BIN" --verify "$TMP/hasil-trailer" "$TMP/repo-a" "$TMP/repo-b" --trailer "Rilis=0.12.0" 2>/dev/null \
+  && gagal "--trailer bareng --verify teks harusnya gagal"
+
 echo "SEMUA TES LULUS"

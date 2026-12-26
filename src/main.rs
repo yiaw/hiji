@@ -20,14 +20,18 @@ struct Args {
     author: Option<String>,
     committer: Option<String>,
     date: Option<String>,
+    /// Nilai mentah --trailer "kunci=nilai" sesuai urutan flag;
+    /// divalidasi di real_main sebelum apa pun diperiksa/ditulis.
+    trailers: Vec<String>,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
+  --trailer <key=value>  Custom merge commit trailer, repeatable, written before the Hiji-Source trailers (Hiji- keys are reserved; not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -45,6 +49,7 @@ fn parse_args() -> Result<Args, String> {
     let mut author: Option<String> = None;
     let mut committer: Option<String> = None;
     let mut date: Option<String> = None;
+    let mut trailers: Vec<String> = Vec::new();
     let mut dry_run = false;
     let mut verify = false;
     let mut json = false;
@@ -76,6 +81,9 @@ fn parse_args() -> Result<Args, String> {
             }
             "--date" => {
                 date = Some(it.next().ok_or("waduh, --date butuh tanggal ISO 8601 berzona waktu, mis. 2026-12-27T01:01:00+07:00")?)
+            }
+            "--trailer" => {
+                trailers.push(it.next().ok_or("waduh, --trailer butuh bentuk kunci=nilai")?)
             }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
@@ -157,6 +165,7 @@ fn parse_args() -> Result<Args, String> {
         author,
         committer,
         date,
+        trailers,
     })
 }
 
@@ -309,6 +318,65 @@ fn validasi_tanggal(tanggal: &str) -> Result<(String, i64, String), String> {
         if tanda < 0 { "-" } else { "+" }, zh, zm
     );
     Ok((normal, epoch, zona))
+}
+
+/// Trailer kustom commit gabungan dari --trailer kunci=nilai
+/// berulang (kontrak kepala Aegir + core Loki/Gefjun). Urutan dan
+/// kunci dobel dipertahankan (Co-authored-by memang lazim berulang),
+/// tapi namespace Hiji- kapitalisasi apa pun dicadangkan buat
+/// trailer internal, termasuk Hiji-Source palsu. Kunci: huruf awal,
+/// lalu huruf/angka/strip, maks 64 karakter. Nilai: tidak kosong,
+/// tanpa newline/karakter kontrol, tidak diawali spasi, maks 512
+/// karakter, boleh berisi sama-dengan. Maks 16 trailer dan total
+/// panjang semua nilai flag maks 4096 karakter. Semua pelanggaran
+/// ditolak sebelum apa pun ditulis; pesan error tidak menggemakan
+/// masukan user supaya karakter kontrol tidak ikut bocor ke output.
+fn validasi_trailer(mentah: &[String]) -> Result<Vec<(String, String)>, String> {
+    if mentah.len() > 16 {
+        return Err("waduh, --trailer maks 16 trailer".to_string());
+    }
+    if mentah.iter().map(|t| t.chars().count()).sum::<usize>() > 4096 {
+        return Err(
+            "waduh, total semua --trailer kepanjangan, maks 4096 karakter".to_string(),
+        );
+    }
+    let mut hasil = Vec::with_capacity(mentah.len());
+    for t in mentah {
+        let Some((kunci, nilai)) = t.split_once('=') else {
+            return Err(
+                "waduh, --trailer bentuknya kunci=nilai, mis. --trailer \"Rilis=0.12.0\""
+                    .to_string(),
+            );
+        };
+        if kunci.to_ascii_lowercase().starts_with("hiji-") {
+            return Err(
+                "waduh, kunci --trailer berawalan Hiji- dicadangkan buat trailer internal hiji"
+                    .to_string(),
+            );
+        }
+        let mut karakter = kunci.chars();
+        let kunci_sah = kunci.chars().count() <= 64
+            && karakter.next().is_some_and(|c| c.is_ascii_alphabetic())
+            && karakter.all(|c| c.is_ascii_alphanumeric() || c == '-');
+        if !kunci_sah {
+            return Err(
+                "waduh, kunci --trailer harus diawali huruf, lalu huruf/angka/strip saja, maks 64 karakter"
+                    .to_string(),
+            );
+        }
+        if nilai.is_empty()
+            || nilai.chars().count() > 512
+            || nilai.starts_with(' ')
+            || nilai.chars().any(|c| c.is_control())
+        {
+            return Err(
+                "waduh, nilai --trailer tidak boleh kosong, diawali spasi, atau berisi newline/karakter kontrol, maks 512 karakter"
+                    .to_string(),
+            );
+        }
+        hasil.push((kunci.to_string(), nilai.to_string()));
+    }
+    Ok(hasil)
 }
 
 /// Jalankan git, kembalikan stdout. Error berisi stderr git apa adanya.
@@ -506,7 +574,11 @@ fn fetch_repo(
     })
 }
 
-fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
+fn kerjakan(
+    args: &Args,
+    nama: &[String],
+    trailers: &[(String, String)],
+) -> Result<String, String> {
     let output = &args.output;
 
     git(&["init", "--quiet", &output.to_string_lossy()], None)?;
@@ -554,12 +626,16 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
         Some(m) => m.clone(),
         None => format!("Hiji: gabung repo {}", nama.join(" dan ")),
     };
-    let pesan = format!(
-        "{}\n\n{}\n\n{}",
-        judul,
-        daftar.join("\n"),
-        trailer.join("\n")
-    );
+    // Trailer kustom user ditulis "Kunci: nilai" sebelum blok
+    // Hiji-Source, jadi trailer internal selalu terakhir dan
+    // tetap satu blok footer; pembaca trailer verify hanya
+    // mengambil baris Hiji-Source, trailer kustom diabaikan.
+    let mut footer: Vec<String> = trailers
+        .iter()
+        .map(|(kunci, nilai)| format!("{kunci}: {nilai}"))
+        .collect();
+    footer.extend(trailer);
+    let pesan = format!("{}\n\n{}\n\n{}", judul, daftar.join("\n"), footer.join("\n"));
     let mut cmd: Vec<&str> = vec!["commit-tree", &tree];
     for h in &hasil {
         cmd.push("-p");
@@ -634,7 +710,7 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(&commit_gabung),
             args.message
@@ -653,6 +729,7 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
                 .as_deref()
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
+            trailers_json(trailers),
             sumber_json.join(",")
         ));
     }
@@ -737,6 +814,22 @@ fn json_str(s: &str) -> String {
     format!("\"{}\"", json_escape(s))
 }
 
+/// Field "trailers" buat JSON dry-run dan gabung: urutan sama
+/// seperti flag, kunci dobel dipertahankan, tanpa flag "[]".
+fn trailers_json(trailers: &[(String, String)]) -> String {
+    let isi: Vec<String> = trailers
+        .iter()
+        .map(|(kunci, nilai)| {
+            format!(
+                "{{\"key\":{},\"value\":{}}}",
+                json_str(kunci),
+                json_str(nilai)
+            )
+        })
+        .collect();
+    format!("[{}]", isi.join(","))
+}
+
 /// Satu objek JSON buat kegagalan sebelum verify sempat jalan,
 /// supaya stdout tetap JSON murni buat script/CI.
 fn json_gagal_awal(output: &Path, kode: &str, pesan: &str) -> String {
@@ -801,7 +894,11 @@ fn kode_gagal_gabung(pesan: &str) -> &'static str {
 /// commit lokal) dan periksa output, tanpa menulis apa pun.
 /// Jumlah commit sumber remote null: tidak ada fetch di dry-run,
 /// jadi angkanya memang tidak diketahui, bukan ditebak.
-fn dry_run_json(args: &Args, nama: &[String]) -> Result<String, String> {
+fn dry_run_json(
+    args: &Args,
+    nama: &[String],
+    trailers: &[(String, String)],
+) -> Result<String, String> {
     let output = &args.output;
     if output.exists() && !output.is_dir() {
         let pesan = format!(
@@ -901,7 +998,7 @@ fn dry_run_json(args: &Args, nama: &[String]) -> Result<String, String> {
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         args.message
             .as_deref()
@@ -919,6 +1016,7 @@ fn dry_run_json(args: &Args, nama: &[String]) -> Result<String, String> {
             .as_deref()
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
+        trailers_json(trailers),
         sumber_json.join(","),
         args.sources.len()
     ))
@@ -1248,6 +1346,26 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
 
+    // --trailer cuma buat gabung/dry-run; bareng --verify ditolak
+    // invalid_trailer sebelum memeriksa apa pun (output/sumber
+    // belum disentuh), dan semua pelanggaran format juga gagal
+    // sebelum menulis apa pun. Dengan --json kegagalannya satu
+    // objek bersih berkode invalid_trailer, termasuk mode verify.
+    let trailers = if args.verify && !args.trailers.is_empty() {
+        let pesan =
+            "waduh, --trailer cuma buat gabung atau --dry-run, bukan --verify".to_string();
+        return Err(if args.json {
+            json_gagal_awal(&args.output, "invalid_trailer", &pesan)
+        } else {
+            pesan
+        });
+    } else {
+        match validasi_trailer(&args.trailers) {
+            Ok(t) => t,
+            Err(e) => return Err(gagal_awal(&args, "invalid_trailer", e)),
+        }
+    };
+
     // --message cuma buat gabung/dry-run; pesannya divalidasi
     // sebelum apa pun ditulis, kegagalan JSON berkode
     // invalid_message (masukan Aegir).
@@ -1374,7 +1492,7 @@ fn real_main() -> Result<String, String> {
 
     if args.dry_run {
         if args.json {
-            return dry_run_json(&args, &nama);
+            return dry_run_json(&args, &nama, &trailers);
         }
         let baris: Vec<String> = args
             .sources
@@ -1461,7 +1579,7 @@ fn real_main() -> Result<String, String> {
         true
     };
 
-    match kerjakan(&args, &nama) {
+    match kerjakan(&args, &nama, &trailers) {
         Ok(ringkasan) => Ok(ringkasan),
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
@@ -1501,7 +1619,10 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{baca_trailer, json_escape, nama_default, validasi_identitas, validasi_pesan, validasi_tanggal};
+    use super::{
+        baca_trailer, json_escape, nama_default, trailers_json, validasi_identitas,
+        validasi_pesan, validasi_tanggal, validasi_trailer,
+    };
 
     #[test]
     fn nama_dari_url_ssh_dan_https() {
@@ -1601,6 +1722,82 @@ mod tests {
     }
 
     #[test]
+    fn trailer_kustom_validasi() {
+        let mentah = |daftar: &[&str]| {
+            daftar.iter().map(|s| s.to_string()).collect::<Vec<_>>()
+        };
+        // urutan dan kunci dobel dipertahankan, nilai boleh berisi =
+        assert_eq!(
+            validasi_trailer(&mentah(&[
+                "Rilis=0.12.0",
+                "Co-authored-by=Sinta <sinta@example.com>",
+                "Co-authored-by=Bima <bima@example.com>",
+                "Catatan=a=b",
+            ]))
+            .unwrap(),
+            vec![
+                ("Rilis".to_string(), "0.12.0".to_string()),
+                (
+                    "Co-authored-by".to_string(),
+                    "Sinta <sinta@example.com>".to_string()
+                ),
+                (
+                    "Co-authored-by".to_string(),
+                    "Bima <bima@example.com>".to_string()
+                ),
+                ("Catatan".to_string(), "a=b".to_string()),
+            ]
+        );
+        assert_eq!(validasi_trailer(&[]).unwrap(), Vec::new());
+        assert_eq!(trailers_json(&[]), "[]");
+        assert_eq!(
+            trailers_json(&[("Rilis".to_string(), "0.12.0".to_string())]),
+            "[{\"key\":\"Rilis\",\"value\":\"0.12.0\"}]"
+        );
+        // batas persis masih sah: kunci 64, nilai 512, 16 trailer,
+        // total 4096 (8 x "K=" + 510 karakter = 8 x 512)
+        assert!(validasi_trailer(&mentah(&[&format!("{}=nilai", "K".repeat(64))])).is_ok());
+        assert!(validasi_trailer(&mentah(&[&format!("Kunci={}", "x".repeat(512))])).is_ok());
+        let enam_belas: Vec<String> = (1..=16).map(|i| format!("Kunci{i}=nilai")).collect();
+        assert!(validasi_trailer(&enam_belas).is_ok());
+        let total_pas: Vec<String> = (0..8).map(|_| format!("K={}", "x".repeat(510))).collect();
+        assert!(validasi_trailer(&total_pas).is_ok());
+        let mut total_lewat = total_pas.clone();
+        total_lewat[0].push('x');
+        assert!(validasi_trailer(&total_lewat).is_err());
+        let tujuh_belas: Vec<String> = (1..=17).map(|i| format!("Kunci{i}=nilai")).collect();
+        assert!(validasi_trailer(&tujuh_belas).is_err());
+        for buruk in [
+            "tanpa-sama-dengan",
+            "=nilai",
+            "1Kunci=nilai",
+            "-Kunci=nilai",
+            "Kunci_rusak=nilai",
+            "Kunci rusak=nilai",
+            "Kunci=",
+            "Kunci= nilai",
+            "Kunci=nilai\nbaris-baru",
+            "Kunci=nilai\rbaris",
+            "Kunci=nilai\tbukan-spasi",
+            "Kunci=nilai\u{1}",
+            // namespace Hiji- kapitalisasi apa pun dicadangkan
+            "Hiji-Source=palsu",
+            "hiji-source=palsu",
+            "HIJI-APA-SAJA=palsu",
+            "HiJi-X=palsu",
+        ] {
+            assert!(
+                validasi_trailer(&mentah(&[buruk])).is_err(),
+                "{buruk:?}"
+            );
+        }
+        assert!(validasi_trailer(&mentah(&[&format!("{}=nilai", "K".repeat(65))])).is_err());
+        assert!(validasi_trailer(&mentah(&[&format!("Kunci={}", "x".repeat(513))])).is_err());
+        // satu yang rusak di antara yang sah tetap menggagalkan semua
+        assert!(validasi_trailer(&mentah(&["Rilis=0.12.0", "Hiji-Source=palsu"])).is_err());
+    }
+
+    #[test]
     fn trailer_folder_boleh_spasi() {
         let pesan = "Hiji: gabung repo a dan b\n\nHiji-Source: folder saya main 0123456789abcdef0123456789abcdef01234567\nHiji-Source: b fitur/x fedcba9876543210fedcba9876543210fedcba98\n";
         let t = baca_trailer(pesan);
@@ -1620,5 +1817,11 @@ mod tests {
         )
         .is_empty());
         assert!(baca_trailer("Hiji-Source: a main bukanhex!").is_empty());
+        // trailer kustom sebelum blok Hiji-Source diabaikan verify
+        let dengan_kustom = "Hiji: gabung repo a dan b\n\nRilis: 0.12.0\nCo-authored-by: Sinta <sinta@example.com>\nHiji-Source: a main 0123456789abcdef0123456789abcdef01234567\nHiji-Source: b main fedcba9876543210fedcba9876543210fedcba98\n";
+        let t = baca_trailer(dengan_kustom);
+        assert_eq!(t.len(), 2);
+        assert_eq!(t[0].0, "a");
+        assert_eq!(t[1].0, "b");
     }
 }

@@ -142,6 +142,40 @@ histories keep their original dates untouched. `--date` works with
 output it appears as a `date` field (`null` when no `--date` was
 given).
 
+## Custom merge trailers
+
+Pass `--trailer key=value` (repeatable) to add your own trailers to
+the merge commit, like a manual git merge:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --trailer "Rilis=0.12.0" --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
+Each trailer is written as `Key: value` in the merge commit footer,
+before the `Hiji-Source:` block, so the internal source trailers
+stay last. Order is preserved and duplicate keys are allowed, so
+repeated `Co-authored-by=...` trailers work as usual. Keys start
+with an ASCII letter, then ASCII letters, digits, or `-`, at most
+64 characters;
+keys starting with `Hiji-` in any capitalization (including
+`Hiji-Source`) are reserved for hiji's own record and are refused.
+Values must be non-empty, must not start with a space or contain
+newlines or control characters, and may contain `=`; at most 512
+characters per value, 16 trailers, and 4096 characters across all
+`--trailer` values combined. Any violation is refused before
+anything is written, with failure code `invalid_trailer` in
+`--json` output. `--trailer` works with `--dry-run` and the merge
+itself, not with `--verify` (that combination is refused with
+`invalid_trailer` before anything is checked). In `--json` output
+the trailers appear as a `trailers` list of `{"key": ..., "value":
+...}` objects, in flag order, on both the dry-run plan and the
+merge result (`[]` when no `--trailer` was given); without
+`--json` the text output is unchanged. `--verify` ignores custom
+trailers: merges with them and older merges without them verify
+exactly the same, and the submodule and Git LFS limits described
+under Limitations apply unchanged.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -218,6 +252,7 @@ output repository fails verification, because its history is cut.
 - The tool never pushes on its own. It prints a summary and the manual push steps at the end.
 - `--verify` proves a merged output against its sources: merge-commit parents, reachable histories, and folder trees, with a non-zero exit code on any gap. `--verify --json` prints the same verdict as one JSON object with coded failures, for scripts and CI. `--dry-run --json` resolves the plan (branch, head, local commit counts) and checks the output folder without writing anything, as one JSON object with coded failures. A merge with `--json` reports the merge commit and per-source heads as one JSON object, with coded failures instead of text.
 - The merge commit carries a `Hiji-Source:` trailer per source (folder, branch, head at merge time), so `--verify` stays accurate after the sources move on.
+- Custom merge commit trailers can be added with repeatable `--trailer key=value` (duplicate keys allowed, `Hiji-` keys reserved); they are written before the `Hiji-Source:` block and ignored by `--verify`.
 
 ## If a source is a shallow clone
 
