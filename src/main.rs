@@ -18,13 +18,15 @@ struct Args {
     json: bool,
     message: Option<String>,
     author: Option<String>,
+    committer: Option<String>,
     date: Option<String>,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--date <rfc3339>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--date <rfc3339>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
+  --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
@@ -41,6 +43,7 @@ fn parse_args() -> Result<Args, String> {
     let mut branch_list: Vec<String> = Vec::new();
     let mut message: Option<String> = None;
     let mut author: Option<String> = None;
+    let mut committer: Option<String> = None;
     let mut date: Option<String> = None;
     let mut dry_run = false;
     let mut verify = false;
@@ -67,6 +70,9 @@ fn parse_args() -> Result<Args, String> {
             }
             "--author" => {
                 author = Some(it.next().ok_or("waduh, --author butuh bentuk \"Nama <email>\"")?)
+            }
+            "--committer" => {
+                committer = Some(it.next().ok_or("waduh, --committer butuh bentuk \"Nama <email>\"")?)
             }
             "--date" => {
                 date = Some(it.next().ok_or("waduh, --date butuh tanggal ISO 8601 berzona waktu, mis. 2026-12-27T01:01:00+07:00")?)
@@ -149,6 +155,7 @@ fn parse_args() -> Result<Args, String> {
         json,
         message,
         author,
+        committer,
         date,
     })
 }
@@ -185,11 +192,10 @@ fn validasi_pesan(pesan: &str) -> Result<String, String> {
 /// karakter kontrol nyasar, kepanjangan. Nama unicode dan email
 /// plus-addressing sah; domain tanpa titik (a@localhost) juga sah,
 /// sama seperti git sendiri.
-fn validasi_author(author: &str) -> Result<(String, String), String> {
-    let bersih = author.trim();
+fn validasi_identitas(flag: &str, nilai: &str) -> Result<(String, String), String> {
+    let bersih = nilai.trim();
     let gagal = || {
-        "waduh, --author bentuknya \"Nama <email>\", mis. --author \"Nama Kamu <kamu@example.com>\""
-            .to_string()
+        format!("waduh, {flag} bentuknya \"Nama <email>\", mis. {flag} \"Nama Kamu <kamu@example.com>\"")
     };
     let Some((nama, sisa)) = bersih.split_once('<') else {
         return Err(gagal());
@@ -577,20 +583,28 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
         format!("@{epoch} {zona}")
     });
     let (nama_author, email_author) = match &args.author {
-        Some(author) => validasi_author(author).expect("author sudah divalidasi sebelum menulis"),
+        Some(author) => validasi_identitas("--author", author).expect("author sudah divalidasi sebelum menulis"),
+        None => ("hiji".to_string(), "hiji@localhost".to_string()),
+    };
+    // --committer sama: eksplisit menang lawan environment dan
+    // config lokal buat committer saja, author tidak ikut berubah.
+    // Tanpa flag committer tetap hiji <hiji@localhost> perilaku lama.
+    let (nama_committer, email_committer) = match &args.committer {
+        Some(committer) => validasi_identitas("--committer", committer)
+            .expect("committer sudah divalidasi sebelum menulis"),
         None => ("hiji".to_string(), "hiji@localhost".to_string()),
     };
     let mut env_commit: Vec<(&str, &str)> = vec![
         ("GIT_AUTHOR_NAME", &nama_author),
         ("GIT_AUTHOR_EMAIL", &email_author),
-        ("GIT_COMMITTER_NAME", "hiji"),
-        ("GIT_COMMITTER_EMAIL", "hiji@localhost"),
+        ("GIT_COMMITTER_NAME", &nama_committer),
+        ("GIT_COMMITTER_EMAIL", &email_committer),
     ];
     if let Some(t) = &tanggal_git {
         env_commit.push(("GIT_AUTHOR_DATE", t));
         env_commit.push(("GIT_COMMITTER_DATE", t));
     }
-    let commit_gabung = if args.author.is_some() || args.date.is_some() {
+    let commit_gabung = if args.author.is_some() || args.committer.is_some() || args.date.is_some() {
         git_env_force(&cmd, Some(output), &env_commit)?
     } else {
         git_env(&cmd, Some(output), &env_commit)?
@@ -620,7 +634,7 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"date\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(&commit_gabung),
             args.message
@@ -628,6 +642,10 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
             args.author
+                .as_deref()
+                .map(json_str)
+                .unwrap_or_else(|| "null".to_string()),
+            args.committer
                 .as_deref()
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
@@ -883,13 +901,17 @@ fn dry_run_json(args: &Args, nama: &[String]) -> Result<String, String> {
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"date\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         args.message
             .as_deref()
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
         args.author
+            .as_deref()
+            .map(json_str)
+            .unwrap_or_else(|| "null".to_string()),
+        args.committer
             .as_deref()
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
@@ -1253,9 +1275,26 @@ fn real_main() -> Result<String, String> {
                 "waduh, --author cuma buat gabung atau --dry-run, bukan --verify".to_string(),
             ));
         }
-        match validasi_author(a) {
+        match validasi_identitas("--author", a) {
             Ok((nama, email)) => args.author = Some(format!("{nama} <{email}>")),
             Err(e) => return Err(gagal_awal(&args, "invalid_author", e)),
+        }
+    }
+
+    // --committer sama seperti --author: cuma gabung/dry-run,
+    // divalidasi dan dinormalkan sebelum apa pun ditulis,
+    // kode invalid_committer.
+    if let Some(c) = &args.committer {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_committer",
+                "waduh, --committer cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        match validasi_identitas("--committer", c) {
+            Ok((nama, email)) => args.committer = Some(format!("{nama} <{email}>")),
+            Err(e) => return Err(gagal_awal(&args, "invalid_committer", e)),
         }
     }
 
@@ -1360,16 +1399,21 @@ fn real_main() -> Result<String, String> {
             Some(a) => format!("\n  author : {a}"),
             None => String::new(),
         };
+        let committer_baris = match &args.committer {
+            Some(c) => format!("\n  committer: {c}"),
+            None => String::new(),
+        };
         let date_baris = match &args.date {
             Some(d) => format!("\n  date   : {d}"),
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
             author_baris,
+            committer_baris,
             date_baris,
         ));
     }
@@ -1457,7 +1501,7 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{baca_trailer, json_escape, nama_default, validasi_author, validasi_pesan, validasi_tanggal};
+    use super::{baca_trailer, json_escape, nama_default, validasi_identitas, validasi_pesan, validasi_tanggal};
 
     #[test]
     fn nama_dari_url_ssh_dan_https() {
@@ -1529,14 +1573,14 @@ mod tests {
     #[test]
     fn author_validasi() {
         assert_eq!(
-            validasi_author("Nama Kamu <kamu@example.com>").unwrap(),
+            validasi_identitas("--author", "Nama Kamu <kamu@example.com>").unwrap(),
             ("Nama Kamu".to_string(), "kamu@example.com".to_string())
         );
         assert_eq!(
-            validasi_author("  Sinta \u{1f338} <sinta+rilis@sub.example.co.id>  ").unwrap().1,
+            validasi_identitas("--committer", "  Sinta \u{1f338} <sinta+rilis@sub.example.co.id>  ").unwrap().1,
             "sinta+rilis@sub.example.co.id"
         );
-        assert!(validasi_author("Hiji <hiji@localhost>").is_ok());
+        assert!(validasi_identitas("--author", "Hiji <hiji@localhost>").is_ok());
         for buruk in [
             "",
             "Nama Kamu",
@@ -1552,7 +1596,7 @@ mod tests {
             "Nama\nBaru <kamu@example.com>",
             "Nama <kamu@example.com",
         ] {
-            assert!(validasi_author(buruk).is_err(), "{buruk}");
+            assert!(validasi_identitas("--committer", buruk).is_err(), "{buruk}");
         }
     }
 

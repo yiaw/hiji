@@ -100,6 +100,27 @@ itself, not with `--verify`; in `--json` output it appears as an
 `author` field on both the dry-run plan and the merge result (`null`
 when no `--author` was given).
 
+## Merge commit committer
+
+By default the merge commit is committed by `hiji <hiji@localhost>`.
+Pass `--committer "Name <email>"` to record your own committer
+instead, for example a release bot, like a manual git merge:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --committer "Release Bot <release@example.com>"
+hiji ./repo-a ./repo-b ./merged --author "Your Name <you@example.com>" --committer "Release Bot <release@example.com>" --json
+```
+
+The explicit flag wins over `GIT_COMMITTER_NAME` /
+`GIT_COMMITTER_EMAIL` in your shell environment, and the author is
+not changed by it: `--author` and `--committer` are independent.
+A malformed value is refused before anything is written, with
+failure code `invalid_committer` in `--json` output. `--committer`
+works with `--dry-run` and the merge itself, not with `--verify`;
+in `--json` output it appears as a `committer` field on both the
+dry-run plan and the merge result (`null` when no `--committer`
+was given).
+
 ## Merge commit date
 
 Pass `--date` with a full ISO 8601 timestamp including its time zone

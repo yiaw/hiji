@@ -352,4 +352,30 @@ done
   && gagal "--date bareng --verify harusnya gagal"
 grep -q '"date":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --date harusnya date null"
 
+# 24. --committer: committer commit gabungan, flag menang lawan
+# environment, author tidak ikut berubah, rusak ditolak sebelum menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-committer" --dry-run --json --committer "Rilis Bot <rilis@example.com>" > "$TMP/out24.json" \
+  || gagal "dry-run --json --committer harusnya lolos"
+grep -q '"committer":"Rilis Bot <rilis@example.com>"' "$TMP/out24.json" || gagal "json dry-run --committer salah"
+[ ! -e "$TMP/hasil-committer" ] || gagal "dry-run --committer menulis folder output"
+GIT_COMMITTER_NAME="Env Bot" GIT_COMMITTER_EMAIL="env@example.com" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-committer" --json --author "Penulis <penulis@example.com>" --committer "Rilis Bot <rilis@example.com>" > "$TMP/out24b.json" \
+  || gagal "gabung --json --committer harusnya lolos"
+grep -q '"committer":"Rilis Bot <rilis@example.com>"' "$TMP/out24b.json" || gagal "json gabung --committer salah"
+[ "$(git -C "$TMP/hasil-committer" log -1 --format='%cn <%ce>')" = "Rilis Bot <rilis@example.com>" ] \
+  || gagal "committer commit gabungan bukan --committer"
+[ "$(git -C "$TMP/hasil-committer" log -1 --format='%an <%ae>')" = "Penulis <penulis@example.com>" ] \
+  || gagal "--committer mengubah author"
+"$BIN" --verify "$TMP/hasil-committer" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out24c.json" \
+  || gagal "verify hasil ber-committer harusnya lolos"
+for buruk in "Rilis Bot" "<rilis@example.com>" "Rilis <bukan-email>" "Rilis <a@b@c.com>"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-committer-buruk" --json --committer "$buruk" > "$TMP/out24d.json" 2>/dev/null \
+    && gagal "--committer rusak harusnya gagal: $buruk"
+  grep -q '"code":"invalid_committer"' "$TMP/out24d.json" || gagal "--committer rusak tidak berkode invalid_committer: $buruk"
+  [ ! -e "$TMP/hasil-committer-buruk" ] || gagal "--committer rusak menulis folder output: $buruk"
+done
+"$BIN" --verify "$TMP/hasil-committer" "$TMP/repo-a" "$TMP/repo-b" --committer "Rilis <rilis@example.com>" 2>/dev/null \
+  && gagal "--committer bareng --verify harusnya gagal"
+grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --committer harusnya committer null"
+
 echo "SEMUA TES LULUS"
