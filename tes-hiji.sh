@@ -153,4 +153,17 @@ git clone -q --depth 1 "file://$TMP/repo-a" "$TMP/repo-a-shallow"
 grep -q "shallow" "$TMP/out17.txt" || gagal "penolakan shallow tidak dijelaskan"
 [ ! -e "$TMP/hasil-shallow" ] || gagal "output shallow tertinggal"
 
+# 18. verify: objek rusak ketahuan fsck, verify gagal menyebut integritas
+cp -r "$TMP/hasil" "$TMP/hasil-objek-rusak"
+HEAD_SHA=$(git -C "$TMP/hasil-objek-rusak" rev-parse 'HEAD^{tree}')
+OBJ="$TMP/hasil-objek-rusak/.git/objects/${HEAD_SHA%${HEAD_SHA#??}}/${HEAD_SHA#??}"
+[ -f "$OBJ" ] || gagal "objek commit gabungan tidak loose, tes fsck tidak bisa jalan"
+chmod u+w "$OBJ"
+printf 'rusak' > "$OBJ"
+"$BIN" --verify "$TMP/hasil-objek-rusak" "$TMP/repo-a" "$TMP/repo-b" --branch main --branch fitur > "$TMP/out18.txt" 2>&1 \
+  && gagal "verify objek rusak harusnya gagal"
+grep -q "integritas objek gagal" "$TMP/out18.txt" || gagal "verify objek rusak tidak menyebut integritas"
+# dan hasil sehat melaporkan fsck lolos
+grep -q "git fsck --full lolos" "$TMP/out12.txt" || gagal "verify sehat tidak melaporkan fsck lolos"
+
 echo "SEMUA TES LULUS"

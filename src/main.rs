@@ -592,6 +592,29 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         );
     }
 
+    // Integritas objek: riwayat yang terjangkau belum tentu utuh
+    // kalau objeknya rusak atau hilang di disk. fsck --full
+    // memeriksa hash dan keterhubungan semua objek; dangling
+    // (objek lepas yang memang wajar sesudah fetch/rebase) tidak
+    // dilaporkan dan tidak menggagalkan. Dijalankan sesudah ref
+    // sementara verify dibersihkan supaya ref itu tidak ikut
+    // menutupi objek yang sebenarnya tidak terjangkau.
+    // --no-reflogs: reflog ref sementara yang sudah dibersihkan
+    // tidak boleh menggagalkan repo yang sebenarnya sehat.
+    match git(
+        &["fsck", "--full", "--no-progress", "--no-dangling", "--no-reflogs"],
+        Some(output),
+    ) {
+        Ok(_) => baris.push("- integritas objek: git fsck --full lolos".to_string()),
+        Err(e) => {
+            let ringkas: Vec<&str> = e.lines().take(5).collect();
+            gagal.push(format!(
+                "integritas objek gagal (git fsck --full): {}",
+                ringkas.join("; ")
+            ));
+        }
+    }
+
     if gagal.is_empty() {
         Ok(format!(
             "verify lolos, {} utuh terhadap {} sumber\n{}",

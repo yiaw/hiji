@@ -31,7 +31,13 @@ source history is reachable from the output HEAD, and whether the
 source folder matches the source tree exactly or changed after the
 merge (changed folders are reported, not failed; an empty source
 legitimately has no folder). It also looks for the merge commit whose
-parents are exactly the source heads. The exit code is non-zero when
+parents are exactly the source heads, and runs `git fsck --full` on
+the output so corrupt or missing objects fail verification instead
+of passing on reachable history alone (dangling objects, which are
+normal after fetches, do not fail it). Passing verify means the
+merged histories, folders, and Git objects are intact; it does not
+cover submodule contents or Git LFS objects, which live outside
+the repository (see Limitations). The exit code is non-zero when
 anything is missing, so it can gate a script or CI step. Temporary
 refs used during verification are removed afterwards.
 
@@ -69,7 +75,15 @@ hiji <source-repo> <other-repo> <output-folder>
 
 ## Installation
 
-Requirements: a Rust toolchain and `git` on your PATH.
+Prebuilt binaries for Linux (x86_64), macOS (Apple Silicon), and
+Windows (x86_64) are attached to each
+[GitHub release](https://github.com/yiaw/hiji/releases), together
+with a `SHA256SUMS.txt` file. Download the archive for your
+platform, check it against the checksum file, unpack it, and run
+`hiji --version` to confirm the binary works. `git` still needs to
+be installed and on your PATH.
+
+Or build from source with a Rust toolchain:
 
 ```bash
 cargo build --release
