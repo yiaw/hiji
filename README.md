@@ -41,6 +41,27 @@ the repository (see Limitations). The exit code is non-zero when
 anything is missing, so it can gate a script or CI step. Temporary
 refs used during verification are removed afterwards.
 
+For scripts and CI, add `--json` to `--verify` to get one JSON
+object on stdout instead of text: `ok`, the `output`, whether the
+reference was the merge trailers or the current source heads, the
+merge commit, fsck integrity, one entry per source (folder, repo,
+branch, commit, commit count, reachable, folder status
+`match`/`changed`/`missing`/`empty`, whether the source moved, and
+per-source status), and `failures` with stable machine-readable
+codes such as `folder_missing`, `history_unreachable`,
+`merge_commit_not_found`, `fsck_failed`, `output_shallow`,
+`trailer_unknown_object`, and `source_unavailable`. An empty source
+is reported as status `empty`, not a failure. The exit code is the
+same as text mode, and failures before verification can even start
+(missing output, not a repository) still print one JSON object.
+Message text and field order are not part of the contract; unknown
+fields should be ignored. `--json` only applies to `--verify` for
+now; merge and `--dry-run` output is human text, do not parse it.
+
+```bash
+hiji --verify ./merged ./repo-a ./repo-b --json | jq -e '.ok == true'
+```
+
 The merge commit records where it came from: one
 `Hiji-Source: <folder> <branch> <head-sha>` trailer per source.
 Verify uses those trailers as its reference, so a source repository
@@ -60,7 +81,7 @@ output repository fails verification, because its history is cut.
 - An output folder that already has content is refused, never overwritten.
 - Source repositories are not modified.
 - The tool never pushes on its own. It prints a summary and the manual push steps at the end.
-- `--verify` proves a merged output against its sources: merge-commit parents, reachable histories, and folder trees, with a non-zero exit code on any gap.
+- `--verify` proves a merged output against its sources: merge-commit parents, reachable histories, and folder trees, with a non-zero exit code on any gap. `--verify --json` prints the same verdict as one JSON object with coded failures, for scripts and CI.
 - The merge commit carries a `Hiji-Source:` trailer per source (folder, branch, head at merge time), so `--verify` stays accurate after the sources move on.
 
 ## If a source is a shallow clone

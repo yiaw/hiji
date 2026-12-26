@@ -15,12 +15,13 @@ struct Args {
     output: PathBuf,
     dry_run: bool,
     verify: bool,
+    json: bool,
 }
 
 fn usage() -> &'static str {
     "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--dry-run]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]...\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --dry-run              Print the merge plan and exit without writing anything
-  --verify               Check a merged output against its sources and exit\n  --version              Show version\n  -h, --help             Show this help"
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --dry-run              Print the merge plan and exit without writing anything
+  --verify               Check a merged output against its sources and exit\n  --json                 With --verify: print one JSON object instead of text\n  --version              Show version\n  -h, --help             Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -34,6 +35,7 @@ fn parse_args() -> Result<Args, String> {
     let mut branch_list: Vec<String> = Vec::new();
     let mut dry_run = false;
     let mut verify = false;
+    let mut json = false;
 
     let mut it = env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -53,6 +55,7 @@ fn parse_args() -> Result<Args, String> {
             "--branch" => branch_list.push(it.next().ok_or("waduh, --branch butuh nama branch")?),
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
+            "--json" => json = true,
             s if s.starts_with("--") => return Err(format!("waduh, opsi {s} tidak dikenal\n{}", usage())),
             _ => pos.push(arg),
         }
@@ -125,6 +128,7 @@ fn parse_args() -> Result<Args, String> {
         output,
         dry_run,
         verify,
+        json,
     })
 }
 
@@ -424,6 +428,39 @@ fn baca_trailer(pesan: &str) -> Vec<(String, String, String)> {
     hasil
 }
 
+
+/// Escape string buat JSON tanpa dependensi tambahan.
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn json_str(s: &str) -> String {
+    format!("\"{}\"", json_escape(s))
+}
+
+/// Satu objek JSON buat kegagalan sebelum verify sempat jalan,
+/// supaya stdout tetap JSON murni buat script/CI.
+fn json_gagal_awal(output: &Path, kode: &str, pesan: &str) -> String {
+    format!(
+        "{{\"ok\":false,\"output\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        json_str(&output.display().to_string()),
+        json_str(kode),
+        json_str(pesan)
+    )
+}
+
 /// Periksa hasil gabungan terhadap sumbernya: commit gabungan berparent
 /// semua head sumber, riwayat tiap sumber terjangkau dari HEAD output,
 /// dan tree folder tiap sumber cocok dengan tree head sumbernya.
@@ -432,25 +469,46 @@ fn baca_trailer(pesan: &str) -> Vec<(String, String, String)> {
 fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     let output = &args.output;
     if !output.is_dir() {
-        return Err(format!(
+        let pesan = format!(
             "waduh, folder output {} tidak ada, tidak ada yang bisa diverifikasi",
             output.display()
-        ));
+        );
+        return Err(if args.json {
+            json_gagal_awal(output, "output_missing", &pesan)
+        } else {
+            pesan
+        });
     }
-    git(&["rev-parse", "--git-dir"], Some(output))
-        .map_err(|_| format!("waduh, {} bukan repo git", output.display()))?;
-    let head = git(&["rev-parse", "HEAD^{commit}"], Some(output))
-        .map_err(|_| format!("waduh, {} belum punya commit", output.display()))?;
+    if git(&["rev-parse", "--git-dir"], Some(output)).is_err() {
+        let pesan = format!("waduh, {} bukan repo git", output.display());
+        return Err(if args.json {
+            json_gagal_awal(output, "output_not_repo", &pesan)
+        } else {
+            pesan
+        });
+    }
+    let head = match git(&["rev-parse", "HEAD^{commit}"], Some(output)) {
+        Ok(h) => h,
+        Err(_) => {
+            let pesan = format!("waduh, {} belum punya commit", output.display());
+            return Err(if args.json {
+                json_gagal_awal(output, "output_no_commits", &pesan)
+            } else {
+                pesan
+            });
+        }
+    };
 
     let mut baris: Vec<String> = Vec::new();
-    let mut gagal: Vec<String> = Vec::new();
+    let mut gagal: Vec<(&'static str, String)> = Vec::new();
+    let mut sumber_json: Vec<String> = Vec::new();
 
     // Repo shallow riwayatnya kepotong, bukti utuh tidak bisa diberikan.
     if git(&["rev-parse", "--is-shallow-repository"], Some(output))
         .map(|v| v == "true")
         .unwrap_or(false)
     {
-        gagal.push("repo output shallow, riwayatnya kepotong".to_string());
+        gagal.push(("output_shallow", "repo output shallow, riwayatnya kepotong".to_string()));
     }
 
     // Ambil head sumber sekarang (buat info bergerak/tidak dan
@@ -461,7 +519,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         match fetch_repo(output, &repo, &src.branch, &format!("verify-{}", i + 1)) {
             Ok(h) => sekarang.push(Some(h)),
             Err(e) => {
-                gagal.push(format!("sumber {} tidak bisa diambil: {e}", src.repo));
+                gagal.push(("source_unavailable", format!("sumber {} tidak bisa diambil: {e}", src.repo)));
                 sekarang.push(None);
             }
         }
@@ -495,6 +553,11 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     let mut acuan: Vec<String> = Vec::new();
     for (i, src) in args.sources.iter().enumerate() {
         let Some(h) = &sekarang[i] else {
+            sumber_json.push(format!(
+                "{{\"folder\":{},\"repo\":{},\"branch\":null,\"commit\":null,\"commits\":null,\"reachable\":false,\"folder_status\":\"unknown\",\"moved\":false,\"status\":\"failed\"}}",
+                json_str(&nama[i]),
+                json_str(&src.repo)
+            ));
             acuan.push(String::new());
             continue;
         };
@@ -506,10 +569,21 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         // sha acuan harus benar-benar ada di repo output; trailer
         // yang menunjuk objek tidak dikenal = trailer rusak/palsu.
         if git(&["rev-parse", &format!("{sha}^{{commit}}")], Some(output)).is_err() {
-            gagal.push(format!(
-                "sha acuan {} buat folder {}/ tidak ada di repo output",
-                &sha[..8.min(sha.len())],
-                nama[i]
+            gagal.push((
+                "trailer_unknown_object",
+                format!(
+                    "sha acuan {} buat folder {}/ tidak ada di repo output",
+                    &sha[..8.min(sha.len())],
+                    nama[i]
+                ),
+            ));
+            sumber_json.push(format!(
+                "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":{},\"commits\":null,\"reachable\":false,\"folder_status\":\"unknown\",\"moved\":{},\"status\":\"failed\"}}",
+                json_str(&nama[i]),
+                json_str(&src.repo),
+                json_str(&h.branch),
+                json_str(&sha),
+                pakai_trailer && h.commit != sha
             ));
             acuan.push(sha);
             continue;
@@ -518,21 +592,27 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         let tree_folder = git(&["rev-parse", &format!("{head}:{}", nama[i])], Some(output));
         let tree_sumber = git(&["rev-parse", &format!("{sha}^{{tree}}")], Some(output));
         const TREE_KOSONG: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-        let status_folder = match (&tree_folder, &tree_sumber) {
+        let (status_folder, folder_status) = match (&tree_folder, &tree_sumber) {
             (Err(_), Ok(b)) if b == TREE_KOSONG => {
-                "sumber kosong, folder memang tidak ada".to_string()
+                ("sumber kosong, folder memang tidak ada".to_string(), "empty")
             }
-            (Ok(a), Ok(b)) if a == b => "folder cocok persis".to_string(),
-            (Ok(_), Ok(_)) => "folder ada tapi isinya berubah sesudah gabung".to_string(),
+            (Ok(a), Ok(b)) if a == b => ("folder cocok persis".to_string(), "match"),
+            (Ok(_), Ok(_)) => (
+                "folder ada tapi isinya berubah sesudah gabung".to_string(),
+                "changed",
+            ),
             _ => {
-                gagal.push(format!("folder {}/ tidak ada di output", nama[i]));
-                "folder TIDAK ADA".to_string()
+                gagal.push((
+                    "folder_missing",
+                    format!("folder {}/ tidak ada di output", nama[i]),
+                ));
+                ("folder TIDAK ADA".to_string(), "missing")
             }
         };
         if !terjangkau {
-            gagal.push(format!(
-                "riwayat {} tidak terjangkau dari HEAD output",
-                src.repo
+            gagal.push((
+                "history_unreachable",
+                format!("riwayat {} tidak terjangkau dari HEAD output", src.repo),
             ));
         }
         let jumlah = git(&["rev-list", "--count", &sha], Some(output))
@@ -555,11 +635,30 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             status_folder,
             bergerak
         ));
+        sumber_json.push(format!(
+            "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":{},\"commits\":{},\"reachable\":{},\"folder_status\":{},\"moved\":{},\"status\":{}}}",
+            json_str(&nama[i]),
+            json_str(&src.repo),
+            json_str(&h.branch),
+            json_str(&sha),
+            jumlah.parse::<u64>().map(|n| n.to_string()).unwrap_or_else(|_| "null".to_string()),
+            terjangkau,
+            json_str(folder_status),
+            pakai_trailer && h.commit != sha,
+            json_str(if folder_status == "empty" {
+                "empty"
+            } else if terjangkau && folder_status != "missing" {
+                "ok"
+            } else {
+                "failed"
+            })
+        ));
         acuan.push(sha);
     }
 
     // commit gabungan berparent persis semua sha acuan
     let mut ketemu = false;
+    let mut merge_sha: Option<String> = None;
     let calon: Vec<&str> = match &commit_gabung {
         Some(m) => vec![m.as_str()],
         None => merges.lines().collect(),
@@ -570,6 +669,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         let daftar: Vec<&str> = parents.split_whitespace().skip(1).collect();
         if daftar.len() == acuan.len() && acuan.iter().all(|h| daftar.contains(&h.as_str())) {
             ketemu = true;
+            merge_sha = Some(m.to_string());
             baris.push(format!(
                 "- commit gabungan {} berparent {} head sumber",
                 &m[..8.min(m.len())],
@@ -579,10 +679,11 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         }
     }
     if !ketemu {
-        gagal.push(
+        gagal.push((
+            "merge_commit_not_found",
             "commit gabungan berparent semua head sumber tidak ketemu di riwayat HEAD"
                 .to_string(),
-        );
+        ));
     }
 
     for i in 0..args.sources.len() {
@@ -601,20 +702,50 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     // menutupi objek yang sebenarnya tidak terjangkau.
     // --no-reflogs: reflog ref sementara yang sudah dibersihkan
     // tidak boleh menggagalkan repo yang sebenarnya sehat.
+    let mut fsck_ok = false;
     match git(
         &["fsck", "--full", "--no-progress", "--no-dangling", "--no-reflogs"],
         Some(output),
     ) {
-        Ok(_) => baris.push("- integritas objek: git fsck --full lolos".to_string()),
+        Ok(_) => {
+            fsck_ok = true;
+            baris.push("- integritas objek: git fsck --full lolos".to_string())
+        }
         Err(e) => {
             let ringkas: Vec<&str> = e.lines().take(5).collect();
-            gagal.push(format!(
-                "integritas objek gagal (git fsck --full): {}",
-                ringkas.join("; ")
+            gagal.push((
+                "fsck_failed",
+                format!(
+                    "integritas objek gagal (git fsck --full): {}",
+                    ringkas.join("; ")
+                ),
             ));
         }
     }
 
+    if args.json {
+        let failures: Vec<String> = gagal
+            .iter()
+            .map(|(kode, pesan)| {
+                format!(
+                    "{{\"code\":{},\"message\":{}}}",
+                    json_str(kode),
+                    json_str(pesan)
+                )
+            })
+            .collect();
+        let objek = format!(
+            "{{\"ok\":{},\"output\":{},\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},\"sources\":[{}],\"failures\":[{}]}}",
+            gagal.is_empty(),
+            json_str(&output.display().to_string()),
+            json_str(if pakai_trailer { "trailer" } else { "current_heads" }),
+            merge_sha.as_deref().map(json_str).unwrap_or_else(|| "null".to_string()),
+            json_str(if fsck_ok { "ok" } else { "fail" }),
+            sumber_json.join(","),
+            failures.join(",")
+        );
+        return if gagal.is_empty() { Ok(objek) } else { Err(objek) };
+    }
     if gagal.is_empty() {
         Ok(format!(
             "verify lolos, {} utuh terhadap {} sumber\n{}",
@@ -629,7 +760,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             baris.join("\n"),
             gagal
                 .iter()
-                .map(|g| format!("- {g}"))
+                .map(|(_, g)| format!("- {g}"))
                 .collect::<Vec<_>>()
                 .join("\n")
         ))
@@ -653,6 +784,13 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let args = parse_args()?;
+    if args.json && !args.verify {
+        return Err(json_gagal_awal(
+            &args.output,
+            "json_requires_verify",
+            "waduh, --json cuma buat --verify; keluaran gabung dan --dry-run masih teks manusia",
+        ));
+    }
 
     // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
     // sebelum apa pun ditulis.
@@ -771,6 +909,11 @@ fn main() -> ExitCode {
             println!("{e}");
             ExitCode::SUCCESS
         }
+        Err(e) if e.starts_with('{') => {
+            // Kegagalan --json: stdout tetap satu objek JSON.
+            println!("{e}");
+            ExitCode::FAILURE
+        }
         Err(e) => {
             eprintln!("{e}");
             ExitCode::FAILURE
@@ -780,7 +923,7 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{baca_trailer, nama_default};
+    use super::{baca_trailer, json_escape, nama_default};
 
     #[test]
     fn nama_dari_url_ssh_dan_https() {
@@ -791,6 +934,12 @@ mod tests {
         assert_eq!(nama_default("https://github.com/org/repo.git/"), "repo");
         assert_eq!(nama_default("https://github.com/org/my.repo_v2"), "my.repo_v2");
         assert_eq!(nama_default("/home/user/proyek/undangi"), "undangi");
+    }
+
+    #[test]
+    fn json_escape_aman() {
+        assert_eq!(json_escape("a\"b\\c\nd"), "a\\\"b\\\\c\\nd");
+        assert_eq!(json_escape("biasa saja"), "biasa saja");
     }
 
     #[test]

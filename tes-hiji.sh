@@ -166,4 +166,32 @@ grep -q "integritas objek gagal" "$TMP/out18.txt" || gagal "verify objek rusak t
 # dan hasil sehat melaporkan fsck lolos
 grep -q "git fsck --full lolos" "$TMP/out12.txt" || gagal "verify sehat tidak melaporkan fsck lolos"
 
+# 19. verify --json: satu objek JSON di stdout, exit code sama,
+# kegagalan berkode, kegagalan awal juga JSON
+"$BIN" --verify --json "$TMP/hasil" "$TMP/repo-a" "$TMP/repo-b" --branch main --branch fitur > "$TMP/out19.json" \
+  || gagal "verify --json hasil benar harusnya lolos"
+python3 - "$TMP/out19.json" <<'PYEOF' || gagal "json verify lolos tidak valid/isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["reference"] == "trailer", d
+assert d["integrity"]["fsck"] == "ok" and d["merge_commit"], d
+assert [x["folder"] for x in d["sources"]] == ["repo-a", "repo-b"], d
+assert all(x["reachable"] and x["folder_status"] == "match" and x["status"] == "ok" for x in d["sources"]), d
+assert d["failures"] == [], d
+PYEOF
+"$BIN" --verify --json "$TMP/hasil-rusak" "$TMP/repo-a" "$TMP/repo-b" --branch main --branch fitur > "$TMP/out19b.json" 2>/dev/null \
+  && gagal "verify --json folder hilang harusnya gagal"
+python3 - "$TMP/out19b.json" <<'PYEOF' || gagal "json verify gagal tidak berkode folder_missing"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is False, d
+assert any(f["code"] == "folder_missing" for f in d["failures"]), d
+PYEOF
+"$BIN" --verify --json "$TMP/tidak-ada" "$TMP/repo-a" "$TMP/repo-b" > "$TMP/out19c.json" 2>/dev/null \
+  && gagal "verify --json output tidak ada harusnya gagal"
+grep -q '"code":"output_missing"' "$TMP/out19c.json" || gagal "json kegagalan awal tidak berkode output_missing"
+"$BIN" --json "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-json-salah" > "$TMP/out19d.json" 2>/dev/null \
+  && gagal "--json tanpa --verify harusnya ditolak"
+grep -q '"code":"json_requires_verify"' "$TMP/out19d.json" || gagal "penolakan --json tanpa verify tidak berkode"
+
 echo "SEMUA TES LULUS"
