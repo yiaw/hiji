@@ -23,6 +23,9 @@ struct Args {
     /// Nilai mentah --trailer "kunci=nilai" sesuai urutan flag;
     /// divalidasi di real_main sebelum apa pun diperiksa/ditulis.
     trailers: Vec<String>,
+    /// Nilai mentah --signoff "Nama <email>" berulang; divalidasi
+    /// dan didedupe di real_main sebelum apa pun ditulis.
+    signoffs: Vec<String>,
     /// Tanda tangan commit gabungan: None tanpa flag (perilaku
     /// lama, config git yang menentukan), Some(None) --gpg-sign,
     /// Some(Some(keyid)) --gpg-sign=<keyid>; --no-gpg-sign
@@ -32,13 +35,13 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
   --trailer <key=value>  Custom merge commit trailer, repeatable, written before the Hiji-Source trailers (Hiji- keys are reserved; not with --verify)
-  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
+  -s, --signoff <name-email>  Signed-off-by line for the merge commit, as \"Name <email>\", repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
   --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
@@ -58,6 +61,7 @@ fn parse_args() -> Result<Args, String> {
     let mut committer: Option<String> = None;
     let mut date: Option<String> = None;
     let mut trailers: Vec<String> = Vec::new();
+    let mut signoffs: Vec<String> = Vec::new();
     let mut gpg_sign: Option<Option<String>> = None;
     let mut gpg_sign_off = false;
     let mut dry_run = false;
@@ -94,6 +98,9 @@ fn parse_args() -> Result<Args, String> {
             }
             "--trailer" => {
                 trailers.push(it.next().ok_or("waduh, --trailer butuh bentuk kunci=nilai")?)
+            }
+            "--signoff" | "-s" => {
+                signoffs.push(it.next().ok_or("waduh, --signoff butuh bentuk \"Nama <email>\"")?)
             }
             "--gpg-sign" | "-S" => { gpg_sign = Some(None); gpg_sign_off = false; }
             "--no-gpg-sign" => { gpg_sign = None; gpg_sign_off = true; }
@@ -186,6 +193,7 @@ fn parse_args() -> Result<Args, String> {
         committer,
         date,
         trailers,
+        signoffs,
         gpg_sign,
         gpg_sign_off,
     })
@@ -455,6 +463,43 @@ fn validasi_trailer(mentah: &[String]) -> Result<Vec<(String, String)>, String> 
     Ok(hasil)
 }
 
+/// Baris Signed-off-by commit gabungan dari --signoff berulang
+/// (kontrak kepala Aegir): format sama seperti author/committer,
+/// maks 16 signoff dan 256 karakter per signoff, nama mengandung
+/// Hiji-Source: ditolak supaya trailer internal tidak bisa
+/// dipalsukan, duplikat persis jadi satu baris urutan pertama
+/// dipertahankan. Semua pelanggaran ditolak sebelum menulis.
+fn validasi_signoff(mentah: &[String]) -> Result<Vec<String>, String> {
+    if mentah.len() > 16 {
+        return Err("waduh, --signoff maks 16 signoff".to_string());
+    }
+    let mut hasil: Vec<String> = Vec::new();
+    for t in mentah {
+        if t.chars().count() > 256 {
+            return Err("waduh, --signoff maks 256 karakter per signoff".to_string());
+        }
+        let (nama, email) = validasi_identitas("--signoff", t)?;
+        if nama.to_ascii_lowercase().contains("hiji-source:") {
+            return Err(
+                "waduh, nama --signoff tidak boleh mengandung Hiji-Source:, trailer itu ditempel hiji otomatis"
+                    .to_string(),
+            );
+        }
+        let baris = format!("{nama} <{email}>");
+        if !hasil.contains(&baris) {
+            hasil.push(baris);
+        }
+    }
+    Ok(hasil)
+}
+
+/// Field "signoffs" buat JSON dry-run dan gabung: urutan sama
+/// seperti flag sesudah dedupe, [] tanpa flag (kontrak Aegir).
+fn signoffs_json(signoffs: &[String]) -> String {
+    let isi: Vec<String> = signoffs.iter().map(|v| json_str(v)).collect();
+    format!("[{}]", isi.join(","))
+}
+
 /// Jalankan git, kembalikan stdout. Error berisi stderr git apa adanya.
 fn git(args: &[&str], cwd: Option<&Path>) -> Result<String, String> {
     git_env(args, cwd, &[])
@@ -654,6 +699,7 @@ fn kerjakan(
     args: &Args,
     nama: &[String],
     trailers: &[(String, String)],
+    signoffs: &[String],
 ) -> Result<String, String> {
     let output = &args.output;
 
@@ -710,6 +756,9 @@ fn kerjakan(
         .iter()
         .map(|(kunci, nilai)| format!("{kunci}: {nilai}"))
         .collect();
+    // Signed-off-by sesudah trailer kustom, sebelum blok
+    // Hiji-Source yang selalu penutup (kontrak Aegir).
+    footer.extend(signoffs.iter().map(|v| format!("Signed-off-by: {v}")));
     footer.extend(trailer);
     let pesan = format!("{}\n\n{}\n\n{}", judul, daftar.join("\n"), footer.join("\n"));
     let mut cmd: Vec<&str> = vec!["commit-tree", &tree];
@@ -808,7 +857,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"gpg_sign\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(&commit_gabung),
             args.message
@@ -828,6 +877,7 @@ fn kerjakan(
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
             trailers_json(trailers),
+            signoffs_json(signoffs),
             gpg_sign_json(args),
             sumber_json.join(",")
         ));
@@ -1001,6 +1051,7 @@ fn dry_run_json(
     args: &Args,
     nama: &[String],
     trailers: &[(String, String)],
+    signoffs: &[String],
 ) -> Result<String, String> {
     let output = &args.output;
     if output.exists() && !output.is_dir() {
@@ -1101,7 +1152,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"gpg_sign\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         args.message
             .as_deref()
@@ -1120,7 +1171,8 @@ fn dry_run_json(
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
         trailers_json(trailers),
-            gpg_sign_json(args),
+        signoffs_json(signoffs),
+        gpg_sign_json(args),
         sumber_json.join(","),
         args.sources.len()
     ))
@@ -1470,6 +1522,24 @@ fn real_main() -> Result<String, String> {
         }
     };
 
+    // --signoff cuma buat gabung/dry-run; bareng --verify ditolak
+    // invalid_signoff sebelum memeriksa apa pun, format rusak juga
+    // gagal sebelum menulis (kontrak Aegir).
+    let signoffs = if args.verify && !args.signoffs.is_empty() {
+        let pesan =
+            "waduh, --signoff cuma buat gabung atau --dry-run, bukan --verify".to_string();
+        return Err(if args.json {
+            json_gagal_awal(&args.output, "invalid_signoff", &pesan)
+        } else {
+            pesan
+        });
+    } else {
+        match validasi_signoff(&args.signoffs) {
+            Ok(v) => v,
+            Err(e) => return Err(gagal_awal(&args, "invalid_signoff", e)),
+        }
+    };
+
     // --message cuma buat gabung/dry-run; pesannya divalidasi
     // sebelum apa pun ditulis, kegagalan JSON berkode
     // invalid_message (masukan Aegir).
@@ -1612,7 +1682,7 @@ fn real_main() -> Result<String, String> {
 
     if args.dry_run {
         if args.json {
-            return dry_run_json(&args, &nama, &trailers);
+            return dry_run_json(&args, &nama, &trailers, &signoffs);
         }
         let baris: Vec<String> = args
             .sources
@@ -1709,7 +1779,7 @@ fn real_main() -> Result<String, String> {
         true
     };
 
-    match kerjakan(&args, &nama, &trailers) {
+    match kerjakan(&args, &nama, &trailers, &signoffs) {
         Ok(ringkasan) => Ok(ringkasan),
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
@@ -1750,8 +1820,9 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::{
-        baca_trailer, json_escape, nama_default, trailers_json, validasi_identitas,
-        validasi_pesan, validasi_tanggal, validasi_trailer,
+        baca_trailer, json_escape, nama_default, signoffs_json, trailers_json,
+        validasi_identitas, validasi_pesan, validasi_signoff, validasi_tanggal,
+        validasi_trailer,
     };
 
     #[test]
@@ -1953,5 +2024,49 @@ mod tests {
         assert_eq!(t.len(), 2);
         assert_eq!(t[0].0, "a");
         assert_eq!(t[1].0, "b");
+    }
+
+    #[test]
+    fn signoff_validasi() {
+        let mentah = |daftar: &[&str]| daftar.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // urutan dipertahankan, duplikat persis jadi satu, trim tepi
+        assert_eq!(
+            validasi_signoff(&mentah(&[
+                "Penulis <penulis@example.com>",
+                " Peninjau <peninjau@example.com> ",
+                "Penulis <penulis@example.com>",
+            ]))
+            .unwrap(),
+            vec![
+                "Penulis <penulis@example.com>".to_string(),
+                "Peninjau <peninjau@example.com>".to_string(),
+            ]
+        );
+        assert_eq!(validasi_signoff(&[]).unwrap(), Vec::<String>::new());
+        assert_eq!(signoffs_json(&[]), "[]");
+        assert_eq!(
+            signoffs_json(&["Penulis <penulis@example.com>".to_string()]),
+            "[\"Penulis <penulis@example.com>\"]"
+        );
+        for buruk in [
+            "",
+            "   ",
+            "Penulis",
+            "Penulis penulis@example.com",
+            "<penulis@example.com>",
+            "Penulis <>",
+            "Hiji-Source: a <a@example.com>",
+            "hiji-source: a <a@example.com>",
+            "Penulis\nBaru <penulis@example.com>",
+        ] {
+            assert!(validasi_signoff(&mentah(&[buruk])).is_err(), "{buruk}");
+        }
+        // batas: 17 signoff dan satu signoff lewat 256 karakter
+        let banyak: Vec<String> = (0..17)
+            .map(|i| format!("Nama{i} <nama{i}@example.com>"))
+            .collect();
+        assert!(validasi_signoff(&banyak).is_err());
+        let panjang = format!("{} <a@example.com>", "N".repeat(250));
+        assert!(validasi_signoff(&[panjang]).is_err());
     }
 }

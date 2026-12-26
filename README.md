@@ -176,6 +176,35 @@ trailers: merges with them and older merges without them verify
 exactly the same, and the submodule and Git LFS limits described
 under Limitations apply unchanged.
 
+## Sign off the merge commit
+
+Pass `--signoff "Name <email>"` (or `-s`), repeatable, to add
+`Signed-off-by:` lines to the merge commit, like a manual git merge:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b \
+  --signoff "Author <author@example.com>" \
+  --signoff "Reviewer <reviewer@example.com>" --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
+The lines are written after any custom `--trailer` lines and before
+the `Hiji-Source:` block, so the internal source trailers stay last
+and cannot be forged through a signoff name. Exact duplicates
+collapse to one line, first occurrence kept. Each signoff is at most
+256 characters, at most 16 signoffs, and the `Name <email>` format is
+validated exactly like `--author`; any violation is refused before
+anything is written, with failure code `invalid_signoff` in `--json`
+output. `--signoff` works with `--dry-run` and the merge itself, not
+with `--verify` (that combination is refused with `invalid_signoff`
+before anything is checked). In `--json` output the signoffs appear
+as a `signoffs` list of `"Name <email>"` strings, in flag order after
+de-duplication, on both the dry-run plan and the merge result (`[]`
+when no `--signoff` was given); without `--json` the text output is
+unchanged. `--verify` ignores signoff lines: merges with them and
+older merges without them verify exactly the same, and the submodule
+and Git LFS limits described under Limitations apply unchanged.
+
 ## Sign the merge commit
 
 Pass `--gpg-sign` (or `-S`) to GPG-sign the merge commit with your

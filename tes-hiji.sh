@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.13.0" ] || gagal "version bukan hiji 0.13.0"
+[ "$("$BIN" --version)" = "hiji 0.14.0" ] || gagal "version bukan hiji 0.14.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -538,5 +538,76 @@ GIT_CONFIG_GLOBAL="$TMP/gitconfig-gpg-gagal" "$BIN" "$TMP/repo-a" "$TMP/repo-b" 
 grep -q '"code":"gpg_sign_failed"' "$TMP/out26g.json" || gagal "gagal tengah tidak berkode gpg_sign_failed"
 [ ! -e "$TMP/hasil-gpg-gagal" ] || gagal "gagal tengah meninggalkan output setengah jadi"
 unset GNUPGHOME
+
+# 27. --signoff: Signed-off-by berulang sesudah trailer kustom dan
+# sebelum blok Hiji-Source, duplikat persis jadi satu, signoffs []
+# tanpa flag, bentuk rusak invalid_signoff sebelum menulis, bareng
+# --verify ditolak sebelum memeriksa, verify hasil ber-signoff dan
+# hasil lama sama-sama lolos
+grep -q -- "--signoff" "$TMP/help.txt" || gagal "help tidak menyebut --signoff"
+"$BIN" --output "$TMP/hasil-signoff" "$TMP/repo-a" "$TMP/repo-b" --dry-run --json \
+  --trailer "Rilis=0.14.0" \
+  --signoff "Penulis <penulis@example.com>" \
+  --signoff "Peninjau <peninjau@example.com>" \
+  --signoff "Penulis <penulis@example.com>" > "$TMP/out27.json" \
+  || gagal "dry-run --json --signoff harusnya lolos"
+python3 - "$TMP/out27.json" <<'PYEOF5' || gagal "json dry-run --signoff isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True, d
+assert d["signoffs"] == ["Penulis <penulis@example.com>",
+                         "Peninjau <peninjau@example.com>"], d
+PYEOF5
+[ ! -e "$TMP/hasil-signoff" ] || gagal "dry-run --signoff menulis folder output"
+"$BIN" --output "$TMP/hasil-signoff" "$TMP/repo-a" "$TMP/repo-b" --json \
+  --trailer "Rilis=0.14.0" \
+  -s "Penulis <penulis@example.com>" \
+  --signoff "Peninjau <peninjau@example.com>" \
+  --signoff "Penulis <penulis@example.com>" > "$TMP/out27b.json" \
+  || gagal "gabung --json --signoff harusnya lolos"
+python3 - "$TMP/out27b.json" <<'PYEOF5' || gagal "json gabung --signoff isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and len(d["merge_commit"]) == 40, d
+assert d["signoffs"] == ["Penulis <penulis@example.com>",
+                         "Peninjau <peninjau@example.com>"], d
+PYEOF5
+git -C "$TMP/hasil-signoff" log -1 --format=%B > "$TMP/pesan-signoff.txt"
+python3 - "$TMP/pesan-signoff.txt" <<'PYEOF5' || gagal "Signed-off-by tidak urut di commit gabungan"
+import sys
+baris = [l for l in open(sys.argv[1]).read().splitlines() if l.strip()]
+urutan = ["Rilis: 0.14.0",
+          "Signed-off-by: Penulis <penulis@example.com>",
+          "Signed-off-by: Peninjau <peninjau@example.com>"]
+posisi = [baris.index(k) for k in urutan]
+assert posisi == sorted(posisi), baris
+assert baris.count("Signed-off-by: Penulis <penulis@example.com>") == 1, baris
+hiji = [i for i, l in enumerate(baris) if l.startswith("Hiji-Source: ")]
+assert len(hiji) == 2 and max(posisi) < min(hiji), baris
+assert hiji == [len(baris) - 2, len(baris) - 1], baris
+PYEOF5
+"$BIN" --verify "$TMP/hasil-signoff" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out27c.json" \
+  || gagal "verify hasil ber-signoff harusnya lolos"
+grep -q '"ok":true' "$TMP/out27c.json" || gagal "verify ber-signoff tidak ok"
+grep -q '"signoffs":\[\]' "$TMP/out19d.json" || gagal "gabung --json tanpa --signoff harusnya signoffs []"
+grep -q '"signoffs":\[\]' "$TMP/out20.json" || gagal "dry-run --json tanpa --signoff harusnya signoffs []"
+for buruk in "" "   " "Penulis" "Penulis penulis@example.com" \
+  "<penulis@example.com>" "Penulis <>" \
+  "Hiji-Source: a <a@example.com>" $'Penulis\nBaru <penulis@example.com>'; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-buruk" --json --signoff "$buruk" > "$TMP/out27d.json" 2>/dev/null \
+    && gagal "--signoff rusak harusnya gagal: $buruk"
+  grep -q '"code":"invalid_signoff"' "$TMP/out27d.json" || gagal "--signoff rusak tidak berkode invalid_signoff: $buruk"
+  [ ! -e "$TMP/hasil-signoff-buruk" ] || gagal "--signoff rusak menulis folder output: $buruk"
+done
+ARGS_SIGNOFF=()
+for i in $(seq 1 17); do ARGS_SIGNOFF+=(--signoff "Nama$i <nama$i@example.com>"); done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-buruk" --json "${ARGS_SIGNOFF[@]}" > "$TMP/out27e.json" 2>/dev/null \
+  && gagal "17 signoff harusnya gagal"
+grep -q '"code":"invalid_signoff"' "$TMP/out27e.json" || gagal "17 signoff tidak berkode invalid_signoff"
+[ ! -e "$TMP/hasil-signoff-buruk" ] || gagal "17 signoff menulis folder output"
+"$BIN" --verify "$TMP/tidak-ada-signoff" "$TMP/repo-a" "$TMP/repo-b" \
+  --signoff "Penulis <penulis@example.com>" --json > "$TMP/out27f.json" 2>/dev/null \
+  && gagal "--signoff bareng --verify harusnya gagal"
+grep -q '"code":"invalid_signoff"' "$TMP/out27f.json" || gagal "--signoff bareng verify tidak berkode invalid_signoff"
 
 echo "SEMUA TES LULUS"
