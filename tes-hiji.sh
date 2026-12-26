@@ -58,8 +58,10 @@ JUMLAH="$(find "$TMP/hasil-bentrok" -maxdepth 1 -mindepth 1 -type d ! -name .git
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] || gagal "repo B berubah"
 
 # 6. nama Hiji di help dan version, dry-run tidak menulis
-"$BIN" --help | grep -q "Usage: hiji" || gagal "help tidak menyebut hiji"
-"$BIN" --version | grep -q "^hiji " || gagal "version tidak menyebut hiji"
+"$BIN" --help > "$TMP/help.txt" || gagal "help exit bukan nol"
+grep -q "Usage: hiji" "$TMP/help.txt" || gagal "help tidak menyebut hiji"
+"$BIN" --version > "$TMP/version.txt" || gagal "version exit bukan nol"
+grep -q "^hiji " "$TMP/version.txt" || gagal "version tidak menyebut hiji"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-dry" --dry-run > /dev/null \
   || gagal "dry-run exit bukan nol"
 [ ! -e "$TMP/hasil-dry" ] || gagal "dry-run menulis folder output"
