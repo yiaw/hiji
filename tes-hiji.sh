@@ -104,4 +104,32 @@ PARENT3="$(git cat-file -p HEAD | grep -c '^parent ')"
   && gagal "--nama sebagian harusnya ditolak"
 [ ! -e "$TMP/hasil-nama-sebagian" ] || gagal "output nama sebagian tertinggal"
 
+# 12. verify: hasil gabungan benar lolos (dua dan tiga repo)
+"$BIN" --verify "$TMP/hasil" "$TMP/repo-a" "$TMP/repo-b" --branch main --branch fitur > "$TMP/out12.txt" \
+  || gagal "verify hasil benar harusnya lolos"
+grep -q "verify lolos" "$TMP/out12.txt" || gagal "verify tidak melaporkan lolos"
+"$BIN" --verify "$TMP/hasil-tiga" "$TMP/repo-a" "$TMP/repo-b" "$TMP/repo-c" > /dev/null \
+  || gagal "verify tiga repo harusnya lolos"
+# ref sementara verify tidak tertinggal
+[ -z "$(cd "$TMP/hasil" && git for-each-ref refs/hiji/verify-)" ] \
+  || gagal "ref sementara verify tertinggal"
+
+# 13. verify: folder sumber dihapus dari output -> gagal
+cp -r "$TMP/hasil" "$TMP/hasil-rusak"
+cd "$TMP/hasil-rusak" && git rm -r -q repo-b && git -c user.name=tes -c user.email=tes@localhost commit -qm "hapus repo-b"
+"$BIN" --verify "$TMP/hasil-rusak" "$TMP/repo-a" "$TMP/repo-b" --branch main --branch fitur > /dev/null 2>&1 \
+  && gagal "verify folder hilang harusnya gagal"
+
+# 14. verify: output bukan hasil gabungan sumber itu -> gagal
+"$BIN" --verify "$TMP/repo-a" "$TMP/repo-a" "$TMP/repo-b" > /dev/null 2>&1 \
+  && gagal "verify output bukan gabungan harusnya gagal"
+
+# 15. verify: folder berubah sesudah gabung tetap lolos, dilaporkan berubah
+cp -r "$TMP/hasil" "$TMP/hasil-berubah"
+echo "tambahan" >> "$TMP/hasil-berubah/repo-a/isi.txt"
+cd "$TMP/hasil-berubah" && git add -A && git -c user.name=tes -c user.email=tes@localhost commit -qm "ubah isi"
+"$BIN" --verify "$TMP/hasil-berubah" "$TMP/repo-a" "$TMP/repo-b" --branch main --branch fitur > "$TMP/out15.txt" \
+  || gagal "verify folder berubah harusnya tetap lolos"
+grep -q "berubah sesudah gabung" "$TMP/out15.txt" || gagal "verify tidak melaporkan folder berubah"
+
 echo "SEMUA TES LULUS"

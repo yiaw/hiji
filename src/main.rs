@@ -14,10 +14,13 @@ struct Args {
     sources: Vec<Source>,
     output: PathBuf,
     dry_run: bool,
+    verify: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--dry-run]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --dry-run              Print the merge plan and exit without writing anything\n  --version              Show version\n  -h, --help             Show this help"
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--dry-run]
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]...\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --dry-run              Print the merge plan and exit without writing anything
+  --verify               Check a merged output against its sources and exit\n  --version              Show version\n  -h, --help             Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -30,6 +33,7 @@ fn parse_args() -> Result<Args, String> {
     let mut nama_list: Vec<String> = Vec::new();
     let mut branch_list: Vec<String> = Vec::new();
     let mut dry_run = false;
+    let mut verify = false;
 
     let mut it = env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -48,12 +52,22 @@ fn parse_args() -> Result<Args, String> {
             "--branch-b" => branch_b = Some(it.next().ok_or("waduh, --branch-b butuh nama branch")?),
             "--branch" => branch_list.push(it.next().ok_or("waduh, --branch butuh nama branch")?),
             "--dry-run" => dry_run = true,
+            "--verify" => verify = true,
             s if s.starts_with("--") => return Err(format!("waduh, opsi {s} tidak dikenal\n{}", usage())),
             _ => pos.push(arg),
         }
     }
 
-    let (repos, output) = match output {
+    let (repos, output) = if verify {
+        if output.is_some() || pos.len() < 3 {
+            return Err(format!(
+                "waduh, verify bentuknya: hiji --verify <output> <repo-1> <repo-2> [...]\n{}",
+                usage()
+            ));
+        }
+        let out = PathBuf::from(pos[0].clone());
+        (pos[1..].to_vec(), out)
+    } else { match output {
         Some(out) => {
             if pos.len() < 2 {
                 return Err(format!(
@@ -76,7 +90,7 @@ fn parse_args() -> Result<Args, String> {
             let out = PathBuf::from(pos[2].clone());
             (vec![pos[0].clone(), pos[1].clone()], out)
         }
-    };
+    } };
     // --nama/--branch berulang wajib sejajar penuh dengan daftar
     // repo atau kosong sama sekali, supaya tidak geser diam-diam
     // kalau satu repo lupa diberi nama/branch (masukan Kratos).
@@ -110,6 +124,7 @@ fn parse_args() -> Result<Args, String> {
         sources,
         output,
         dry_run,
+        verify,
     })
 }
 
@@ -124,6 +139,7 @@ fn git_env(args: &[&str], cwd: Option<&Path>, envs: &[(&str, &str)]) -> Result<S
     if let Some(dir) = cwd {
         cmd.current_dir(dir);
     }
+    cmd.env("GIT_NO_REPLACE_OBJECTS", "1");
     for (k, v) in envs {
         if env::var_os(k).is_none() {
             cmd.env(k, v);
@@ -346,6 +362,143 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
     ))
 }
 
+/// Periksa hasil gabungan terhadap sumbernya: commit gabungan berparent
+/// semua head sumber, riwayat tiap sumber terjangkau dari HEAD output,
+/// dan tree folder tiap sumber cocok dengan tree head sumbernya.
+/// Folder yang berubah sesudah gabung dilaporkan, bukan digagalkan.
+/// Ref sementara refs/hiji-verify/* dibersihkan lagi di akhir.
+fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
+    let output = &args.output;
+    if !output.is_dir() {
+        return Err(format!(
+            "waduh, folder output {} tidak ada, tidak ada yang bisa diverifikasi",
+            output.display()
+        ));
+    }
+    git(&["rev-parse", "--git-dir"], Some(output))
+        .map_err(|_| format!("waduh, {} bukan repo git", output.display()))?;
+    let head = git(&["rev-parse", "HEAD^{commit}"], Some(output))
+        .map_err(|_| format!("waduh, {} belum punya commit", output.display()))?;
+
+    let mut heads: Vec<String> = Vec::new();
+    let mut baris: Vec<String> = Vec::new();
+    let mut gagal: Vec<String> = Vec::new();
+    for (i, src) in args.sources.iter().enumerate() {
+        let repo = normalkan_repo(&src.repo);
+        let label = format!("verify-{}", i + 1);
+        match fetch_repo(output, &repo, &src.branch, &label) {
+            Ok(h) => {
+                // riwayat sumber harus terjangkau dari HEAD output
+                let terjangkau = git(
+                    &["merge-base", "--is-ancestor", &h.commit, &head],
+                    Some(output),
+                )
+                .is_ok();
+                // tree folder di HEAD vs tree head sumber
+                let tree_folder = git(
+                    &["rev-parse", &format!("{head}:{}", nama[i])],
+                    Some(output),
+                );
+                let tree_sumber = git(
+                    &["rev-parse", &format!("{}^{{tree}}", h.commit)],
+                    Some(output),
+                );
+                // tree kosong git: sumber tanpa file memang tidak
+                // menghasilkan folder di output (masukan Hephaestus)
+                const TREE_KOSONG: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+                let status_folder = match (&tree_folder, &tree_sumber) {
+                    (Err(_), Ok(b)) if b == TREE_KOSONG => {
+                        "sumber kosong, folder memang tidak ada".to_string()
+                    }
+                    (Ok(a), Ok(b)) if a == b => "folder cocok persis".to_string(),
+                    (Ok(_), Ok(_)) => {
+                        "folder ada tapi isinya berubah sesudah gabung".to_string()
+                    }
+                    _ => {
+                        gagal.push(format!("folder {}/ tidak ada di output", nama[i]));
+                        "folder TIDAK ADA".to_string()
+                    }
+                };
+                if !terjangkau {
+                    gagal.push(format!(
+                        "riwayat {} tidak terjangkau dari HEAD output",
+                        src.repo
+                    ));
+                }
+                baris.push(format!(
+                    "- {}/ dari {} (branch {}, {} commit): riwayat {}, {}",
+                    nama[i],
+                    src.repo,
+                    h.branch,
+                    h.jumlah_commit,
+                    if terjangkau { "utuh" } else { "TIDAK terjangkau" },
+                    status_folder
+                ));
+                heads.push(h.commit);
+            }
+            Err(e) => {
+                gagal.push(format!("sumber {} tidak bisa diambil: {e}", src.repo));
+                heads.push(String::new());
+            }
+        }
+    }
+
+    // commit gabungan: merge commit di riwayat HEAD yang parent-nya
+    // persis semua head sumber
+    let merges = git(&["rev-list", "--merges", &head], Some(output)).unwrap_or_default();
+    let mut ketemu = false;
+    for m in merges.lines() {
+        let parents = git(&["rev-list", "--parents", "-n", "1", m], Some(output))
+            .unwrap_or_default();
+        let daftar: Vec<&str> = parents.split_whitespace().skip(1).collect();
+        if daftar.len() == heads.len()
+            && heads.iter().all(|h| daftar.contains(&h.as_str()))
+        {
+            ketemu = true;
+            baris.push(format!(
+                "- commit gabungan {} berparent {} head sumber",
+                &m[..8.min(m.len())],
+                heads.len()
+            ));
+            break;
+        }
+    }
+    if !ketemu {
+        gagal.push(
+            "commit gabungan berparent semua head sumber tidak ketemu di riwayat HEAD"
+                .to_string(),
+        );
+    }
+
+    // bersihkan ref sementara
+    for i in 0..args.sources.len() {
+        let _ = git(
+            &["update-ref", "-d", &format!("refs/hiji/verify-{}", i + 1)],
+            Some(output),
+        );
+    }
+
+    if gagal.is_empty() {
+        Ok(format!(
+            "verify lolos, {} utuh terhadap {} sumber\n{}",
+            output.display(),
+            args.sources.len(),
+            baris.join("\n")
+        ))
+    } else {
+        Err(format!(
+            "verify GAGAL buat {}\n{}\nyang gagal:\n{}",
+            output.display(),
+            baris.join("\n"),
+            gagal
+                .iter()
+                .map(|g| format!("- {g}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        ))
+    }
+}
+
 fn bersihkan(output: &Path, dibuat_baru: bool) {
     if dibuat_baru {
         let _ = fs::remove_dir_all(output);
@@ -405,6 +558,10 @@ fn real_main() -> Result<String, String> {
             }
         }
         nama.push(calon);
+    }
+
+    if args.verify {
+        return verifikasi(&args, &nama);
     }
 
     if args.dry_run {
@@ -481,5 +638,21 @@ fn main() -> ExitCode {
             eprintln!("{e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::nama_default;
+
+    #[test]
+    fn nama_dari_url_ssh_dan_https() {
+        assert_eq!(nama_default("git@github.com:org/repo.git"), "repo");
+        assert_eq!(nama_default("ssh://git@github.com/org/repo.git"), "repo");
+        assert_eq!(nama_default("ssh://git@host:2222/org/repo.git"), "repo");
+        assert_eq!(nama_default("git@github.com:org/repo"), "repo");
+        assert_eq!(nama_default("https://github.com/org/repo.git/"), "repo");
+        assert_eq!(nama_default("https://github.com/org/my.repo_v2"), "my.repo_v2");
+        assert_eq!(nama_default("/home/user/proyek/undangi"), "undangi");
     }
 }

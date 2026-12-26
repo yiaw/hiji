@@ -16,6 +16,25 @@ Preview the merge plan without writing anything:
 hiji <repo-a> <repo-b> <output-folder> --dry-run
 ```
 
+## Verify a merge
+
+Check that a merged repository still holds every source history and
+folder, instead of trusting the merge blindly:
+
+```bash
+hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] \
+  [--nama <folder>]... [--branch <branch>]...
+```
+
+Verify reports, per source, the branch, commit count, whether the
+source history is reachable from the output HEAD, and whether the
+source folder matches the source tree exactly or changed after the
+merge (changed folders are reported, not failed; an empty source
+legitimately has no folder). It also looks for the merge commit whose
+parents are exactly the source heads. The exit code is non-zero when
+anything is missing, so it can gate a script or CI step. Temporary
+refs used during verification are removed afterwards.
+
 ## Features
 
 - Sources can be local paths or git URLs.
@@ -26,6 +45,7 @@ hiji <repo-a> <repo-b> <output-folder> --dry-run
 - An output folder that already has content is refused, never overwritten.
 - Source repositories are not modified.
 - The tool never pushes on its own. It prints a summary and the manual push steps at the end.
+- `--verify` proves a merged output against its sources: merge-commit parents, reachable histories, and folder trees, with a non-zero exit code on any gap.
 
 ## Installation
 
@@ -71,6 +91,14 @@ The tests check the contents of the folders, that every history is carried over,
 ## Limitations
 
 - Requires `git` installed and runnable from the terminal.
+- Submodules: `.gitmodules` from the sources lands inside each source
+  folder, so submodule paths and URLs need a manual review after a
+  merge. Clone the result with `git clone --recurse-submodules` once
+  the paths point where you want them.
+- Git LFS: LFS objects are not transferred or verified by the merge or
+  by `--verify`; the tree comparison covers the pointer files, not the
+  objects behind them. Review `.gitattributes` from the sources and
+  test a fresh clone with Git LFS enabled before publishing.
 - Option names are in Indonesian (`--nama-a`, `--nama-b`), matching the tool's own messages.
 
 ## License
