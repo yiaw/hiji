@@ -23,7 +23,7 @@ struct Args {
 fn usage() -> &'static str {
     "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
-  --author <name-email>  Merge commit author and committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
+  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -193,7 +193,7 @@ fn validasi_author(author: &str) -> Result<(String, String), String> {
     let nama = nama.trim();
     let email = email.trim();
     if nama.is_empty()
-        || nama.chars().count() > 100
+        || nama.chars().count() > 128
         || nama.chars().any(|c| c.is_control() || matches!(c, '<' | '>'))
         || email.is_empty()
         || email.chars().count() > 254
@@ -477,8 +477,10 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
     cmd.push(&pesan);
     // Tanpa --author perilaku lama persis (hiji <hiji@localhost>,
     // environment shell boleh menimpa). Dengan --author, nama dan
-    // email itu jadi author sekaligus committer dan menang lawan
-    // environment, karena itu pilihan eksplisit user.
+    // email itu jadi author saja dan menang lawan environment,
+    // karena itu pilihan eksplisit user; committer tetap hiji,
+    // jujur soal siapa yang membuat commit gabungannya dan
+    // membedakannya dari commit biasa user (vonis Hephaestus).
     let commit_gabung = match &args.author {
         Some(author) => {
             let (nama_author, email_author) =
@@ -489,8 +491,8 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
                 &[
                     ("GIT_AUTHOR_NAME", &nama_author),
                     ("GIT_AUTHOR_EMAIL", &email_author),
-                    ("GIT_COMMITTER_NAME", &nama_author),
-                    ("GIT_COMMITTER_EMAIL", &email_author),
+                    ("GIT_COMMITTER_NAME", "hiji"),
+                    ("GIT_COMMITTER_EMAIL", "hiji@localhost"),
                 ],
             )?
         }

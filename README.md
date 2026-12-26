@@ -88,8 +88,9 @@ hiji ./repo-a ./repo-b ./merged --author "Your Name <you@example.com>"
 hiji --output ./merged ./repo-a ./repo-b ./repo-c --author "Your Name <you@example.com>"
 ```
 
-The given name and email become both the author and the committer of
-the merge commit, and the explicit flag wins over `GIT_AUTHOR_NAME` /
+The given name and email become the author of the merge commit (the
+committer stays `hiji <hiji@localhost>`, so the merge commit remains
+recognizable as the one hiji created), and the explicit flag wins over `GIT_AUTHOR_NAME` /
 `GIT_AUTHOR_EMAIL` in your shell environment. Source histories keep
 their original authors untouched. A malformed value (missing name,
 missing `@`, stray angle brackets or control characters) is refused

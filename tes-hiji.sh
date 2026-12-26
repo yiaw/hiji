@@ -307,8 +307,8 @@ assert d["ok"] is True and d["author"] == "Nama Kamu <kamu@example.com>", d
 PYEOF2
 [ "$(git -C "$TMP/hasil-author" log -1 --format='%an <%ae>')" = "Nama Kamu <kamu@example.com>" ] \
   || gagal "author commit gabungan bukan --author"
-[ "$(git -C "$TMP/hasil-author" log -1 --format='%cn <%ce>')" = "Nama Kamu <kamu@example.com>" ] \
-  || gagal "committer commit gabungan bukan --author"
+[ "$(git -C "$TMP/hasil-author" log -1 --format='%cn <%ce>')" = "hiji <hiji@localhost>" ] \
+  || gagal "committer commit gabungan harusnya tetap hiji"
 "$BIN" --verify "$TMP/hasil-author" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out22c.json" \
   || gagal "verify hasil ber-author harusnya lolos"
 grep -q '"ok":true' "$TMP/out22c.json" || gagal "verify ber-author tidak ok"
