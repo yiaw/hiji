@@ -66,4 +66,42 @@ grep -q "^hiji " "$TMP/version.txt" || gagal "version tidak menyebut hiji"
   || gagal "dry-run exit bukan nol"
 [ ! -e "$TMP/hasil-dry" ] || gagal "dry-run menulis folder output"
 
+# 7. gabung tiga repo sekaligus (mode --output)
+buat_repo repo-c "isi C"
+"$BIN" --output "$TMP/hasil-tiga" "$TMP/repo-a" "$TMP/repo-b" "$TMP/repo-c" > "$TMP/out7.txt" \
+  || gagal "gabung tiga repo exit bukan nol"
+[ "$(cat "$TMP/hasil-tiga/repo-a/isi.txt")" = "isi A" ] || gagal "isi folder A mode tiga salah"
+[ "$(cat "$TMP/hasil-tiga/repo-b/isi.txt")" = "isi B" ] || gagal "isi folder B mode tiga salah"
+[ "$(cat "$TMP/hasil-tiga/repo-c/isi.txt")" = "isi C" ] || gagal "isi folder C mode tiga salah"
+cd "$TMP/hasil-tiga"
+for r in repo-a repo-b repo-c; do
+  git log --oneline --all | grep -q "commit $r" || gagal "riwayat $r mode tiga tidak terbawa"
+done
+PARENT3="$(git cat-file -p HEAD | grep -c '^parent ')"
+[ "$PARENT3" -eq 3 ] || gagal "commit gabungan tiga repo parent-nya $PARENT3, harusnya 3"
+[ "$(cd "$TMP/repo-c" && git status --porcelain | wc -l)" -eq 0 ] || gagal "repo C berubah"
+
+# 8. repo sama dua kali ditolak, tidak ada output tertinggal
+"$BIN" --output "$TMP/hasil-duplikat" "$TMP/repo-a" "$TMP/repo-b" "$TMP/./repo-a" > /dev/null 2>&1 \
+  && gagal "repo duplikat harusnya ditolak"
+[ ! -e "$TMP/hasil-duplikat" ] || gagal "output duplikat tertinggal"
+
+# 9. branch repo ketiga tidak ada: gagal dan output dibersihkan
+"$BIN" --output "$TMP/hasil-gagal" "$TMP/repo-a" "$TMP/repo-b" "$TMP/repo-c" \
+  --branch main --branch main --branch tidak-ada > /dev/null 2>&1 \
+  && gagal "branch tidak ada harusnya gagal"
+[ ! -e "$TMP/hasil-gagal" ] || gagal "output gagal di tengah tidak dibersihkan"
+
+# 10. nama eksplisit bentrok mode banyak repo ditolak
+"$BIN" --output "$TMP/hasil-nama-bentrok" "$TMP/repo-a" "$TMP/repo-b" "$TMP/repo-c" \
+  --nama sama --nama sama --nama beda > /dev/null 2>&1 \
+  && gagal "nama eksplisit bentrok harusnya ditolak"
+[ ! -e "$TMP/hasil-nama-bentrok" ] || gagal "output nama bentrok tertinggal"
+
+# 11. --nama berulang tidak sejajar penuh ditolak
+"$BIN" --output "$TMP/hasil-nama-sebagian" "$TMP/repo-a" "$TMP/repo-b" "$TMP/repo-c" \
+  --nama satu --nama dua > /dev/null 2>&1 \
+  && gagal "--nama sebagian harusnya ditolak"
+[ ! -e "$TMP/hasil-nama-sebagian" ] || gagal "output nama sebagian tertinggal"
+
 echo "SEMUA TES LULUS"

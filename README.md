@@ -2,7 +2,7 @@
 
 # Hiji
 
-**Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges repository A and repository B into one complete repository. Each source lands in its own folder, and the commit history of both stays traceable from the result. Formerly named gabung-repo.
+**Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
@@ -19,6 +19,8 @@ hiji <repo-a> <repo-b> <output-folder> --dry-run
 ## Features
 
 - Sources can be local paths or git URLs.
+- Two repositories use the short form; three or more use `--output` with the source list after it. `--nama` and `--branch` can be repeated and apply to the sources in order.
+- The same repository listed twice is refused before anything is written, and a failure halfway cleans the output up so the run can be repeated.
 - Output folder names can be set per repository, and clashing names are made distinct automatically.
 - A branch can be chosen per source repository.
 - An output folder that already has content is refused, never overwritten.
@@ -40,6 +42,10 @@ cargo build --release
 hiji <repo-a> <repo-b> <output-folder> \
   [--nama-a <folder>] [--nama-b <folder>] \
   [--branch-a <branch>] [--branch-b <branch>]
+
+# three or more repositories:
+hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
+  [--nama <folder>]... [--branch <branch>]...
 ```
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
@@ -50,22 +56,21 @@ Example:
 hiji ~/projects/undangi ~/projects/kedatangan ~/projects/merged
 ```
 
-The result is a new repository at `~/projects/merged` containing `undangi/` and `kedatangan/`, with a merge commit whose parents come from both repositories.
+The result is a new repository at `~/projects/merged` containing `undangi/` and `kedatangan/`, with a merge commit whose parents come from both repositories. With three sources the merge commit simply has three parents, one per source history.
 
 ## How it works
 
-The tool clones both sources, moves each tree into its own folder, and creates a merge commit with both histories as parents. History is preserved as it is, not rewritten. Run the test script to verify the behavior end to end:
+The tool fetches every source, places each tree into its own folder, and creates a merge commit with every source head as a parent. History is preserved as it is, not rewritten. Run the test script to verify the behavior end to end:
 
 ```bash
 ./tes-hiji.sh
 ```
 
-The tests check the contents of both folders, that both histories are carried over, that the merge commit has two parents, custom branches, refusal of a non-empty output folder, clashing and custom names, and that the sources stay unchanged.
+The tests check the contents of the folders, that every history is carried over, that the merge commit has one parent per source (two and three sources), custom branches, refusal of a non-empty output folder, clashing and custom names, duplicate sources, cleanup after a mid-run failure, and that the sources stay unchanged.
 
 ## Limitations
 
 - Requires `git` installed and runnable from the terminal.
-- Merges exactly two repositories per run.
 - Option names are in Indonesian (`--nama-a`, `--nama-b`), matching the tool's own messages.
 
 ## License

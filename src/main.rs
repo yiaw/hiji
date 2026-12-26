@@ -4,27 +4,31 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+struct Source {
+    repo: String,
+    nama: Option<String>,
+    branch: Option<String>,
+}
+
 struct Args {
-    repo_a: String,
-    repo_b: String,
+    sources: Vec<Source>,
     output: PathBuf,
-    nama_a: Option<String>,
-    nama_b: Option<String>,
-    branch_a: Option<String>,
-    branch_b: Option<String>,
     dry_run: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run]\n\nMerge two git repositories into one, preserving both commit histories.\nEach source lands in its own folder inside the output repository.\n\nOptions:\n  --nama-a <folder>    Folder name for repo A (default: repo name)\n  --nama-b <folder>    Folder name for repo B (default: repo name)\n  --branch-a <branch>  Branch of repo A (default: its main branch)\n  --branch-b <branch>  Branch of repo B (default: its main branch)\n  --dry-run            Print the merge plan and exit without writing anything\n  --version            Show version\n  -h, --help           Show this help"
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--dry-run]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --dry-run              Print the merge plan and exit without writing anything\n  --version              Show version\n  -h, --help             Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
     let mut pos: Vec<String> = Vec::new();
+    let mut output: Option<PathBuf> = None;
     let mut nama_a = None;
     let mut nama_b = None;
     let mut branch_a = None;
     let mut branch_b = None;
+    let mut nama_list: Vec<String> = Vec::new();
+    let mut branch_list: Vec<String> = Vec::new();
     let mut dry_run = false;
 
     let mut it = env::args().skip(1);
@@ -32,26 +36,79 @@ fn parse_args() -> Result<Args, String> {
         match arg.as_str() {
             "--help" | "-h" => return Err(usage().to_string()),
             "--version" => return Err(format!("hiji {}", env!("CARGO_PKG_VERSION"))),
+            "--output" | "-o" => {
+                output = Some(PathBuf::from(
+                    it.next().ok_or("waduh, --output butuh nama folder")?,
+                ))
+            }
             "--nama-a" => nama_a = Some(it.next().ok_or("waduh, --nama-a butuh nama folder")?),
             "--nama-b" => nama_b = Some(it.next().ok_or("waduh, --nama-b butuh nama folder")?),
+            "--nama" => nama_list.push(it.next().ok_or("waduh, --nama butuh nama folder")?),
             "--branch-a" => branch_a = Some(it.next().ok_or("waduh, --branch-a butuh nama branch")?),
             "--branch-b" => branch_b = Some(it.next().ok_or("waduh, --branch-b butuh nama branch")?),
+            "--branch" => branch_list.push(it.next().ok_or("waduh, --branch butuh nama branch")?),
             "--dry-run" => dry_run = true,
             s if s.starts_with("--") => return Err(format!("waduh, opsi {s} tidak dikenal\n{}", usage())),
             _ => pos.push(arg),
         }
     }
-    if pos.len() != 3 {
-        return Err(format!("waduh, argumennya kurang atau kelebihan\n{}", usage()));
+
+    let (repos, output) = match output {
+        Some(out) => {
+            if pos.len() < 2 {
+                return Err(format!(
+                    "waduh, butuh minimal dua repo buat digabung\n{}",
+                    usage()
+                ));
+            }
+            (pos, out)
+        }
+        None => {
+            if pos.len() > 3 {
+                return Err(format!(
+                    "waduh, gabung lebih dari dua repo pakai --output <folder> di depan daftar repo\n{}",
+                    usage()
+                ));
+            }
+            if pos.len() != 3 {
+                return Err(format!("waduh, argumennya kurang atau kelebihan\n{}", usage()));
+            }
+            let out = PathBuf::from(pos[2].clone());
+            (vec![pos[0].clone(), pos[1].clone()], out)
+        }
+    };
+    // --nama/--branch berulang wajib sejajar penuh dengan daftar
+    // repo atau kosong sama sekali, supaya tidak geser diam-diam
+    // kalau satu repo lupa diberi nama/branch (masukan Kratos).
+    if (!nama_list.is_empty() && nama_list.len() != repos.len())
+        || (!branch_list.is_empty() && branch_list.len() != repos.len())
+    {
+        return Err(
+            "waduh, --nama/--branch berulang harus sejajar penuh dengan jumlah repo, atau kosong sama sekali"
+                .to_string(),
+        );
     }
+
+    let sources = repos
+        .into_iter()
+        .enumerate()
+        .map(|(i, repo)| Source {
+            repo,
+            nama: nama_list.get(i).cloned().or_else(|| match i {
+                0 => nama_a.clone(),
+                1 => nama_b.clone(),
+                _ => None,
+            }),
+            branch: branch_list.get(i).cloned().or_else(|| match i {
+                0 => branch_a.clone(),
+                1 => branch_b.clone(),
+                _ => None,
+            }),
+        })
+        .collect();
     Ok(Args {
-        repo_a: pos[0].clone(),
-        repo_b: pos[1].clone(),
-        output: PathBuf::from(&pos[2]),
-        nama_a,
-        nama_b,
-        branch_a,
-        branch_b,
+        sources,
+        output,
         dry_run,
     })
 }
@@ -174,7 +231,7 @@ fn tentukan_branch(repo: &str, diminta: &Option<String>, label: &str) -> Result<
         }
     }
     Err(format!(
-        "waduh, branch utama repo {label} '{repo}' tidak ketemu, repo kosong atau HEAD-nya aneh, coba sebut branch-nya pakai --branch-{label}"
+        "waduh, branch utama repo {label} '{repo}' tidak ketemu, repo kosong atau HEAD-nya aneh, coba sebut branch-nya pakai --branch"
     ))
 }
 
@@ -208,9 +265,7 @@ fn fetch_repo(
     })
 }
 
-fn kerjakan(args: &Args, nama_a: &str, nama_b: &str) -> Result<String, String> {
-    let repo_a = normalkan_repo(&args.repo_a);
-    let repo_b = normalkan_repo(&args.repo_b);
+fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
     let output = &args.output;
 
     git(&["init", "--quiet", &output.to_string_lossy()], None)?;
@@ -219,34 +274,42 @@ fn kerjakan(args: &Args, nama_a: &str, nama_b: &str) -> Result<String, String> {
         Some(output),
     )?;
 
-    let a = fetch_repo(output, &repo_a, &args.branch_a, "a")?;
-    let b = fetch_repo(output, &repo_b, &args.branch_b, "b")?;
+    let mut hasil: Vec<HasilRepo> = Vec::new();
+    for (i, src) in args.sources.iter().enumerate() {
+        let repo = normalkan_repo(&src.repo);
+        hasil.push(fetch_repo(output, &repo, &src.branch, &format!("{}", i + 1))?);
+    }
 
-    // Isi index: tree A di bawah folder nama_a, tree B di bawah folder nama_b.
-    let prefix_a = format!("--prefix={nama_a}/");
-    git(&["read-tree", &prefix_a, &a.commit], Some(output))?;
-    let prefix_b = format!("--prefix={nama_b}/");
-    git(&["read-tree", &prefix_b, &b.commit], Some(output))?;
+    // Isi index: tree tiap sumber di bawah foldernya sendiri.
+    for (i, h) in hasil.iter().enumerate() {
+        let prefix = format!("--prefix={}/", nama[i]);
+        git(&["read-tree", &prefix, &h.commit], Some(output))?;
+    }
 
     let tree = git(&["write-tree"], Some(output))?;
 
-    // Commit gabungan berparent head A dan head B, jadi riwayat
-    // kedua repo tetap bisa ditelusuri dari commit ini.
+    // Commit gabungan berparent head semua sumber, jadi riwayat
+    // tiap repo tetap bisa ditelusuri dari commit ini.
+    let daftar: Vec<String> = args
+        .sources
+        .iter()
+        .enumerate()
+        .map(|(i, src)| format!("{}: {} (branch {})", nama[i], src.repo, hasil[i].branch))
+        .collect();
     let pesan = format!(
-        "Hiji: gabung repo {nama_a} dan {nama_b}\n\n{nama_a}: {} (branch {})\n{nama_b}: {} (branch {})",
-        args.repo_a, a.branch, args.repo_b, b.branch
+        "Hiji: gabung repo {}\n\n{}",
+        nama.join(" dan "),
+        daftar.join("\n")
     );
+    let mut cmd: Vec<&str> = vec!["commit-tree", &tree];
+    for h in &hasil {
+        cmd.push("-p");
+        cmd.push(&h.commit);
+    }
+    cmd.push("-m");
+    cmd.push(&pesan);
     let commit_gabung = git_env(
-        &[
-            "commit-tree",
-            &tree,
-            "-p",
-            &a.commit,
-            "-p",
-            &b.commit,
-            "-m",
-            &pesan,
-        ],
+        &cmd,
         Some(output),
         &[
             ("GIT_AUTHOR_NAME", "hiji"),
@@ -259,25 +322,25 @@ fn kerjakan(args: &Args, nama_a: &str, nama_b: &str) -> Result<String, String> {
     git(&["update-ref", "HEAD", &commit_gabung], Some(output))?;
     git(&["reset", "--quiet", "--hard", "HEAD"], Some(output))?;
 
+    let baris: Vec<String> = args
+        .sources
+        .iter()
+        .enumerate()
+        .map(|(i, src)| {
+            format!(
+                "- {}/ dari {} (branch {}, {} commit, head {})",
+                nama[i],
+                src.repo,
+                hasil[i].branch,
+                hasil[i].jumlah_commit,
+                &hasil[i].commit[..8.min(hasil[i].commit.len())]
+            )
+        })
+        .collect();
     Ok(format!(
-        "beres, repo gabungan jadi di {}\n\
-         - {nama_a}/ dari {} (branch {}, {} commit, head {})\n\
-         - {nama_b}/ dari {} (branch {}, {} commit, head {})\n\
-         - commit gabungan {} berparent kedua head di atas, riwayat lama bisa ditelusuri pakai git log\n\
-         \n\
-         program ini tidak push. kalau mau push sendiri:\n\
-         cd {}\n\
-         git remote add origin <url-repo-baru>\n\
-         git push -u origin main",
+        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log\n\nprogram ini tidak push. kalau mau push sendiri:\ncd {}\ngit remote add origin <url-repo-baru>\ngit push -u origin main",
         output.display(),
-        args.repo_a,
-        a.branch,
-        a.jumlah_commit,
-        &a.commit[..8.min(a.commit.len())],
-        args.repo_b,
-        b.branch,
-        b.jumlah_commit,
-        &b.commit[..8.min(b.commit.len())],
+        baris.join("\n"),
         &commit_gabung[..8.min(commit_gabung.len())],
         output.display(),
     ))
@@ -301,44 +364,68 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 fn real_main() -> Result<String, String> {
     let args = parse_args()?;
 
-    // Nama folder: eksplisit dipakai apa adanya, default dari nama repo,
-    // bentrok default dibuat beda dengan akhiran -b, -2, dan seterusnya.
-    let eksplisit_a = args.nama_a.is_some();
-    let eksplisit_b = args.nama_b.is_some();
-    let nama_a = args
-        .nama_a
-        .clone()
-        .unwrap_or_else(|| nama_default(&args.repo_a));
-    let mut nama_b = args
-        .nama_b
-        .clone()
-        .unwrap_or_else(|| nama_default(&args.repo_b));
-    validasi_nama(&nama_a, "a")?;
-    validasi_nama(&nama_b, "b")?;
-    if nama_a == nama_b {
-        if eksplisit_a && eksplisit_b {
+    // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
+    // sebelum apa pun ditulis.
+    let mut terlihat: Vec<String> = Vec::new();
+    for src in &args.sources {
+        let kunci = normalkan_repo(&src.repo)
+            .trim_end_matches('/')
+            .trim_end_matches(".git")
+            .to_string();
+        if terlihat.contains(&kunci) {
             return Err(format!(
-                "waduh, --nama-a dan --nama-b sama-sama '{nama_a}', kasih nama yang beda ya"
+                "waduh, repo '{}' dimasukkan dua kali, sebut sekali saja",
+                src.repo
             ));
         }
-        let dasar = format!("{nama_b}-b");
-        nama_b = dasar.clone();
-        let mut n = 2;
-        while nama_b == nama_a {
-            nama_b = format!("{dasar}-{n}");
-            n += 1;
+        terlihat.push(kunci);
+    }
+
+    // Nama folder: eksplisit dipakai apa adanya dan tidak boleh bentrok,
+    // default dari nama repo, bentrok default dibuat beda berurutan.
+    let mut nama: Vec<String> = Vec::new();
+    for (i, src) in args.sources.iter().enumerate() {
+        let eksplisit = src.nama.is_some();
+        let mut calon = src
+            .nama
+            .clone()
+            .unwrap_or_else(|| nama_default(&src.repo));
+        validasi_nama(&calon, &format!("{}", i + 1))?;
+        if nama.contains(&calon) {
+            if eksplisit {
+                return Err(format!(
+                    "waduh, nama folder '{calon}' dipakai dua kali, kasih nama yang beda ya"
+                ));
+            }
+            let dasar = calon.clone();
+            let mut n = 2;
+            while nama.contains(&calon) {
+                calon = format!("{dasar}-{n}");
+                n += 1;
+            }
         }
+        nama.push(calon);
     }
 
     if args.dry_run {
+        let baris: Vec<String> = args
+            .sources
+            .iter()
+            .enumerate()
+            .map(|(i, src)| {
+                format!(
+                    "  repo {} : {} (branch: {}) -> {}/{}",
+                    i + 1,
+                    src.repo,
+                    src.branch.as_deref().unwrap_or("main branch of the source"),
+                    args.output.display(),
+                    nama[i]
+                )
+            })
+            .collect();
         return Ok(format!(
-            "Dry run - nothing will be written.\n  repo A : {} (branch: {}) -> {}/{}\n  repo B : {} (branch: {}) -> {}/{}\n  output : {} (new git repository, merge commit with both histories)",
-            args.repo_a,
-            args.branch_a.as_deref().unwrap_or("main branch of the source"),
-            args.output.display(), nama_a,
-            args.repo_b,
-            args.branch_b.as_deref().unwrap_or("main branch of the source"),
-            args.output.display(), nama_b,
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history)",
+            baris.join("\n"),
             args.output.display(),
         ));
     }
@@ -368,7 +455,7 @@ fn real_main() -> Result<String, String> {
         true
     };
 
-    match kerjakan(&args, &nama_a, &nama_b) {
+    match kerjakan(&args, &nama) {
         Ok(ringkasan) => Ok(ringkasan),
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
