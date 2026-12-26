@@ -16,11 +16,13 @@ struct Args {
     dry_run: bool,
     verify: bool,
     json: bool,
+    message: Option<String>,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --dry-run              Print the merge plan and exit without writing anything
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--dry-run] [--json]
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
+  --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
 
@@ -33,6 +35,7 @@ fn parse_args() -> Result<Args, String> {
     let mut branch_b = None;
     let mut nama_list: Vec<String> = Vec::new();
     let mut branch_list: Vec<String> = Vec::new();
+    let mut message: Option<String> = None;
     let mut dry_run = false;
     let mut verify = false;
     let mut json = false;
@@ -53,6 +56,9 @@ fn parse_args() -> Result<Args, String> {
             "--branch-a" => branch_a = Some(it.next().ok_or("waduh, --branch-a butuh nama branch")?),
             "--branch-b" => branch_b = Some(it.next().ok_or("waduh, --branch-b butuh nama branch")?),
             "--branch" => branch_list.push(it.next().ok_or("waduh, --branch butuh nama branch")?),
+            "--message" | "-m" => {
+                message = Some(it.next().ok_or("waduh, --message butuh teks pesan")?)
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--json" => json = true,
@@ -129,7 +135,34 @@ fn parse_args() -> Result<Args, String> {
         dry_run,
         verify,
         json,
+        message,
     })
+}
+
+/// Pesan commit gabungan kustom: tidak boleh kosong, dan tidak
+/// boleh memuat baris mirip trailer Hiji-Source (masukan Aegir):
+/// trailer asli ditempel hiji sendiri sesudah pesan, jadi baris
+/// palsu di pesan user cuma bikin acuan verify kabur.
+fn validasi_pesan(pesan: &str) -> Result<String, String> {
+    let bersih = pesan.trim();
+    if bersih.is_empty() {
+        return Err("waduh, --message kosong, kasih teks pesan commit-nya".to_string());
+    }
+    if bersih.chars().count() > 10_000 {
+        return Err(
+            "waduh, --message kepanjangan, maks 10.000 karakter".to_string(),
+        );
+    }
+    if bersih
+        .lines()
+        .any(|l| l.trim_start().starts_with("Hiji-Source:"))
+    {
+        return Err(
+            "waduh, --message tidak boleh memuat baris Hiji-Source:, trailer itu ditempel hiji otomatis"
+                .to_string(),
+        );
+    }
+    Ok(bersih.to_string())
 }
 
 /// Jalankan git, kembalikan stdout. Error berisi stderr git apa adanya.
@@ -342,9 +375,13 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
             )
         })
         .collect();
+    let judul = match &args.message {
+        Some(m) => m.clone(),
+        None => format!("Hiji: gabung repo {}", nama.join(" dan ")),
+    };
     let pesan = format!(
-        "Hiji: gabung repo {}\n\n{}\n\n{}",
-        nama.join(" dan "),
+        "{}\n\n{}\n\n{}",
+        judul,
         daftar.join("\n"),
         trailer.join("\n")
     );
@@ -390,9 +427,13 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(&commit_gabung),
+            args.message
+                .as_deref()
+                .map(json_str)
+                .unwrap_or_else(|| "null".to_string()),
             sumber_json.join(",")
         ));
     }
@@ -641,8 +682,12 @@ fn dry_run_json(args: &Args, nama: &[String]) -> Result<String, String> {
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
+        args.message
+            .as_deref()
+            .map(json_str)
+            .unwrap_or_else(|| "null".to_string()),
         sumber_json.join(","),
         args.sources.len()
     ))
@@ -970,7 +1015,24 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 }
 
 fn real_main() -> Result<String, String> {
-    let args = parse_args()?;
+    let mut args = parse_args()?;
+
+    // --message cuma buat gabung/dry-run; pesannya divalidasi
+    // sebelum apa pun ditulis, kegagalan JSON berkode
+    // invalid_message (masukan Aegir).
+    if let Some(m) = &args.message {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_message",
+                "waduh, --message cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        match validasi_pesan(m) {
+            Ok(bersih) => args.message = Some(bersih),
+            Err(e) => return Err(gagal_awal(&args, "invalid_message", e)),
+        }
+    }
 
     // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
     // sebelum apa pun ditulis.
@@ -1048,10 +1110,15 @@ fn real_main() -> Result<String, String> {
                 )
             })
             .collect();
+        let pesan_baris = match &args.message {
+            Some(m) => format!("\n  message: {}", m.lines().next().unwrap_or("")),
+            None => String::new(),
+        };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history)",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}",
             baris.join("\n"),
             args.output.display(),
+            pesan_baris,
         ));
     }
 
@@ -1138,7 +1205,7 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{baca_trailer, json_escape, nama_default};
+    use super::{baca_trailer, json_escape, nama_default, validasi_pesan};
 
     #[test]
     fn nama_dari_url_ssh_dan_https() {
@@ -1155,6 +1222,22 @@ mod tests {
     fn json_escape_aman() {
         assert_eq!(json_escape("a\"b\\c\nd"), "a\\\"b\\\\c\\nd");
         assert_eq!(json_escape("biasa saja"), "biasa saja");
+    }
+
+    #[test]
+    fn pesan_kustom_validasi() {
+        assert_eq!(validasi_pesan("  gabung buat rilis  ").unwrap(), "gabung buat rilis");
+        assert_eq!(
+            validasi_pesan("judul\n\nisi multi-baris").unwrap(),
+            "judul\n\nisi multi-baris"
+        );
+        assert!(validasi_pesan("").is_err());
+        assert!(validasi_pesan("   \n  ").is_err());
+        assert!(validasi_pesan("judul\n\nHiji-Source: a main abc").is_err());
+        assert!(validasi_pesan("  Hiji-Source: a main abc").is_err());
+        // menyebut trailer di tengah kalimat bukan baris trailer
+        assert!(validasi_pesan("catatan soal Hiji-Source: tetap otomatis").is_ok());
+        assert!(validasi_pesan(&"x".repeat(10_001)).is_err());
     }
 
     #[test]

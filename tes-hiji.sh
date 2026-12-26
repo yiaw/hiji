@@ -249,4 +249,42 @@ grep -q '"code":"branch_not_found"' "$TMP/out20f.json" || gagal "json gabung bra
 grep -q '"code":"duplicate_source"' "$TMP/out20e.json" || gagal "json dry-run duplikat tidak berkode duplicate_source"
 [ ! -e "$TMP/hasil-dry-duplikat" ] || gagal "dry-run --json duplikat menulis folder output"
 
+# 21. --message: pesan commit gabungan kustom, trailer tetap otomatis,
+# pesan kosong/trailer palsu ditolak invalid_message sebelum menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-pesan" --dry-run --json --message "gabung buat rilis" > "$TMP/out21.json" \
+  || gagal "dry-run --json --message harusnya lolos"
+python3 - "$TMP/out21.json" <<'PYEOF' || gagal "json dry-run --message isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["message"] == "gabung buat rilis", d
+PYEOF
+[ ! -e "$TMP/hasil-pesan" ] || gagal "dry-run --message menulis folder output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-pesan" --json --message "gabung buat rilis" > "$TMP/out21b.json" \
+  || gagal "gabung --json --message harusnya lolos"
+python3 - "$TMP/out21b.json" <<'PYEOF' || gagal "json gabung --message isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["message"] == "gabung buat rilis" and len(d["merge_commit"]) == 40, d
+PYEOF
+SUBJEK=$(git -C "$TMP/hasil-pesan" log -1 --format=%s)
+[ "$SUBJEK" = "gabung buat rilis" ] || gagal "subjek commit gabungan bukan pesan kustom: $SUBJEK"
+git -C "$TMP/hasil-pesan" log -1 --format=%B | grep -q "^Hiji-Source: repo-a main " \
+  || gagal "trailer Hiji-Source hilang sesudah pesan kustom"
+"$BIN" --verify "$TMP/hasil-pesan" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out21c.json" \
+  || gagal "verify hasil berpesan kustom harusnya lolos"
+grep -q '"ok":true' "$TMP/out21c.json" || gagal "verify pesan kustom tidak ok"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-pesan-kosong" --json --message "   " > "$TMP/out21d.json" 2>/dev/null \
+  && gagal "--message kosong harusnya gagal"
+grep -q '"code":"invalid_message"' "$TMP/out21d.json" || gagal "--message kosong tidak berkode invalid_message"
+[ ! -e "$TMP/hasil-pesan-kosong" ] || gagal "--message kosong menulis folder output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-pesan-palsu" --json --message "judul
+Hiji-Source: repo-a main 0123456789abcdef0123456789abcdef01234567" > "$TMP/out21e.json" 2>/dev/null \
+  && gagal "--message berisi trailer palsu harusnya gagal"
+grep -q '"code":"invalid_message"' "$TMP/out21e.json" || gagal "trailer palsu tidak berkode invalid_message"
+[ ! -e "$TMP/hasil-pesan-palsu" ] || gagal "trailer palsu menulis folder output"
+"$BIN" --verify "$TMP/hasil-pesan" "$TMP/repo-a" "$TMP/repo-b" --message "tidak boleh" 2>/dev/null \
+  && gagal "--message bareng --verify harusnya gagal"
+# tanpa --message, message di JSON null dan subjek bawaan tetap
+grep -q '"message":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --message harusnya message null"
+
 echo "SEMUA TES LULUS"

@@ -48,6 +48,35 @@ hiji ./repo-a ./repo-b ./merged --json | jq -e '.ok == true and (.merge_commit|l
 hiji --verify ./merged ./repo-a ./repo-b --json | jq -e '.ok == true'
 ```
 
+## Custom merge message
+
+By default the merge commit subject is `Hiji: gabung repo <a> dan <b>`.
+Pass `--message` (or `-m`) to use your own subject and body instead,
+like a manual git merge:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --message "Merge repo-a and repo-b for the release"
+```
+
+The source list and the `Hiji-Source:` trailers are still appended
+automatically after your message, so `--verify` keeps working exactly
+the same; a custom subject is never a verification failure. An empty
+message, or a message containing a line that starts with
+`Hiji-Source:`, is refused before anything is written (failure code
+`invalid_message` with `--json`), because the trailers are hiji's own
+record and a copied one would blur which is real. `--message` works
+with `--dry-run` and the merge itself, not with `--verify`. In
+`--json` output the message appears as a `message` field on both the
+dry-run plan and the merge result (`null` when no `--message` was
+given); message text is for humans, the structured `sources` list
+stays the machine-readable record.
+
+```bash
+hiji ./repo-a ./repo-b ./merged --dry-run --message "Merge for the release" --json
+hiji ./repo-a ./repo-b ./merged --message "Merge for the release" --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
