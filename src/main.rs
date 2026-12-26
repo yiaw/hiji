@@ -19,9 +19,9 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--dry-run]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --dry-run              Print the merge plan and exit without writing anything
-  --verify               Check a merged output against its sources and exit\n  --json                 With --verify: print one JSON object instead of text\n  --version              Show version\n  -h, --help             Show this help"
+  --verify               Check a merged output against its sources and exit\n  --json                 With --verify or --dry-run: print one JSON object instead of text\n  --version              Show version\n  -h, --help             Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -461,6 +461,137 @@ fn json_gagal_awal(output: &Path, kode: &str, pesan: &str) -> String {
     )
 }
 
+/// Satu objek JSON buat kegagalan --dry-run --json.
+fn json_gagal_dry(output: &Path, kode: &str, pesan: &str) -> String {
+    format!(
+        "{{\"ok\":false,\"dry_run\":true,\"output\":{},\"sources\":[],\"merge_parent_count\":null,\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        json_str(&output.display().to_string()),
+        json_str(kode),
+        json_str(pesan)
+    )
+}
+
+/// Kegagalan awal (duplikat, nama bentrok/tidak valid): JSON dry-run
+/// kalau --dry-run --json, selain itu teks manusia seperti sebelumnya.
+fn gagal_awal(args: &Args, kode: &str, pesan: String) -> String {
+    if args.json && args.dry_run {
+        json_gagal_dry(&args.output, kode, &pesan)
+    } else {
+        pesan
+    }
+}
+
+/// --dry-run --json: selesaikan tiap sumber (branch, head, jumlah
+/// commit lokal) dan periksa output, tanpa menulis apa pun.
+/// Jumlah commit sumber remote null: tidak ada fetch di dry-run,
+/// jadi angkanya memang tidak diketahui, bukan ditebak.
+fn dry_run_json(args: &Args, nama: &[String]) -> Result<String, String> {
+    let output = &args.output;
+    if output.exists() && !output.is_dir() {
+        let pesan = format!(
+            "waduh, {} sudah ada dan bukan folder, pilih folder output lain",
+            output.display()
+        );
+        return Err(json_gagal_dry(output, "output_not_folder", &pesan));
+    }
+    if output.is_dir() {
+        match fs::read_dir(output) {
+            Ok(mut isi) => {
+                if isi.next().is_some() {
+                    let pesan = format!(
+                        "waduh, folder output {} sudah berisi, kosongkan dulu atau pilih folder lain, tidak ada yang kuubah",
+                        output.display()
+                    );
+                    return Err(json_gagal_dry(output, "output_not_empty", &pesan));
+                }
+            }
+            Err(e) => {
+                let pesan = format!("waduh, folder output tidak bisa dibaca: {e}");
+                return Err(json_gagal_dry(output, "output_not_folder", &pesan));
+            }
+        }
+    }
+
+    let mut sumber_json: Vec<String> = Vec::new();
+    for (i, src) in args.sources.iter().enumerate() {
+        let repo = normalkan_repo(&src.repo);
+        let label = format!("{}", i + 1);
+        if Path::new(&repo).is_dir()
+            && git(&["rev-parse", "--is-shallow-repository"], Some(Path::new(&repo)))
+                .map(|v| v == "true")
+                .unwrap_or(false)
+        {
+            let pesan = format!(
+                "waduh, repo {label} '{}' shallow, riwayatnya kepotong; ambil dulu riwayat penuhnya (git fetch --unshallow) baru gabung",
+                src.repo
+            );
+            return Err(json_gagal_dry(output, "shallow_source", &pesan));
+        }
+        let branch = match tentukan_branch(&repo, &src.branch, &label) {
+            Ok(b) => b,
+            Err(e) => {
+                // Branch disebut tapi tidak ada, atau repo kosong
+                // tanpa branch utama: branch_not_found. Selain itu
+                // sumbernya yang tidak bisa diakses.
+                let kode = if e.contains("tidak ada di repo") || e.contains("tidak ketemu") {
+                    "branch_not_found"
+                } else {
+                    "source_unavailable"
+                };
+                return Err(json_gagal_dry(output, kode, &e));
+            }
+        };
+        let pola = format!("refs/heads/{branch}");
+        let hasil = match git(&["ls-remote", &repo, &pola], None) {
+            Ok(h) => h,
+            Err(e) => {
+                let pesan = format!(
+                    "waduh, repo {label} '{}' tidak ditemukan atau tidak bisa diakses: {e}",
+                    src.repo
+                );
+                return Err(json_gagal_dry(output, "source_unavailable", &pesan));
+            }
+        };
+        // ls-remote mencocokkan pola ekor, jadi pastikan ref-nya persis.
+        let commit = hasil.lines().find_map(|l| {
+            let mut bagian = l.split_whitespace();
+            let sha = bagian.next()?;
+            (bagian.next() == Some(pola.as_str())).then(|| sha.to_string())
+        });
+        let Some(commit) = commit else {
+            let pesan = format!(
+                "waduh, branch '{branch}' tidak ada di repo {label} '{}'",
+                src.repo
+            );
+            return Err(json_gagal_dry(output, "branch_not_found", &pesan));
+        };
+        let commits = if Path::new(&repo).is_dir() {
+            git(&["rev-list", "--count", &commit], Some(Path::new(&repo)))
+                .ok()
+                .and_then(|v| v.parse::<u64>().ok())
+        } else {
+            None
+        };
+        sumber_json.push(format!(
+            "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":{},\"commits\":{}}}",
+            json_str(&nama[i]),
+            json_str(&src.repo),
+            json_str(&branch),
+            json_str(&commit),
+            commits
+                .map(|n| n.to_string())
+                .unwrap_or_else(|| "null".to_string())
+        ));
+    }
+
+    Ok(format!(
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        json_str(&output.display().to_string()),
+        sumber_json.join(","),
+        args.sources.len()
+    ))
+}
+
 /// Periksa hasil gabungan terhadap sumbernya: commit gabungan berparent
 /// semua head sumber, riwayat tiap sumber terjangkau dari HEAD output,
 /// dan tree folder tiap sumber cocok dengan tree head sumbernya.
@@ -784,11 +915,11 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let args = parse_args()?;
-    if args.json && !args.verify {
+    if args.json && !args.verify && !args.dry_run {
         return Err(json_gagal_awal(
             &args.output,
-            "json_requires_verify",
-            "waduh, --json cuma buat --verify; keluaran gabung dan --dry-run masih teks manusia",
+            "json_requires_verify_or_dry_run",
+            "waduh, --json cuma buat --verify atau --dry-run; keluaran gabung masih teks manusia",
         ));
     }
 
@@ -801,9 +932,13 @@ fn real_main() -> Result<String, String> {
             .trim_end_matches(".git")
             .to_string();
         if terlihat.contains(&kunci) {
-            return Err(format!(
-                "waduh, repo '{}' dimasukkan dua kali, sebut sekali saja",
-                src.repo
+            return Err(gagal_awal(
+                &args,
+                "duplicate_source",
+                format!(
+                    "waduh, repo '{}' dimasukkan dua kali, sebut sekali saja",
+                    src.repo
+                ),
             ));
         }
         terlihat.push(kunci);
@@ -818,11 +953,17 @@ fn real_main() -> Result<String, String> {
             .nama
             .clone()
             .unwrap_or_else(|| nama_default(&src.repo));
-        validasi_nama(&calon, &format!("{}", i + 1))?;
+        if let Err(e) = validasi_nama(&calon, &format!("{}", i + 1)) {
+            return Err(gagal_awal(&args, "invalid_folder_name", e));
+        }
         if nama.contains(&calon) {
             if eksplisit {
-                return Err(format!(
-                    "waduh, nama folder '{calon}' dipakai dua kali, kasih nama yang beda ya"
+                return Err(gagal_awal(
+                    &args,
+                    "folder_name_collision",
+                    format!(
+                        "waduh, nama folder '{calon}' dipakai dua kali, kasih nama yang beda ya"
+                    ),
                 ));
             }
             let dasar = calon.clone();
@@ -840,6 +981,9 @@ fn real_main() -> Result<String, String> {
     }
 
     if args.dry_run {
+        if args.json {
+            return dry_run_json(&args, &nama);
+        }
         let baris: Vec<String> = args
             .sources
             .iter()

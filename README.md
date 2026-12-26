@@ -16,6 +16,38 @@ Preview the merge plan without writing anything:
 hiji <repo-a> <repo-b> <output-folder> --dry-run
 ```
 
+For scripts and CI, add `--json` to `--dry-run` to get one JSON
+object on stdout instead of text. Unlike the human plan, the JSON
+form actually resolves every source before reporting: the branch
+that would be used, its head commit, and — for local sources — the
+commit count. Remote sources report `"commits": null`, because a
+dry run never fetches, so the count is honestly unknown rather
+than guessed. It also checks that the output folder is usable
+(absent, or present and empty) and that no source is duplicated,
+shallow, or unreachable, and that folder names are valid and do
+not collide. Success looks like
+`{"ok":true,"dry_run":true,"output":"...","sources":[{"folder":"...","repo":"...","branch":"...","commit":"<sha>","commits":123}],"merge_parent_count":2,"failures":[]}`;
+failure keeps the same shape with `"ok":false`, empty `sources`,
+`"merge_parent_count":null`, and `failures` carrying stable codes
+such as `output_not_empty`, `output_not_folder`,
+`duplicate_source`, `folder_name_collision`,
+`invalid_folder_name`, `branch_not_found`, `source_unavailable`,
+and `shallow_source`. Nothing is written either way: the output
+folder is not created. The exit code is non-zero on failure.
+
+A dry run that reports `ok` only means the plan checks passed at
+that moment; it is not proof that the merge itself will succeed
+or that the result is complete. Merge, then prove the result with
+`--verify`. The submodule and Git LFS limits described under
+Limitations apply unchanged: neither a dry run nor verify covers
+submodule contents or LFS objects.
+
+```bash
+hiji ./repo-a ./repo-b ./merged --dry-run --json | jq -e '.ok == true and (.sources|length) == 2'
+hiji ./repo-a ./repo-b ./merged
+hiji --verify ./merged ./repo-a ./repo-b --json | jq -e '.ok == true'
+```
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -55,8 +87,9 @@ is reported as status `empty`, not a failure. The exit code is the
 same as text mode, and failures before verification can even start
 (missing output, not a repository) still print one JSON object.
 Message text and field order are not part of the contract; unknown
-fields should be ignored. `--json` only applies to `--verify` for
-now; merge and `--dry-run` output is human text, do not parse it.
+fields should be ignored. `--json` applies to `--verify` and
+`--dry-run` (see above); merge output is human text, do not parse
+it.
 
 ```bash
 hiji --verify ./merged ./repo-a ./repo-b --json | jq -e '.ok == true'
@@ -81,7 +114,7 @@ output repository fails verification, because its history is cut.
 - An output folder that already has content is refused, never overwritten.
 - Source repositories are not modified.
 - The tool never pushes on its own. It prints a summary and the manual push steps at the end.
-- `--verify` proves a merged output against its sources: merge-commit parents, reachable histories, and folder trees, with a non-zero exit code on any gap. `--verify --json` prints the same verdict as one JSON object with coded failures, for scripts and CI.
+- `--verify` proves a merged output against its sources: merge-commit parents, reachable histories, and folder trees, with a non-zero exit code on any gap. `--verify --json` prints the same verdict as one JSON object with coded failures, for scripts and CI. `--dry-run --json` resolves the plan (branch, head, local commit counts) and checks the output folder without writing anything, as one JSON object with coded failures.
 - The merge commit carries a `Hiji-Source:` trailer per source (folder, branch, head at merge time), so `--verify` stays accurate after the sources move on.
 
 ## If a source is a shallow clone
