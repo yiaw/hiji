@@ -190,12 +190,20 @@ PYEOF
 "$BIN" --verify --json "$TMP/tidak-ada" "$TMP/repo-a" "$TMP/repo-b" > "$TMP/out19c.json" 2>/dev/null \
   && gagal "verify --json output tidak ada harusnya gagal"
 grep -q '"code":"output_missing"' "$TMP/out19c.json" || gagal "json kegagalan awal tidak berkode output_missing"
-"$BIN" --json "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-json-salah" > "$TMP/out19d.json" 2>/dev/null \
-  && gagal "--json tanpa --verify/--dry-run harusnya ditolak"
-grep -q '"code":"json_requires_verify_or_dry_run"' "$TMP/out19d.json" || gagal "penolakan --json sendirian tidak berkode"
+"$BIN" --json "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-json-gabung" > "$TMP/out19d.json" \
+  || gagal "gabung --json harusnya lolos"
+python3 - "$TMP/out19d.json" <<'PYEOF' || gagal "json gabung lolos tidak valid/isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["failures"] == [], d
+assert len(d["merge_commit"]) == 40, d
+assert [x["folder"] for x in d["sources"]] == ["repo-a", "repo-b"], d
+assert all(x["branch"] == "main" and len(x["commit"]) == 40 and x["commits"] == 2 for x in d["sources"]), d
+PYEOF
+[ -f "$TMP/hasil-json-gabung/repo-a/isi.txt" ] || gagal "gabung --json tidak menulis hasil"
 
 # 20. --dry-run --json: rencana terselesaikan jadi satu objek JSON,
-# output tidak dibuat; kegagalan berkode JSON; --json sendirian ditolak JSON
+# output tidak dibuat; kegagalan berkode JSON
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-dry-json" --dry-run --json > "$TMP/out20.json" \
   || gagal "dry-run --json harusnya lolos"
 python3 - "$TMP/out20.json" <<'PYEOF' || gagal "json dry-run lolos tidak valid/isinya salah"
@@ -222,15 +230,19 @@ PYEOF
   && gagal "dry-run --json output berisi harusnya gagal"
 grep -q '"code":"output_not_empty"' "$TMP/out20c.json" || gagal "json dry-run output berisi tidak berkode output_not_empty"
 [ "$(cat "$TMP/penuh/lama.txt")" = "jangan hilang" ] || gagal "isi lama output berubah di dry-run --json"
-"$BIN" --json "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-json-sendirian" > "$TMP/out20d.json" 2>/dev/null \
-  && gagal "--json sendirian harusnya ditolak"
-python3 - "$TMP/out20d.json" <<'PYEOF' || gagal "json penolakan --json sendirian tidak valid/berkode salah"
+"$BIN" --json "$TMP/repo-a" "$TMP/repo-b" "$TMP/penuh" > "$TMP/out20d.json" 2>/dev/null \
+  && gagal "gabung --json output berisi harusnya gagal"
+python3 - "$TMP/out20d.json" <<'PYEOF' || gagal "json gabung gagal tidak valid/berkode salah"
 import json, sys
 d = json.load(open(sys.argv[1]))
-assert d["ok"] is False, d
-assert [f["code"] for f in d["failures"]] == ["json_requires_verify_or_dry_run"], d
+assert d["ok"] is False and d["merge_commit"] is None and d["sources"] == [], d
+assert [f["code"] for f in d["failures"]] == ["output_not_empty"], d
 PYEOF
-[ ! -e "$TMP/hasil-json-sendirian" ] || gagal "--json sendirian menulis folder output"
+[ "$(cat "$TMP/penuh/lama.txt")" = "jangan hilang" ] || gagal "isi lama output berubah di gabung --json gagal"
+"$BIN" --json "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-json-branch" --branch-a tidak-ada > "$TMP/out20f.json" 2>/dev/null \
+  && gagal "gabung --json branch tidak ada harusnya gagal"
+grep -q '"code":"branch_not_found"' "$TMP/out20f.json" || gagal "json gabung branch tidak ada tidak berkode branch_not_found"
+[ ! -e "$TMP/hasil-json-branch" ] || gagal "gabung --json gagal tengah tidak dibersihkan"
 # kegagalan awal dry-run --json juga satu objek JSON berkode
 "$BIN" "$TMP/repo-a" "$TMP/./repo-a" "$TMP/hasil-dry-duplikat" --dry-run --json > "$TMP/out20e.json" 2>/dev/null \
   && gagal "dry-run --json sumber duplikat harusnya gagal"

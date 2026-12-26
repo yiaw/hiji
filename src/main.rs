@@ -21,7 +21,7 @@ struct Args {
 fn usage() -> &'static str {
     "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --dry-run              Print the merge plan and exit without writing anything
-  --verify               Check a merged output against its sources and exit\n  --json                 With --verify or --dry-run: print one JSON object instead of text\n  --version              Show version\n  -h, --help             Show this help"
+  --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -369,6 +369,33 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
     git(&["update-ref", "HEAD", &commit_gabung], Some(output))?;
     git(&["reset", "--quiet", "--hard", "HEAD"], Some(output))?;
 
+    if args.json {
+        let sumber_json: Vec<String> = args
+            .sources
+            .iter()
+            .enumerate()
+            .map(|(i, src)| {
+                format!(
+                    "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":{},\"commits\":{}}}",
+                    json_str(&nama[i]),
+                    json_str(&src.repo),
+                    json_str(&hasil[i].branch),
+                    json_str(&hasil[i].commit),
+                    hasil[i]
+                        .jumlah_commit
+                        .parse::<u64>()
+                        .map(|n| n.to_string())
+                        .unwrap_or_else(|_| "null".to_string())
+                )
+            })
+            .collect();
+        return Ok(format!(
+            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"sources\":[{}],\"failures\":[]}}",
+            json_str(&output.display().to_string()),
+            json_str(&commit_gabung),
+            sumber_json.join(",")
+        ));
+    }
     let baris: Vec<String> = args
         .sources
         .iter()
@@ -471,13 +498,42 @@ fn json_gagal_dry(output: &Path, kode: &str, pesan: &str) -> String {
     )
 }
 
-/// Kegagalan awal (duplikat, nama bentrok/tidak valid): JSON dry-run
-/// kalau --dry-run --json, selain itu teks manusia seperti sebelumnya.
+/// Satu objek JSON buat kegagalan gabung --json, bentuknya sejajar
+/// verify --json: ok, output, merge_commit, sources, failures.
+fn json_gagal_gabung(output: &Path, kode: &str, pesan: &str) -> String {
+    format!(
+        "{{\"ok\":false,\"output\":{},\"merge_commit\":null,\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        json_str(&output.display().to_string()),
+        json_str(kode),
+        json_str(pesan)
+    )
+}
+
+/// Kegagalan awal (duplikat, nama bentrok/tidak valid): JSON sesuai
+/// mode kalau --json, selain itu teks manusia seperti sebelumnya.
 fn gagal_awal(args: &Args, kode: &str, pesan: String) -> String {
     if args.json && args.dry_run {
         json_gagal_dry(&args.output, kode, &pesan)
+    } else if args.json && !args.verify {
+        json_gagal_gabung(&args.output, kode, &pesan)
     } else {
         pesan
+    }
+}
+
+/// Kode kegagalan gabung dari pesan errornya, sejajar kode dry-run
+/// buat sebab yang sama.
+fn kode_gagal_gabung(pesan: &str) -> &'static str {
+    if pesan.contains("shallow") {
+        "shallow_source"
+    } else if pesan.contains("tidak ada di repo") || pesan.contains("tidak ketemu") {
+        "branch_not_found"
+    } else if pesan.contains("tidak ditemukan atau tidak bisa diakses")
+        || pesan.contains("gagal mengambil repo")
+    {
+        "source_unavailable"
+    } else {
+        "merge_failed"
     }
 }
 
@@ -915,13 +971,6 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let args = parse_args()?;
-    if args.json && !args.verify && !args.dry_run {
-        return Err(json_gagal_awal(
-            &args.output,
-            "json_requires_verify_or_dry_run",
-            "waduh, --json cuma buat --verify atau --dry-run; keluaran gabung masih teks manusia",
-        ));
-    }
 
     // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
     // sebelum apa pun ditulis.
@@ -1011,23 +1060,41 @@ fn real_main() -> Result<String, String> {
     let output = &args.output;
     let dibuat_baru = if output.exists() {
         if !output.is_dir() {
-            return Err(format!(
-                "waduh, {} sudah ada dan bukan folder, pilih folder output lain",
-                output.display()
+            return Err(gagal_awal(
+                &args,
+                "output_not_folder",
+                format!(
+                    "waduh, {} sudah ada dan bukan folder, pilih folder output lain",
+                    output.display()
+                ),
             ));
         }
-        let mut isi = fs::read_dir(output)
-            .map_err(|e| format!("waduh, folder output tidak bisa dibaca: {e}"))?;
+        let mut isi = fs::read_dir(output).map_err(|e| {
+            gagal_awal(
+                &args,
+                "output_not_folder",
+                format!("waduh, folder output tidak bisa dibaca: {e}"),
+            )
+        })?;
         if isi.next().is_some() {
-            return Err(format!(
-                "waduh, folder output {} sudah berisi, kosongkan dulu atau pilih folder lain, tidak ada yang kuubah",
-                output.display()
+            return Err(gagal_awal(
+                &args,
+                "output_not_empty",
+                format!(
+                    "waduh, folder output {} sudah berisi, kosongkan dulu atau pilih folder lain, tidak ada yang kuubah",
+                    output.display()
+                ),
             ));
         }
         false
     } else {
-        fs::create_dir_all(output)
-            .map_err(|e| format!("waduh, folder output tidak bisa dibuat: {e}"))?;
+        fs::create_dir_all(output).map_err(|e| {
+            gagal_awal(
+                &args,
+                "output_unwritable",
+                format!("waduh, folder output tidak bisa dibuat: {e}"),
+            )
+        })?;
         true
     };
 
@@ -1036,7 +1103,11 @@ fn real_main() -> Result<String, String> {
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
             bersihkan(output, dibuat_baru);
-            Err(e)
+            Err(if args.json {
+                json_gagal_gabung(output, kode_gagal_gabung(&e), &e)
+            } else {
+                e
+            })
         }
     }
 }
