@@ -1,32 +1,65 @@
+<p align="center"><img src="assets/logo.svg" width="96" alt="gabung-repo logo"></p>
+
 # gabung-repo
 
-Program CLI Rust buat menggabungkan repo A dan repo B jadi satu repo utuh. Isi tiap repo masuk foldernya sendiri, riwayat commit dua-duanya tetap bisa ditelusuri dari repo hasil.
+A Rust CLI that merges repository A and repository B into one complete repository. Each source lands in its own folder, and the commit history of both stays traceable from the result.
 
-Dibuat cluster Zeus: Hephaestus inti kode, Ares desain CLI, Kratos skrip tes, Loki review keamanan, Zeus kepala dan validasi akhir.
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
+![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
 
-## Pakai
+## Features
+
+- Sources can be local paths or git URLs.
+- Output folder names can be set per repository, and clashing names are made distinct automatically.
+- A branch can be chosen per source repository.
+- An output folder that already has content is refused, never overwritten.
+- Source repositories are not modified.
+- The tool never pushes on its own. It prints a summary and the manual push steps at the end.
+
+## Installation
+
+Requirements: a Rust toolchain and `git` on your PATH.
 
 ```bash
-gabung-repo <repo-a> <repo-b> <folder-output> \
+cargo build --release
+# binary: target/release/gabung-repo
+```
+
+## Usage
+
+```bash
+gabung-repo <repo-a> <repo-b> <output-folder> \
   [--nama-a <folder>] [--nama-b <folder>] \
   [--branch-a <branch>] [--branch-b <branch>]
 ```
 
-Repo boleh path lokal atau URL git. Nama folder default dari nama repo, kalau bentrok dibuat beda otomatis. Branch default branch utama repo sumber. Folder output yang sudah berisi ditolak, tidak ditimpa. Program tidak push sendiri; di akhir dia mencetak ringkasan dan langkah push manual.
+Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Contoh:
+Example:
 
 ```bash
-gabung-repo ~/proyek/undangi ~/proyek/kedatangan ~/proyek/gabungan
+gabung-repo ~/projects/undangi ~/projects/kedatangan ~/projects/merged
 ```
 
-Hasilnya repo baru di `~/proyek/gabungan` berisi folder `undangi/` dan `kedatangan/`, commit gabungannya berparent dari kedua repo.
+The result is a new repository at `~/projects/merged` containing `undangi/` and `kedatangan/`, with a merge commit whose parents come from both repositories.
 
-## Bangun dan tes
+## How it works
+
+The tool clones both sources, moves each tree into its own folder, and creates a merge commit with both histories as parents. History is preserved as it is, not rewritten. Run the test script to verify the behavior end to end:
 
 ```bash
-cargo build --release
 ./tes-gabung-repo.sh
 ```
 
-Tes memeriksa isi kedua folder, riwayat commit terbawa, commit gabungan berparent dua, branch khusus, output berisi ditolak, nama bentrok, nama kustom, dan repo sumber tidak berubah.
+The tests check the contents of both folders, that both histories are carried over, that the merge commit has two parents, custom branches, refusal of a non-empty output folder, clashing and custom names, and that the sources stay unchanged.
+
+## Limitations
+
+- Requires `git` installed and runnable from the terminal.
+- Merges exactly two repositories per run.
+- Option names are in Indonesian (`--nama-a`, `--nama-b`), matching the tool's own messages.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
