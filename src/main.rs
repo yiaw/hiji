@@ -12,10 +12,11 @@ struct Args {
     nama_b: Option<String>,
     branch_a: Option<String>,
     branch_b: Option<String>,
+    dry_run: bool,
 }
 
 fn usage() -> &'static str {
-    "pakai: gabung-repo <repo-a> <repo-b> <folder-output> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>]"
+    "Usage: gabung-repo <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--dry-run]\n\nMerge two git repositories into one, preserving both commit histories.\nEach source lands in its own folder inside the output repository.\n\nOptions:\n  --nama-a <folder>    Folder name for repo A (default: repo name)\n  --nama-b <folder>    Folder name for repo B (default: repo name)\n  --branch-a <branch>  Branch of repo A (default: its main branch)\n  --branch-b <branch>  Branch of repo B (default: its main branch)\n  --dry-run            Print the merge plan and exit without writing anything\n  -h, --help           Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -24,6 +25,7 @@ fn parse_args() -> Result<Args, String> {
     let mut nama_b = None;
     let mut branch_a = None;
     let mut branch_b = None;
+    let mut dry_run = false;
 
     let mut it = env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -33,6 +35,7 @@ fn parse_args() -> Result<Args, String> {
             "--nama-b" => nama_b = Some(it.next().ok_or("waduh, --nama-b butuh nama folder")?),
             "--branch-a" => branch_a = Some(it.next().ok_or("waduh, --branch-a butuh nama branch")?),
             "--branch-b" => branch_b = Some(it.next().ok_or("waduh, --branch-b butuh nama branch")?),
+            "--dry-run" => dry_run = true,
             s if s.starts_with("--") => return Err(format!("waduh, opsi {s} tidak dikenal\n{}", usage())),
             _ => pos.push(arg),
         }
@@ -48,6 +51,7 @@ fn parse_args() -> Result<Args, String> {
         nama_b,
         branch_a,
         branch_b,
+        dry_run,
     })
 }
 
@@ -325,6 +329,19 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    if args.dry_run {
+        return Ok(format!(
+            "Dry run - nothing will be written.\n  repo A : {} (branch: {}) -> {}/{}\n  repo B : {} (branch: {}) -> {}/{}\n  output : {} (new git repository, merge commit with both histories)",
+            args.repo_a,
+            args.branch_a.as_deref().unwrap_or("main branch of the source"),
+            args.output.display(), nama_a,
+            args.repo_b,
+            args.branch_b.as_deref().unwrap_or("main branch of the source"),
+            args.output.display(), nama_b,
+            args.output.display(),
+        ));
+    }
+
     // Output: file ditolak, folder berisi ditolak, folder kosong boleh,
     // belum ada dibuatkan.
     let output = &args.output;
@@ -366,6 +383,10 @@ fn main() -> ExitCode {
     match real_main() {
         Ok(ringkasan) => {
             println!("{ringkasan}");
+            ExitCode::SUCCESS
+        }
+        Err(e) if e.starts_with("Usage:") => {
+            println!("{e}");
             ExitCode::SUCCESS
         }
         Err(e) => {

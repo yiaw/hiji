@@ -8,6 +8,14 @@ A Rust CLI that merges repository A and repository B into one complete repositor
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
 
+## Dry run
+
+Preview the merge plan without writing anything:
+
+```bash
+gabung-repo <repo-a> <repo-b> <output-folder> --dry-run
+```
+
 ## Features
 
 - Sources can be local paths or git URLs.
