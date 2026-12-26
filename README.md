@@ -77,6 +77,28 @@ hiji ./repo-a ./repo-b ./merged --message "Merge for the release" --json
 hiji --verify ./merged ./repo-a ./repo-b --json
 ```
 
+## Merge commit author
+
+By default the merge commit is authored and committed by
+`hiji <hiji@localhost>`. Pass `--author "Name <email>"` to put your own
+name on it instead, like a manual git merge:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --author "Your Name <you@example.com>"
+hiji --output ./merged ./repo-a ./repo-b ./repo-c --author "Your Name <you@example.com>"
+```
+
+The given name and email become both the author and the committer of
+the merge commit, and the explicit flag wins over `GIT_AUTHOR_NAME` /
+`GIT_AUTHOR_EMAIL` in your shell environment. Source histories keep
+their original authors untouched. A malformed value (missing name,
+missing `@`, stray angle brackets or control characters) is refused
+before anything is written, with failure code `invalid_author` in
+`--json` output. `--author` works with `--dry-run` and the merge
+itself, not with `--verify`; in `--json` output it appears as an
+`author` field on both the dry-run plan and the merge result (`null`
+when no `--author` was given).
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and

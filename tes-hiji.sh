@@ -287,4 +287,39 @@ grep -q '"code":"invalid_message"' "$TMP/out21e.json" || gagal "trailer palsu ti
 # tanpa --message, message di JSON null dan subjek bawaan tetap
 grep -q '"message":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --message harusnya message null"
 
+# 22. --author: author+committer commit gabungan, flag eksplisit menang
+# lawan environment, bentuk rusak ditolak invalid_author sebelum menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-author" --dry-run --json --author "Nama Kamu <kamu@example.com>" > "$TMP/out22.json" \
+  || gagal "dry-run --json --author harusnya lolos"
+python3 - "$TMP/out22.json" <<'PYEOF2' || gagal "json dry-run --author isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["author"] == "Nama Kamu <kamu@example.com>", d
+PYEOF2
+[ ! -e "$TMP/hasil-author" ] || gagal "dry-run --author menulis folder output"
+GIT_AUTHOR_NAME="Env Salah" GIT_AUTHOR_EMAIL="env@salah.example" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-author" --json --author "Nama Kamu <kamu@example.com>" > "$TMP/out22b.json" \
+  || gagal "gabung --json --author harusnya lolos"
+python3 - "$TMP/out22b.json" <<'PYEOF2' || gagal "json gabung --author isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["author"] == "Nama Kamu <kamu@example.com>", d
+PYEOF2
+[ "$(git -C "$TMP/hasil-author" log -1 --format='%an <%ae>')" = "Nama Kamu <kamu@example.com>" ] \
+  || gagal "author commit gabungan bukan --author"
+[ "$(git -C "$TMP/hasil-author" log -1 --format='%cn <%ce>')" = "Nama Kamu <kamu@example.com>" ] \
+  || gagal "committer commit gabungan bukan --author"
+"$BIN" --verify "$TMP/hasil-author" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out22c.json" \
+  || gagal "verify hasil ber-author harusnya lolos"
+grep -q '"ok":true' "$TMP/out22c.json" || gagal "verify ber-author tidak ok"
+for buruk in "Nama Kamu" "<kamu@example.com>" "Nama <bukan-email>" "Nama <a@b@c.com>"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-author-buruk" --json --author "$buruk" > "$TMP/out22d.json" 2>/dev/null \
+    && gagal "--author rusak harusnya gagal: $buruk"
+  grep -q '"code":"invalid_author"' "$TMP/out22d.json" || gagal "--author rusak tidak berkode invalid_author: $buruk"
+  [ ! -e "$TMP/hasil-author-buruk" ] || gagal "--author rusak menulis folder output: $buruk"
+done
+"$BIN" --verify "$TMP/hasil-author" "$TMP/repo-a" "$TMP/repo-b" --author "Nama <kamu@example.com>" 2>/dev/null \
+  && gagal "--author bareng --verify harusnya gagal"
+grep -q '"author":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --author harusnya author null"
+
 echo "SEMUA TES LULUS"

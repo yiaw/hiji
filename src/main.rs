@@ -17,11 +17,13 @@ struct Args {
     verify: bool,
     json: bool,
     message: Option<String>,
+    author: Option<String>,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
+  --author <name-email>  Merge commit author and committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -36,6 +38,7 @@ fn parse_args() -> Result<Args, String> {
     let mut nama_list: Vec<String> = Vec::new();
     let mut branch_list: Vec<String> = Vec::new();
     let mut message: Option<String> = None;
+    let mut author: Option<String> = None;
     let mut dry_run = false;
     let mut verify = false;
     let mut json = false;
@@ -58,6 +61,9 @@ fn parse_args() -> Result<Args, String> {
             "--branch" => branch_list.push(it.next().ok_or("waduh, --branch butuh nama branch")?),
             "--message" | "-m" => {
                 message = Some(it.next().ok_or("waduh, --message butuh teks pesan")?)
+            }
+            "--author" => {
+                author = Some(it.next().ok_or("waduh, --author butuh bentuk \"Nama <email>\"")?)
             }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
@@ -136,6 +142,7 @@ fn parse_args() -> Result<Args, String> {
         verify,
         json,
         message,
+        author,
     })
 }
 
@@ -165,6 +172,53 @@ fn validasi_pesan(pesan: &str) -> Result<String, String> {
     Ok(bersih.to_string())
 }
 
+/// Author commit gabungan dari --author "Nama <email>": nama dan
+/// email dipisah dan dinormalkan. Ditolak sebelum menulis kalau
+/// bentuknya rusak: nama kosong, email tanpa @, kurung sudut atau
+/// karakter kontrol nyasar, kepanjangan. Nama unicode dan email
+/// plus-addressing sah; domain tanpa titik (a@localhost) juga sah,
+/// sama seperti git sendiri.
+fn validasi_author(author: &str) -> Result<(String, String), String> {
+    let bersih = author.trim();
+    let gagal = || {
+        "waduh, --author bentuknya \"Nama <email>\", mis. --author \"Nama Kamu <kamu@example.com>\""
+            .to_string()
+    };
+    let Some((nama, sisa)) = bersih.split_once('<') else {
+        return Err(gagal());
+    };
+    let Some(email) = sisa.strip_suffix('>') else {
+        return Err(gagal());
+    };
+    let nama = nama.trim();
+    let email = email.trim();
+    if nama.is_empty()
+        || nama.chars().count() > 100
+        || nama.chars().any(|c| c.is_control() || matches!(c, '<' | '>'))
+        || email.is_empty()
+        || email.chars().count() > 254
+        || email.chars().any(|c| c.is_control() || c.is_whitespace() || matches!(c, '<' | '>'))
+    {
+        return Err(gagal());
+    }
+    let mut bagian = email.split('@');
+    let (Some(lokal), Some(domain), None) = (bagian.next(), bagian.next(), bagian.next()) else {
+        return Err(gagal());
+    };
+    if lokal.is_empty()
+        || domain.is_empty()
+        || domain.starts_with(['.', '-'])
+        || domain.ends_with(['.', '-'])
+        || domain.contains("..")
+        || !domain
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    {
+        return Err(gagal());
+    }
+    Ok((nama.to_string(), email.to_string()))
+}
+
 /// Jalankan git, kembalikan stdout. Error berisi stderr git apa adanya.
 fn git(args: &[&str], cwd: Option<&Path>) -> Result<String, String> {
     git_env(args, cwd, &[])
@@ -181,6 +235,35 @@ fn git_env(args: &[&str], cwd: Option<&Path>, envs: &[(&str, &str)]) -> Result<S
         if env::var_os(k).is_none() {
             cmd.env(k, v);
         }
+    }
+    let out = cmd
+        .output()
+        .map_err(|e| format!("waduh, git tidak bisa dijalankan: {e}"))?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(if err.is_empty() {
+            format!("waduh, perintah git {} gagal", args.join(" "))
+        } else {
+            err
+        })
+    }
+}
+
+/// Seperti git_env, tapi environment yang diberikan selalu dipasang,
+/// menang lawan environment proses: dipakai buat --author eksplisit,
+/// pilihan user di baris perintah tidak boleh kalah diam-diam dari
+/// GIT_AUTHOR_NAME yang kebetulan terpasang di shell-nya.
+fn git_env_force(args: &[&str], cwd: Option<&Path>, envs: &[(&str, &str)]) -> Result<String, String> {
+    let mut cmd = Command::new("git");
+    cmd.args(args);
+    if let Some(dir) = cwd {
+        cmd.current_dir(dir);
+    }
+    cmd.env("GIT_NO_REPLACE_OBJECTS", "1");
+    for (k, v) in envs {
+        cmd.env(k, v);
     }
     let out = cmd
         .output()
@@ -392,16 +475,36 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
     }
     cmd.push("-m");
     cmd.push(&pesan);
-    let commit_gabung = git_env(
-        &cmd,
-        Some(output),
-        &[
-            ("GIT_AUTHOR_NAME", "hiji"),
-            ("GIT_AUTHOR_EMAIL", "hiji@localhost"),
-            ("GIT_COMMITTER_NAME", "hiji"),
-            ("GIT_COMMITTER_EMAIL", "hiji@localhost"),
-        ],
-    )?;
+    // Tanpa --author perilaku lama persis (hiji <hiji@localhost>,
+    // environment shell boleh menimpa). Dengan --author, nama dan
+    // email itu jadi author sekaligus committer dan menang lawan
+    // environment, karena itu pilihan eksplisit user.
+    let commit_gabung = match &args.author {
+        Some(author) => {
+            let (nama_author, email_author) =
+                validasi_author(author).expect("author sudah divalidasi sebelum menulis");
+            git_env_force(
+                &cmd,
+                Some(output),
+                &[
+                    ("GIT_AUTHOR_NAME", &nama_author),
+                    ("GIT_AUTHOR_EMAIL", &email_author),
+                    ("GIT_COMMITTER_NAME", &nama_author),
+                    ("GIT_COMMITTER_EMAIL", &email_author),
+                ],
+            )?
+        }
+        None => git_env(
+            &cmd,
+            Some(output),
+            &[
+                ("GIT_AUTHOR_NAME", "hiji"),
+                ("GIT_AUTHOR_EMAIL", "hiji@localhost"),
+                ("GIT_COMMITTER_NAME", "hiji"),
+                ("GIT_COMMITTER_EMAIL", "hiji@localhost"),
+            ],
+        )?,
+    };
 
     git(&["update-ref", "HEAD", &commit_gabung], Some(output))?;
     git(&["reset", "--quiet", "--hard", "HEAD"], Some(output))?;
@@ -427,10 +530,14 @@ fn kerjakan(args: &Args, nama: &[String]) -> Result<String, String> {
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(&commit_gabung),
             args.message
+                .as_deref()
+                .map(json_str)
+                .unwrap_or_else(|| "null".to_string()),
+            args.author
                 .as_deref()
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
@@ -682,9 +789,13 @@ fn dry_run_json(args: &Args, nama: &[String]) -> Result<String, String> {
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         args.message
+            .as_deref()
+            .map(json_str)
+            .unwrap_or_else(|| "null".to_string()),
+        args.author
             .as_deref()
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
@@ -1034,6 +1145,22 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    // --author sama seperti --message: cuma gabung/dry-run, divalidasi
+    // dan dinormalkan sebelum apa pun ditulis, kode invalid_author.
+    if let Some(a) = &args.author {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_author",
+                "waduh, --author cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        match validasi_author(a) {
+            Ok((nama, email)) => args.author = Some(format!("{nama} <{email}>")),
+            Err(e) => return Err(gagal_awal(&args, "invalid_author", e)),
+        }
+    }
+
     // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
     // sebelum apa pun ditulis.
     let mut terlihat: Vec<String> = Vec::new();
@@ -1114,11 +1241,16 @@ fn real_main() -> Result<String, String> {
             Some(m) => format!("\n  message: {}", m.lines().next().unwrap_or("")),
             None => String::new(),
         };
+        let author_baris = match &args.author {
+            Some(a) => format!("\n  author : {a}"),
+            None => String::new(),
+        };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
+            author_baris,
         ));
     }
 
@@ -1205,7 +1337,7 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{baca_trailer, json_escape, nama_default, validasi_pesan};
+    use super::{baca_trailer, json_escape, nama_default, validasi_author, validasi_pesan};
 
     #[test]
     fn nama_dari_url_ssh_dan_https() {
@@ -1238,6 +1370,36 @@ mod tests {
         // menyebut trailer di tengah kalimat bukan baris trailer
         assert!(validasi_pesan("catatan soal Hiji-Source: tetap otomatis").is_ok());
         assert!(validasi_pesan(&"x".repeat(10_001)).is_err());
+    }
+
+    #[test]
+    fn author_validasi() {
+        assert_eq!(
+            validasi_author("Nama Kamu <kamu@example.com>").unwrap(),
+            ("Nama Kamu".to_string(), "kamu@example.com".to_string())
+        );
+        assert_eq!(
+            validasi_author("  Sinta \u{1f338} <sinta+rilis@sub.example.co.id>  ").unwrap().1,
+            "sinta+rilis@sub.example.co.id"
+        );
+        assert!(validasi_author("Hiji <hiji@localhost>").is_ok());
+        for buruk in [
+            "",
+            "Nama Kamu",
+            "Nama Kamu kamu@example.com",
+            "<kamu@example.com>",
+            "Nama <bukan-email>",
+            "Nama <a@b@c.com>",
+            "Nama <@example.com>",
+            "Nama <kamu@>",
+            "Nama <kamu@example..com>",
+            "Nama <kamu spasi@example.com>",
+            "Nama <kamu@example.com> sisa",
+            "Nama\nBaru <kamu@example.com>",
+            "Nama <kamu@example.com",
+        ] {
+            assert!(validasi_author(buruk).is_err(), "{buruk}");
+        }
     }
 
     #[test]
