@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.36.0](https://img.shields.io/badge/version-0.36.0-blueviolet)
+![Version: 0.37.0](https://img.shields.io/badge/version-0.37.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -870,7 +870,7 @@ file or the default `description`, for example) is replaced by
 the template, as with `git init`.
 
 A template may not take over the repository itself. Top-level
-entries named `config`, `HEAD`, `objects`, `refs`, `packed-refs`,
+entries named `config`, `HEAD`, `objects`, `refs`, `packed-refs`, `reftable`,
 `index`, `shallow`, `commondir`, `gitdir`, `worktrees`, or
 `modules` are refused, as are symlinks, special files, an empty
 or missing folder, more than 1000 files, a file over 4 MiB, over
@@ -1040,6 +1040,54 @@ Repeating `--shared`, giving the value as a separate word
 before anything is written. Verify a shared result without
 the flag, as usual: `--verify` does not check permissions.
 
+## Choose the reference storage format
+
+Pass `--ref-format=<files|reftable>` to choose how the merged
+repository stores its references, like `git init --ref-format`.
+The value only takes the equals form, because a separate value
+word would be ambiguous with a repository argument:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --ref-format=reftable
+hiji --output ./merged ./repo-a ./repo-b --ref-format=files
+```
+
+`files` keeps references as plain files under `.git/refs/` plus
+`packed-refs`, the long-standing layout. `reftable` stores them
+in git's binary reftable tables instead (`.git/reftable/`, or
+`reftable/` at the root of a bare repository or in a separate
+git directory), which stays compact and fast when a repository
+carries very many references. The requested format is passed to
+`git init --ref-format=<value>` exactly as given, and every
+companion flag keeps working: `--bare`, `--separate-git-dir`,
+`--no-checkout`, `--shared`, `--template`, `--description`,
+`--config`, `--origin`/`--remote`, and `--tag` all apply as
+usual, and the explicit flag wins over template files and
+`--config` entries (`extensions.*` config keys are refused as
+usual, and a template may not carry `refs/` or `reftable/`
+entries of its own).
+
+Reftable needs a recent enough git. When the git on the machine
+cannot create the requested format, the merge fails with
+failure code `ref_format_failed` and the half-made output is
+cleaned up so the run can be repeated; hiji never silently
+falls back to `files`. Older git tools may not be able to read
+a reftable result at all, so only choose `reftable` when every
+tool that will open the merged repository understands it.
+
+In `--json` output the dry-run plan and the merge result always
+carry a top-level `ref_format` field: `"files"` or `"reftable"`
+exactly as requested, or `null` without the flag, when the
+usual `git init` behaviour is unchanged. Repeating the flag,
+the bare form (`--ref-format` with no value), a separate value
+word (`--ref-format reftable`), any other value (including
+empty or different capitalization such as `Reftable`), and
+combining it with `--verify` are refused with failure code
+`invalid_ref_format` before anything is written. Verify a
+reftable result without the flag, as usual; `--verify` reads
+the result with the local git, so it needs a git that
+understands reftable for such a result.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -1147,6 +1195,7 @@ output repository fails verification, because its history is cut.
 - The merged result can be a bare repository with `--bare` (once only, no value): the output folder itself is the bare repository with no working tree, `HEAD` on the output branch, and every companion flag (`--description` at the repository root, `--origin`/`--remote`/`--config`, `--tag`) working as usual; combining it with `--verify`, repeating it, or giving it a value is refused with `invalid_bare`, and a bare result is verified without the flag.
 - The merged result can skip the checkout with `--no-checkout` (once only, no value): the output folder holds only `.git` (or the `.git` pointer file with `--separate-git-dir`), `HEAD` on the output branch, and an index matching `HEAD` with assume-unchanged entries so `git status` is clean; `git checkout .` or `git restore .` fills the working folder later, and companion flags (`--template`, `--description`, `--config`, `--origin`/`--remote`, `--tag`) work as usual. Combining it with `--bare` or `--verify`, repeating it, or giving it a value is refused with `invalid_no_checkout`, and a `--no-checkout` result is verified without the flag.
 - The merged repository can be shared with `--shared[=<mode>]` (bare means `group`; `false`/`true`/`umask`/`group`/`all`/`world`/`everybody` or a four-digit octal such as `0660`, equals form only, once only): `core.sharedRepository` is recorded and the git directory permissions follow the mode exactly as `git init --shared` sets them, including a separate git directory and a bare root, while working-tree files are unchanged and template files are clamped to the mode; on Windows the mode is recorded without applying unix permissions or changing ACLs, and the summary says so. Repeating it, a separate value word, an unknown mode, or combining it with `--verify` is refused with `invalid_shared`, and a shared result is verified without the flag.
+- The merged repository's reference storage can be chosen with `--ref-format=<files|reftable>` (equals form only, once only), passed to `git init --ref-format=<value>` exactly as given, including with `--bare`, `--separate-git-dir`, `--no-checkout`, `--shared`, `--template`, `--description`, `--config`, `--remote`, and `--tag`, with the explicit flag winning over template files and `--config` entries. Reftable needs a recent enough git: when the local git cannot create the requested format the merge fails with `ref_format_failed` and the half-made output is cleaned up instead of silently falling back to `files`, and older git tools may not be able to read a reftable result. Repeating it, the bare or separate-word form, any other value, or combining it with `--verify` is refused with `invalid_ref_format`, and a reftable result is verified without the flag.
 
 ## If a source is a shallow clone
 
@@ -1189,7 +1238,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above.
 
 Example:
 

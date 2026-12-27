@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.36.0" ] || gagal "version bukan hiji 0.36.0"
+[ "$("$BIN" --version)" = "hiji 0.37.0" ] || gagal "version bukan hiji 0.37.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -3053,5 +3053,189 @@ grep -q '"code":"invalid_shared"' "$TMP/out49v.json" \
 grep -q -- "--shared" "$TMP/help.txt" \
   || gagal "help tidak menyebut --shared"
 
+
+# 50. --ref-format=<files|reftable>: format penyimpanan ref
+# hasil diteruskan ke git init --ref-format=<nilai> persis,
+# nilai cuma bentuk sama-dengan sekali saja, JSON dry-run dan
+# gabung sama (null tanpa flag), gabungan companion tetap
+# jalan dan flag eksplisit menang lawan template/config.
+# Git lama yang tidak mendukung format yang diminta gagal
+# ref_format_failed dan output dibersihkan, tidak diam-diam
+# jatuh ke files; di mesin begitu jalur sukses reftable
+# memang tidak bisa dibuktikan, jadi tesnya bersyarat
+# dukungan git setempat (probe git init langsung).
+if git init -q --ref-format=reftable "$TMP/probe50" 2>/dev/null; then
+  DUKUNG50=1
+else
+  DUKUNG50=0
+fi
+rm -rf "$TMP/probe50"
+# dry-run JSON + teks, tanpa menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-dry" \
+  --ref-format=reftable --dry-run --json > "$TMP/out50dry.json" \
+  || gagal "dry-run ref-format=reftable gagal"
+grep -q '"ref_format":"reftable"' "$TMP/out50dry.json" \
+  || gagal "dry-run json ref_format bukan reftable"
+[ ! -e "$TMP/hasil-ref-dry" ] || gagal "dry-run ref-format menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-dry" \
+  --ref-format=files --dry-run > "$TMP/out50dry.txt" \
+  || gagal "dry-run ref-format=files teks gagal"
+grep -q "ref format: files" "$TMP/out50dry.txt" \
+  || gagal "dry-run teks ref-format=files tidak menyebut ref format: files"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-dry" \
+  --dry-run --json > "$TMP/out50dry2.json" \
+  || gagal "dry-run tanpa ref-format gagal"
+grep -q '"ref_format":null' "$TMP/out50dry2.json" \
+  || gagal "dry-run json tanpa ref-format bukan null"
+# bentuk tidak sah: invalid_ref_format sebelum menulis
+for buruk50 in "--ref-format=ngarang" "--ref-format=Reftable" \
+  "--ref-format=FILES" "--ref-format=" "--ref-format reftable" \
+  "--ref-format files" "--ref-format banana" "--ref-format" \
+  "--ref-format=files --ref-format=reftable" \
+  "--ref-format=reftable --ref-format=reftable"; do
+  # shellcheck disable=SC2086
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-buruk" \
+    $buruk50 --json > "$TMP/out50buruk.json" 2>/dev/null \
+    && gagal "ref-format tidak sah [$buruk50] harusnya gagal"
+  grep -q '"code":"invalid_ref_format"' "$TMP/out50buruk.json" \
+    || gagal "ref-format tidak sah [$buruk50] tidak berkode invalid_ref_format"
+  [ ! -e "$TMP/hasil-ref-buruk" ] \
+    || gagal "ref-format tidak sah [$buruk50] menulis output"
+done
+# bareng --verify ditolak sebelum memeriksa
+"$BIN" --verify "$TMP/hasil" "$TMP/repo-a" "$TMP/repo-b" \
+  --ref-format=reftable --json > "$TMP/out50v.json" 2>/dev/null \
+  && gagal "verify bareng --ref-format harusnya gagal"
+grep -q '"code":"invalid_ref_format"' "$TMP/out50v.json" \
+  || gagal "verify bareng ref-format tidak berkode invalid_ref_format"
+# template tidak boleh menyelundupkan penyimpanan ref sendiri
+mkdir -p "$TMP/template-ref/reftable"
+echo "palsu" > "$TMP/template-ref/reftable/palsu"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-tpl-buruk" \
+  --ref-format=files --template "$TMP/template-ref" \
+  --json > "$TMP/out50tpl.json" 2>/dev/null \
+  && gagal "template berisi reftable/ harusnya gagal"
+grep -q '"code":"invalid_template"' "$TMP/out50tpl.json" \
+  || gagal "template reftable/ tidak berkode invalid_template"
+[ ! -e "$TMP/hasil-ref-tpl-buruk" ] \
+  || gagal "template reftable/ menulis output"
+# --config extensions.* tetap ditolak, flag eksplisit yang menang
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-cfg-buruk" \
+  --ref-format=reftable --config extensions.refstorage=files \
+  --json > "$TMP/out50cfg.json" 2>/dev/null \
+  && gagal "config extensions.refstorage harusnya gagal"
+grep -q '"code":"invalid_config"' "$TMP/out50cfg.json" \
+  || gagal "config extensions.refstorage tidak berkode invalid_config"
+[ ! -e "$TMP/hasil-ref-cfg-buruk" ] \
+  || gagal "config extensions.refstorage menulis output"
+if [ "$DUKUNG50" = "1" ]; then
+  # reftable benar-benar reftable + verify tanpa flag lolos
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reftable" \
+    --ref-format=reftable --json > "$TMP/out50.json" \
+    || gagal "gabung --ref-format=reftable gagal"
+  grep -q '"ref_format":"reftable"' "$TMP/out50.json" \
+    || gagal "json gabung ref_format bukan reftable"
+  [ -d "$TMP/hasil-reftable/.git/reftable" ] \
+    || gagal "hasil reftable tidak punya .git/reftable"
+  if FORMAT50="$(git -C "$TMP/hasil-reftable" rev-parse --show-ref-format 2>/dev/null)"; then
+    [ "$FORMAT50" = "reftable" ] \
+      || gagal "show-ref-format hasil reftable: $FORMAT50"
+  fi
+  "$BIN" --verify "$TMP/hasil-reftable" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+    || gagal "verify hasil reftable tanpa flag harusnya lolos"
+  # files eksplisit: berkas ref biasa, tanpa folder reftable
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-files" \
+    --ref-format=files --json > "$TMP/out50b.json" \
+    || gagal "gabung --ref-format=files gagal"
+  grep -q '"ref_format":"files"' "$TMP/out50b.json" \
+    || gagal "json gabung ref_format bukan files"
+  [ -d "$TMP/hasil-ref-files/.git/refs" ] \
+    || gagal "hasil files tidak punya .git/refs"
+  [ ! -e "$TMP/hasil-ref-files/.git/reftable" ] \
+    || gagal "hasil files ikut punya .git/reftable"
+  "$BIN" --verify "$TMP/hasil-ref-files" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+    || gagal "verify hasil files tanpa flag harusnya lolos"
+  # bare + reftable: tabel di akar repo bare
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reftable-bare.git" \
+    --bare --ref-format=reftable --json > "$TMP/out50c.json" \
+    || gagal "gabung bare reftable gagal"
+  [ -d "$TMP/hasil-reftable-bare.git/reftable" ] \
+    || gagal "bare reftable tidak punya reftable/ di akar"
+  "$BIN" --verify "$TMP/hasil-reftable-bare.git" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+    || gagal "verify bare reftable tanpa flag harusnya lolos"
+  # companion lengkap: separate + no-checkout + shared +
+  # template + description + config + remote + tag
+  mkdir -p "$TMP/template-ref-ok/hooks"
+  printf '#!/bin/sh\nexit 0\n' > "$TMP/template-ref-ok/hooks/pre-commit"
+  echo "deskripsi template ref" > "$TMP/template-ref-ok/description"
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reftable-sep" \
+    --separate-git-dir "$TMP/hasil-reftable-sep.git" --no-checkout \
+    --shared=0660 --ref-format=reftable \
+    --template "$TMP/template-ref-ok" \
+    --description "Deskripsi ref eksplisit" \
+    --config hiji.tes=ref-format \
+    --remote upstream=https://contoh.id/hasil-reftable.git \
+    --tag rilis-reftable --json > "$TMP/out50d.json" \
+    || gagal "gabung reftable companion lengkap gagal"
+  grep -q '"ref_format":"reftable"' "$TMP/out50d.json" \
+    || gagal "json companion ref_format bukan reftable"
+  [ -d "$TMP/hasil-reftable-sep.git/reftable" ] \
+    || gagal "git-dir separate reftable tidak punya reftable/"
+  [ "$(ls -A "$TMP/hasil-reftable-sep")" = ".git" ] \
+    || gagal "folder kerja separate reftable tidak hanya berkas .git"
+  [ "$(cat "$TMP/hasil-reftable-sep.git/description")" = "Deskripsi ref eksplisit" ] \
+    || gagal "description eksplisit kalah template di reftable"
+  [ -f "$TMP/hasil-reftable-sep.git/hooks/pre-commit" ] \
+    || gagal "hook template tidak tersalin di reftable"
+  [ "$(git -C "$TMP/hasil-reftable-sep" config hiji.tes)" = "ref-format" ] \
+    || gagal "config companion reftable salah"
+  [ "$(git -C "$TMP/hasil-reftable-sep" config remote.upstream.url)" = "https://contoh.id/hasil-reftable.git" ] \
+    || gagal "remote companion reftable salah"
+  git -C "$TMP/hasil-reftable-sep" rev-parse -q --verify refs/tags/rilis-reftable > /dev/null \
+    || gagal "tag companion reftable tidak ada"
+  "$BIN" --verify "$TMP/hasil-reftable-sep" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+    || gagal "verify separate reftable tanpa flag harusnya lolos"
+  # ringkasan teks menyebut ref format
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reftable-teks" \
+    --ref-format=reftable > "$TMP/out50teks.txt" \
+    || gagal "gabung reftable teks gagal"
+  grep -q "ref format: reftable" "$TMP/out50teks.txt" \
+    || gagal "ringkasan reftable tidak menyebut ref format: reftable"
+else
+  echo "catatan: git setempat tidak mendukung --ref-format, jalur sukses reftable tidak dibuktikan di mesin ini"
+  # git lama: gagal ref_format_failed, output dibersihkan,
+  # tidak diam-diam jatuh ke files (files eksplisit pun gagal
+  # karena git lama tidak kenal flag-nya sama sekali)
+  for format50 in reftable files; do
+    "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-lama" \
+      --ref-format=$format50 --json > "$TMP/out50lama.json" 2>/dev/null \
+      && gagal "ref-format=$format50 di git lama harusnya gagal"
+    grep -q '"code":"ref_format_failed"' "$TMP/out50lama.json" \
+      || gagal "ref-format=$format50 di git lama tidak berkode ref_format_failed"
+    [ ! -e "$TMP/hasil-ref-lama" ] \
+      || gagal "ref-format=$format50 di git lama output tidak dibersihkan"
+  done
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-lama-bare.git" \
+    --bare --ref-format=reftable --json > "$TMP/out50lamab.json" 2>/dev/null \
+    && gagal "bare reftable di git lama harusnya gagal"
+  grep -q '"code":"ref_format_failed"' "$TMP/out50lamab.json" \
+    || gagal "bare reftable git lama tidak berkode ref_format_failed"
+  [ ! -e "$TMP/hasil-ref-lama-bare.git" ] \
+    || gagal "bare reftable git lama output tidak dibersihkan"
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-lama-sep" \
+    --separate-git-dir "$TMP/hasil-ref-lama-sep.git" \
+    --ref-format=reftable --json > "$TMP/out50lamas.json" 2>/dev/null \
+    && gagal "separate reftable di git lama harusnya gagal"
+  grep -q '"code":"ref_format_failed"' "$TMP/out50lamas.json" \
+    || gagal "separate reftable git lama tidak berkode ref_format_failed"
+  [ ! -e "$TMP/hasil-ref-lama-sep" ] && [ ! -e "$TMP/hasil-ref-lama-sep.git" ] \
+    || gagal "separate reftable git lama output/git-dir tidak dibersihkan"
+fi
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes ref-format"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes ref-format"
+grep -q -- "--ref-format" "$TMP/help.txt" \
+  || gagal "help tidak menyebut --ref-format"
 
 echo "SEMUA TES LULUS"

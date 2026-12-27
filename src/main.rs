@@ -228,10 +228,32 @@ struct Args {
     shared: Option<String>,
     shared_dobel: bool,
     shared_spasi: bool,
+    /// Format penyimpanan ref hasil
+    /// (--ref-format=<files|reftable>, run 28 Des
+    /// 05.01): diteruskan persis ke git init
+    /// --ref-format=<nilai>, jadi files adalah
+    /// penyimpanan ref berkas biasa dan reftable
+    /// tabel ref biner git. Nilai hanya bentuk
+    /// sama-dengan; telanjang dicatat
+    /// ref_format_telanjang, bentuk spasi
+    /// --ref-format <nilai> dicatat ref_format_spasi,
+    /// berulang ref_format_dobel, dan nilai lain
+    /// (termasuk kosong dan kapitalisasi lain)
+    /// semuanya ditolak invalid_ref_format di
+    /// real_main sebelum menulis, sama seperti
+    /// bareng --verify. Tanpa flag None: git init
+    /// tanpa argumen ini, perilaku lama persis,
+    /// JSON ref_format:null. Verify hasil reftable
+    /// tanpa flag ini tetap jalan selama git yang
+    /// membaca mendukung reftable.
+    ref_format: Option<String>,
+    ref_format_dobel: bool,
+    ref_format_spasi: bool,
+    ref_format_telanjang: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -252,10 +274,11 @@ fn usage() -> &'static str {
   --log[=<n>]            Add a Hiji-Log block to the merge commit message body: the newest <n> commits of each source, newest first, in source order (default 20, from 1 to 100). Only --log and --log=<n> are supported; a separate number after --log is read as a repository. An empty source is recorded as empty instead of failing. The block replaces the source list and sits before the trailers (not with --verify)
   --config <key=value>   Set a local git config entry in the merged repository after the merge commit is created, repeatable, also --config=<key=value>; at most 32 entries, values at most 1024 characters. Section and key names are case-insensitive (shown lower-cased in JSON), subsections keep their case, and a repeated key keeps the last value. Keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused (for example alias.*, core.hookspath, core.fsmonitor, core.pager, core.sshcommand, core.gitproxy, credential.helper and credential.*.helper, include.path, includeif.*.path, protocol.allow and protocol.*.allow, diff.*.command, diff.*.textconv, merge.*.driver, filter.*.clean, filter.*.smudge, filter.*.process, remote.*.url, url.*.insteadof, extensions.*); the full list is in the README. Explicit hiji flags still win for the merge commit itself, because the config is written after it; a bare --signoff may take its identity from --config user.name/user.email when neither --committer nor the environment provides one (not with --verify)
   --description <text>   Description of the merged repository, written to .git/description after the merge succeeds; also --description=<text>, once only. At most 4096 characters, may span multiple lines, must not be empty or whitespace only, no control characters except newline and tab, and no line may start with a trailer pattern (key: value, including the Hiji- namespace). Text starting with a dash uses the --description=<text> form. It is not part of the merge commit message or trailers, --verify does not check it, and without the flag the default .git/description is left untouched (not with --verify)\n  --object-format <sha1|sha256>  Object format of the merged repository, like git init --object-format; also --object-format=<sha1|sha256>, once only. Without the flag the format follows the local sources when they all agree; mixing sha1 and sha256 sources, or a flag that disagrees with a known local source, is refused before anything is written. A remote source format is not known before fetching, so without the flag sha1 is used and a mismatched remote fails at fetch time (not with --verify)\n  --bare                 Create the merged repository as a bare repository: the output folder itself is the bare repository (core.bare=true), with no working tree or checkout, HEAD pointing at the output branch (--output-branch, default main), ready to clone from. All companion flags still work: --description writes the description file at the root of the bare repository, --origin/--remote/--config write its local config, and --tag points at the merge commit. Once only and without a value; --bare=<anything>, repeating --bare, and combining it with --verify are refused with invalid_bare before anything is written. Verify a bare result without this flag, as usual (not with --verify)
-  --template <folder>    Copy a template folder into the merged repository's git directory after the merge succeeds, like git init --template; also --template=<folder>, once only. The contents land in .git/ (or the root of a bare repository), so hooks/, info/, and description from the template apply to the result; file permissions are kept where the platform allows. Top-level entries named config, HEAD, objects, refs, packed-refs, index, shallow, commondir, gitdir, worktrees, or modules are refused, as are symlinks, special files, an empty or missing folder, more than 1000 files, a file over 4 MiB, over 16 MiB in total, nesting deeper than 16, and case-insensitive name collisions, all with invalid_template before anything is written. Explicit --description, --config, --origin, and --remote flags still win over template files; --verify does not check the template (not with --verify)
+  --template <folder>    Copy a template folder into the merged repository's git directory after the merge succeeds, like git init --template; also --template=<folder>, once only. The contents land in .git/ (or the root of a bare repository), so hooks/, info/, and description from the template apply to the result; file permissions are kept where the platform allows. Top-level entries named config, HEAD, objects, refs, packed-refs, reftable, index, shallow, commondir, gitdir, worktrees, or modules are refused, as are symlinks, special files, an empty or missing folder, more than 1000 files, a file over 4 MiB, over 16 MiB in total, nesting deeper than 16, and case-insensitive name collisions, all with invalid_template before anything is written. Explicit --description, --config, --origin, and --remote flags still win over template files; --verify does not check the template (not with --verify)
   --separate-git-dir <folder>  Keep the merged repository's git directory in a separate folder, like git init --separate-git-dir; also --separate-git-dir=<folder>, once only. The output folder is the working tree with the merged checkout, and its .git is a small file pointing at the separate git directory, where HEAD, objects, refs, config, description, template files, remotes, and tags live; --template, --description, --config, --origin, --remote, and --tag all apply there, and explicit flags still win over template files. The folder must not exist yet (its parent folder must exist) or must be an existing empty folder, and it must not be the output folder, inside it, contain it, or be the same as or inside a local source folder. Relative paths are taken from the current directory; spaces and unicode are fine. Combining it with --bare or --verify, repeating it, or any of those folder problems is refused with invalid_separate_git_dir before anything is written. Verify a separate result without this flag, as usual (not with --verify)
   --no-checkout          Create the merged repository without checking out the working tree, like git clone --no-checkout: the output folder contains only .git (or the .git pointer file with --separate-git-dir), HEAD points at the output branch (--output-branch, default main), and the index matches HEAD with its entries marked assume-unchanged, so git status is clean instead of listing every file as deleted. Check the files out later with git checkout . or git restore . inside the output folder, then clear the assume-unchanged marks (git ls-files -z | git update-index -z --no-assume-unchanged --stdin) so later edits are seen again. All companion flags still work: --separate-git-dir, --template, --description, --config, --origin/--remote, and --tag apply in the git directory as usual, and explicit flags still win over template files. Once only and without a value; --no-checkout=<anything>, repeating --no-checkout, and combining it with --bare or --verify are refused with invalid_no_checkout before anything is written. Verify a --no-checkout result without this flag, as usual (not with --verify)
   --shared[=<mode>]      Share the merged repository's git directory permissions, like git init --shared. Bare --shared means group; a value only takes the equals form --shared=<mode>, because a separate value word would be ambiguous with a repository argument. Modes: false, true (= group), umask, group, all, world and everybody (= all), or a four-digit octal starting with 0 such as 0660 (the owner must keep read and write, as git requires; 0000 behaves like umask, as in git). The mode is recorded as core.sharedRepository (group as 1, all as 2, octal as given with execute bits folded away by git, nothing for false/umask) and applied to the git directory only, including a separate git directory and the root of a bare repository: group adds group read/write (and setgid on folders), all also adds other read (execute on folders and executable files), an octal mode is exact, and false/umask keep the usual umask behaviour. Working-tree files are not changed, template files are clamped to the requested mode, and explicit flags still win over template files and over a --config core.sharedRepository entry. On Windows the mode is accepted and recorded, but unix permissions are not applied and no ACL is changed; the summary says so. Once only; repeating it, a separate value word, an unknown mode, and combining it with --verify are refused with invalid_shared before anything is written. Verify a shared result without this flag, as usual; --verify does not check permissions (not with --verify)
+  --ref-format=<files|reftable>  Reference storage format of the merged repository, like git init --ref-format: files keeps references as plain files and packed-refs, reftable stores them in git's binary reftable tables (.git/reftable, or reftable/ at the root of a bare repository or in a separate git directory). The value only takes the equals form --ref-format=<files|reftable>, once only; a separate value word would be ambiguous with a repository argument. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --template, --description, --config, --remote, --tag), and the explicit flag wins over template files and --config entries (extensions.* config keys are refused as usual). Reftable needs a recent enough git: when the git on this machine cannot create the requested format, the merge fails with ref_format_failed and the half-made output is cleaned up instead of silently falling back to files, and older git tools may not be able to read a reftable result at all. Repeating it, the bare or separate-word form, any other value (including empty or different capitalization), and combining it with --verify are refused with invalid_ref_format before anything is written. Verify a reftable result without this flag, as usual (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -314,6 +337,10 @@ fn parse_args() -> Result<Args, String> {
     let mut shared: Option<String> = None;
     let mut shared_dobel = false;
     let mut shared_spasi = false;
+    let mut ref_format: Option<String> = None;
+    let mut ref_format_dobel = false;
+    let mut ref_format_spasi = false;
+    let mut ref_format_telanjang = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -640,6 +667,56 @@ fn parse_args() -> Result<Args, String> {
                 let v = s["--shared=".len()..].to_string();
                 if shared.is_some() { shared_dobel = true; } else { shared = Some(v); }
             }
+            "--ref-format" => {
+                // Nilai hanya bentuk sama-dengan
+                // --ref-format=<files|reftable>.
+                // Telanjang ditolak, dan bentuk spasi
+                // --ref-format <nilai> ditolak karena
+                // ambigu dengan argumen repo: kata
+                // files/reftable persis sesudahnya,
+                // atau kata polos apa pun sesudah
+                // daftar argumen posisional lengkap,
+                // dicatat sebagai percobaan bentuk
+                // spasi dan ditelan supaya penolakannya
+                // berkode invalid_ref_format di
+                // real_main, bukan error parse polos
+                // (repo bernama persis files/reftable
+                // ditaruh sebelum flag ini atau ditulis
+                // ./files).
+                let posisional_lengkap = if verify {
+                    pos.len() >= 3
+                } else if output.is_some() {
+                    pos.len() >= 2
+                } else {
+                    pos.len() >= 3
+                };
+                let spasi = match it.peek() {
+                    Some(n) if !n.starts_with('-')
+                        && (posisional_lengkap
+                            || matches!(n.as_str(), "files" | "reftable")) =>
+                    {
+                        true
+                    }
+                    _ => false,
+                };
+                if ref_format.is_some() || ref_format_spasi || ref_format_telanjang {
+                    ref_format_dobel = true;
+                }
+                if spasi {
+                    it.next();
+                    ref_format_spasi = true;
+                } else {
+                    ref_format_telanjang = true;
+                }
+            }
+            s if s.starts_with("--ref-format=") => {
+                let v = s["--ref-format=".len()..].to_string();
+                if ref_format.is_some() || ref_format_spasi || ref_format_telanjang {
+                    ref_format_dobel = true;
+                } else {
+                    ref_format = Some(v);
+                }
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -766,6 +843,10 @@ fn parse_args() -> Result<Args, String> {
         shared,
         shared_dobel,
         shared_spasi,
+        ref_format,
+        ref_format_dobel,
+        ref_format_spasi,
+        ref_format_telanjang,
     })
 }
 
@@ -1159,7 +1240,7 @@ fn template_json(args: &Args) -> String {
 /// template tidak boleh menimpa config, HEAD, objek,
 /// ref, atau penanda struktur repo hasil (Poseidon).
 const TEMPLATE_TERLARANG: &[&str] = &[
-    "config", "head", "objects", "refs", "packed-refs", "index",
+    "config", "head", "objects", "refs", "packed-refs", "reftable", "index",
     "shallow", "commondir", "gitdir", "worktrees", "modules",
 ];
 
@@ -1415,6 +1496,24 @@ fn normalisasi_shared(nilai: &str) -> Result<String, String> {
 /// Aegir).
 fn shared_json(args: &Args) -> String {
     args.shared
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Nilai --ref-format yang sah persis: files atau
+/// reftable huruf kecil semua. Kosong, kapitalisasi
+/// lain, dan nilai karangan ditolak invalid_ref_format
+/// di real_main sebelum menulis.
+fn ref_format_sah(nilai: &str) -> bool {
+    matches!(nilai, "files" | "reftable")
+}
+
+/// ref_format JSON: nilai persis yang diminta
+/// (files/reftable), null tanpa flag, sama di
+/// dry-run dan gabung (kontrak Aegir).
+fn ref_format_json(args: &Args) -> String {
+    args.ref_format
         .as_deref()
         .map(json_str)
         .unwrap_or_else(|| "null".to_string())
@@ -3170,9 +3269,35 @@ fn kerjakan(
         shared_arg = format!("--shared={mode}");
         init_args.push(&shared_arg);
     }
+    // --ref-format diteruskan ke git init persis
+    // nilai yang diminta: git sendiri yang membuat
+    // penyimpanan ref files atau reftable (termasuk
+    // di akar repo bare dan git-dir terpisah) dan
+    // mencatat extensions.refstorage bila perlu.
+    // Flag eksplisit ini menang lawan template dan
+    // --config: template disalin sesudahnya dan
+    // entri config/refs/reftable tingkat atasnya
+    // ditolak, kunci config extensions.* juga
+    // ditolak sebelum menulis. Tanpa flag tidak ada
+    // argumen ini, perilaku lama persis. Git yang
+    // terlalu lama buat format yang diminta gagal
+    // di sini berkode ref_format_failed (pemetaan
+    // kode_gagal_gabung), output setengah jadi
+    // dibersihkan pemanggil, dan tidak ada jatuh
+    // diam-diam ke files.
+    let ref_format_arg;
+    if let Some(format) = &args.ref_format {
+        ref_format_arg = format!("--ref-format={format}");
+        init_args.push(&ref_format_arg);
+    }
     let output_str = output.to_string_lossy();
     init_args.push(&output_str);
-    git(&init_args, None)?;
+    git(&init_args, None).map_err(|e| match &args.ref_format {
+        Some(format) => format!(
+            "waduh, git init --ref-format={format} gagal, git di mesin ini mungkin terlalu lama buat format ref {format}; output setengah jadi dibersihkan, aman diulang dengan git yang lebih baru, dan hasilnya tidak diam-diam diganti files: {e}"
+        ),
+        None => e,
+    })?;
     let branch_hasil = format!("refs/heads/{}", output_branch_efektif(args));
     git(&["symbolic-ref", "HEAD", &branch_hasil], Some(output))?;
 
@@ -3642,7 +3767,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -3660,6 +3785,7 @@ fn kerjakan(
                     separate_git_dir_json(args),
                     args.no_checkout,
                     shared_json(args),
+                    ref_format_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -3862,8 +3988,22 @@ fn kerjakan(
         }
         None => String::new(),
     };
+    // Baris ref format cuma tampil dengan
+    // --ref-format supaya keluaran teks tanpa flag
+    // tetap persis lama.
+    let ref_format_baris = match &args.ref_format {
+        Some(format) => format!(
+            "\n- ref format: {format} (penyimpanan ref {}, diteruskan ke git init --ref-format={format})",
+            if format == "reftable" {
+                "tabel reftable biner"
+            } else {
+                "berkas ref biasa"
+            }
+        ),
+        None => String::new(),
+    };
     Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}\n\nprogram ini tidak push. {petunjuk}",
         if args.bare { " bare" } else { "" },
         output.display(),
         baris.join("\n"),
@@ -3995,7 +4135,9 @@ fn gagal_awal(args: &Args, kode: &str, pesan: String) -> String {
 /// Kode kegagalan gabung dari pesan errornya, sejajar kode dry-run
 /// buat sebab yang sama.
 fn kode_gagal_gabung(pesan: &str) -> &'static str {
-    if pesan.contains("shallow") {
+    if pesan.contains("git init --ref-format=") {
+        "ref_format_failed"
+    } else if pesan.contains("shallow") {
         "shallow_source"
     } else if pesan.contains("tidak ada di repo") || pesan.contains("tidak ketemu") {
         "branch_not_found"
@@ -4143,7 +4285,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -4161,6 +4303,7 @@ fn dry_run_json(
                     separate_git_dir_json(args),
                     args.no_checkout,
                     shared_json(args),
+                    ref_format_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -4629,6 +4772,64 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+
+    // --ref-format cuma buat gabung/dry-run; bareng
+    // --verify, berulang, telanjang, bentuk spasi,
+    // dan nilai selain files/reftable persis
+    // (termasuk kosong dan kapitalisasi lain)
+    // semuanya ditolak invalid_ref_format sebelum
+    // memeriksa apa pun, output dan sumber belum
+    // disentuh sama sekali. Blok ini paling awal
+    // supaya gabungan --verify + --ref-format
+    // selalu berkode invalid_ref_format. Verify
+    // hasil reftable tanpa flag ini jalan seperti
+    // biasa selama git yang membaca mendukung
+    // reftable.
+    if args.ref_format.is_some()
+        || args.ref_format_dobel
+        || args.ref_format_spasi
+        || args.ref_format_telanjang
+    {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_ref_format",
+                "waduh, --ref-format cuma buat gabung atau --dry-run, bukan --verify; verify hasil reftable tanpa --ref-format saja".to_string(),
+            ));
+        }
+        if args.ref_format_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_ref_format",
+                "waduh, --ref-format cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.ref_format_spasi {
+            return Err(gagal_awal(
+                &args,
+                "invalid_ref_format",
+                "waduh, nilai --ref-format cuma bentuk sama-dengan, mis. --ref-format=files atau --ref-format=reftable; bentuk spasi --ref-format <nilai> ambigu dengan argumen repo".to_string(),
+            ));
+        }
+        if args.ref_format_telanjang {
+            return Err(gagal_awal(
+                &args,
+                "invalid_ref_format",
+                "waduh, --ref-format butuh nilai bentuk sama-dengan, mis. --ref-format=files atau --ref-format=reftable".to_string(),
+            ));
+        }
+        if let Some(format) = &args.ref_format {
+            if !ref_format_sah(format) {
+                return Err(gagal_awal(
+                    &args,
+                    "invalid_ref_format",
+                    format!(
+                        "waduh, --ref-format={format} tidak sah: pakai --ref-format=files atau --ref-format=reftable persis huruf kecil"
+                    ),
+                ));
+            }
+        }
+    }
 
     // --shared cuma buat gabung/dry-run; bareng
     // --verify (kontrak kepala Aegir menang atas usul
@@ -5655,12 +5856,21 @@ fn real_main() -> Result<String, String> {
             }
             None => String::new(),
         };
+        // Baris ref format cuma tampil dengan
+        // --ref-format supaya teks dry-run tanpa
+        // flag tetap persis lama.
+        let ref_format_baris = match &args.ref_format {
+            Some(format) => format!(
+                "\n  ref format: {format} (diteruskan ke git init --ref-format={format}, dry-run tidak menulis)"
+            ),
+            None => String::new(),
+        };
         let bare_baris = format!(
             "\n  bare: {}",
             if args.bare { "ya" } else { "tidak" }
         );
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
@@ -5687,6 +5897,7 @@ fn real_main() -> Result<String, String> {
             separate_baris,
             checkout_baris,
             shared_baris,
+            ref_format_baris,
         ));
     }
 
@@ -5791,6 +6002,7 @@ mod tests {
         subjek_bersih, validasi_log, validasi_config, config_json, config_nilai,
         validasi_description, output_di_dalam_sumber, Source,
         normalisasi_shared, izin_shared, shared_config_git, catatan_shared_windows,
+        ref_format_sah,
     };
     use std::path::Path;
 
@@ -6715,6 +6927,18 @@ mod tests {
         assert_eq!(shared_config_git("false"), None);
         assert_eq!(shared_config_git("umask"), None);
         assert_eq!(shared_config_git("0000"), None);
+    }
+
+    #[test]
+    fn ref_format_nilai_sah_persis() {
+        // Kontrak Aegir: hanya files/reftable huruf
+        // kecil persis; kosong, kapitalisasi lain, dan
+        // nilai karangan ditolak sebelum menulis.
+        assert!(ref_format_sah("files"));
+        assert!(ref_format_sah("reftable"));
+        for buruk in ["", "Files", "FILES", "Reftable", "REFTABLE", "ngarang", "file", "reftables", " files", "files ", "files=x"] {
+            assert!(!ref_format_sah(buruk), "{buruk}");
+        }
     }
 
     #[test]
