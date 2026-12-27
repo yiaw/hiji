@@ -191,10 +191,30 @@ struct Args {
     /// sebelum run ini: gagal tengah membersihkan
     /// isinya saja, foldernya tidak dihapus.
     separate_git_dir_sudah_ada: bool,
+    /// Tanpa checkout (--no-checkout, run 28 Des
+    /// 03.01): repo hasil berisi .git (atau berkas
+    /// penunjuk dengan --separate-git-dir) dan HEAD
+    /// branch hasil, folder kerja kosong selain .git,
+    /// index terisi sesuai HEAD dan entrinya ditandai
+    /// assume-unchanged supaya git status bersih
+    /// walau berkas kerja belum ada; checkout manual
+    /// (git checkout ./git restore .) mengisi folder
+    /// kerja persis gabungan, sesudahnya bit
+    /// assume-unchanged dibersihkan supaya perubahan
+    /// terbaca lagi. Tanpa nilai; --no-checkout=<apa
+    /// pun> dicatat no_checkout_nilai dan berulang
+    /// dicatat no_checkout_dobel, keduanya ditolak
+    /// invalid_no_checkout di real_main sebelum
+    /// menulis, sama seperti bareng --bare/--verify.
+    /// Verify atas hasil --no-checkout tanpa flag ini
+    /// tetap jalan: verify membaca objek/trailer.
+    no_checkout: bool,
+    no_checkout_dobel: bool,
+    no_checkout_nilai: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -217,6 +237,7 @@ fn usage() -> &'static str {
   --description <text>   Description of the merged repository, written to .git/description after the merge succeeds; also --description=<text>, once only. At most 4096 characters, may span multiple lines, must not be empty or whitespace only, no control characters except newline and tab, and no line may start with a trailer pattern (key: value, including the Hiji- namespace). Text starting with a dash uses the --description=<text> form. It is not part of the merge commit message or trailers, --verify does not check it, and without the flag the default .git/description is left untouched (not with --verify)\n  --object-format <sha1|sha256>  Object format of the merged repository, like git init --object-format; also --object-format=<sha1|sha256>, once only. Without the flag the format follows the local sources when they all agree; mixing sha1 and sha256 sources, or a flag that disagrees with a known local source, is refused before anything is written. A remote source format is not known before fetching, so without the flag sha1 is used and a mismatched remote fails at fetch time (not with --verify)\n  --bare                 Create the merged repository as a bare repository: the output folder itself is the bare repository (core.bare=true), with no working tree or checkout, HEAD pointing at the output branch (--output-branch, default main), ready to clone from. All companion flags still work: --description writes the description file at the root of the bare repository, --origin/--remote/--config write its local config, and --tag points at the merge commit. Once only and without a value; --bare=<anything>, repeating --bare, and combining it with --verify are refused with invalid_bare before anything is written. Verify a bare result without this flag, as usual (not with --verify)
   --template <folder>    Copy a template folder into the merged repository's git directory after the merge succeeds, like git init --template; also --template=<folder>, once only. The contents land in .git/ (or the root of a bare repository), so hooks/, info/, and description from the template apply to the result; file permissions are kept where the platform allows. Top-level entries named config, HEAD, objects, refs, packed-refs, index, shallow, commondir, gitdir, worktrees, or modules are refused, as are symlinks, special files, an empty or missing folder, more than 1000 files, a file over 4 MiB, over 16 MiB in total, nesting deeper than 16, and case-insensitive name collisions, all with invalid_template before anything is written. Explicit --description, --config, --origin, and --remote flags still win over template files; --verify does not check the template (not with --verify)
   --separate-git-dir <folder>  Keep the merged repository's git directory in a separate folder, like git init --separate-git-dir; also --separate-git-dir=<folder>, once only. The output folder is the working tree with the merged checkout, and its .git is a small file pointing at the separate git directory, where HEAD, objects, refs, config, description, template files, remotes, and tags live; --template, --description, --config, --origin, --remote, and --tag all apply there, and explicit flags still win over template files. The folder must not exist yet (its parent folder must exist) or must be an existing empty folder, and it must not be the output folder, inside it, contain it, or be the same as or inside a local source folder. Relative paths are taken from the current directory; spaces and unicode are fine. Combining it with --bare or --verify, repeating it, or any of those folder problems is refused with invalid_separate_git_dir before anything is written. Verify a separate result without this flag, as usual (not with --verify)
+  --no-checkout          Create the merged repository without checking out the working tree, like git clone --no-checkout: the output folder contains only .git (or the .git pointer file with --separate-git-dir), HEAD points at the output branch (--output-branch, default main), and the index matches HEAD with its entries marked assume-unchanged, so git status is clean instead of listing every file as deleted. Check the files out later with git checkout . or git restore . inside the output folder, then clear the assume-unchanged marks (git ls-files -z | git update-index -z --no-assume-unchanged --stdin) so later edits are seen again. All companion flags still work: --separate-git-dir, --template, --description, --config, --origin/--remote, and --tag apply in the git directory as usual, and explicit flags still win over template files. Once only and without a value; --no-checkout=<anything>, repeating --no-checkout, and combining it with --bare or --verify are refused with invalid_no_checkout before anything is written. Verify a --no-checkout result without this flag, as usual (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -269,6 +290,9 @@ fn parse_args() -> Result<Args, String> {
     let mut template_dobel = false;
     let mut separate_git_dir: Option<String> = None;
     let mut separate_git_dir_dobel = false;
+    let mut no_checkout = false;
+    let mut no_checkout_dobel = false;
+    let mut no_checkout_nilai = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -547,6 +571,17 @@ fn parse_args() -> Result<Args, String> {
                 let v = s["--separate-git-dir=".len()..].to_string();
                 if separate_git_dir.is_some() { separate_git_dir_dobel = true; } else { separate_git_dir = Some(v); }
             }
+            "--no-checkout" => {
+                if no_checkout { no_checkout_dobel = true; } else { no_checkout = true; }
+            }
+            s if s.starts_with("--no-checkout=") => {
+                // --no-checkout tanpa nilai; bentuk
+                // bernilai dicatat supaya ditolak
+                // invalid_no_checkout di real_main,
+                // bukan error parse polos.
+                no_checkout = true;
+                no_checkout_nilai = true;
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -667,6 +702,9 @@ fn parse_args() -> Result<Args, String> {
         separate_git_dir_dobel,
         separate_git_dir_abs: None,
         separate_git_dir_sudah_ada: false,
+        no_checkout,
+        no_checkout_dobel,
+        no_checkout_nilai,
     })
 }
 
@@ -3074,7 +3112,28 @@ fn kerjakan(
     git(&["update-ref", "HEAD", &commit_gabung], Some(output))?;
     // Checkout hasil cuma buat repo berfolder kerja;
     // repo bare memang tidak punya checkout.
-    if !args.bare {
+    // --no-checkout melewati checkout: folder kerja
+    // tetap kosong selain .git (atau berkas penunjuk
+    // separate), index sudah terisi persis tree HEAD
+    // dari read-tree di atas. Entrinya ditandai
+    // assume-unchanged supaya git status bersih,
+    // bukan semua berkas terhapus, dan checkout
+    // manual (git checkout ./git restore .) tetap
+    // bisa mengisi folder kerja persis gabungan;
+    // sesudah checkout bit itu dibersihkan pemakai
+    // (disebut di ringkasan/README) supaya perubahan
+    // terbaca lagi. Daftar berkas lewat ls-files -z
+    // mentah supaya nama spasi/unicode/non-UTF8 aman.
+    if args.no_checkout {
+        let daftar = git_bytes(&["ls-files", "-z"], Some(output), None)?;
+        if !daftar.is_empty() {
+            git_bytes(
+                &["update-index", "-z", "--assume-unchanged", "--stdin"],
+                Some(output),
+                Some(&daftar),
+            )?;
+        }
+    } else if !args.bare {
         git(&["reset", "--quiet", "--hard", "HEAD"], Some(output))?;
     }
     // --origin hanya mencatat remote di config: tidak fetch,
@@ -3240,7 +3299,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -3256,6 +3315,7 @@ fn kerjakan(
                     args.bare,
                     template_json(args),
                     separate_git_dir_json(args),
+                    args.no_checkout,
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -3404,6 +3464,18 @@ fn kerjakan(
         ),
         None => String::new(),
     };
+    // Baris checkout cuma tampil dengan --no-checkout
+    // supaya keluaran teks tanpa flag tetap persis
+    // lama; isinya petunjuk checkout manual dan
+    // membersihkan bit assume-unchanged sesudahnya.
+    let no_checkout_baris = if args.no_checkout {
+        format!(
+            "\n- checkout: tidak (--no-checkout), folder kerja kosong selain .git dan index sesuai HEAD, git status bersih. buat mengisi berkasnya: cd {} && git checkout . lalu bersihkan tanda assume-unchanged supaya perubahan terbaca lagi: git ls-files -z | git update-index -z --no-assume-unchanged --stdin",
+            output.display()
+        )
+    } else {
+        String::new()
+    };
     let description_baris = match &args.description {
         Some(teks) => format!(
             "\n- description terpasang di {}: {}",
@@ -3421,7 +3493,7 @@ fn kerjakan(
         None => String::new(),
     };
     Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}\n\nprogram ini tidak push. {petunjuk}",
         if args.bare { " bare" } else { "" },
         output.display(),
         baris.join("\n"),
@@ -3701,7 +3773,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -3717,6 +3789,7 @@ fn dry_run_json(
                     args.bare,
                     template_json(args),
                     separate_git_dir_json(args),
+                    args.no_checkout,
         args.message
             .as_deref()
             .map(json_str)
@@ -4185,6 +4258,48 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+
+    // --no-checkout cuma buat gabung/dry-run; bareng
+    // --verify, bareng --bare, berulang, dan bentuk
+    // bernilai --no-checkout=<apa pun> semuanya
+    // ditolak invalid_no_checkout sebelum memeriksa
+    // apa pun, output dan sumber belum disentuh sama
+    // sekali. Blok ini paling awal supaya gabungan
+    // --bare/--verify + --no-checkout berkode
+    // invalid_no_checkout. Verify atas hasil
+    // --no-checkout tanpa flag ini jalan seperti
+    // biasa di verifikasi(): yang dibaca objek dan
+    // trailer, bukan berkas kerja.
+    if args.no_checkout || args.no_checkout_dobel || args.no_checkout_nilai {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_no_checkout",
+                "waduh, --no-checkout cuma buat gabung atau --dry-run, bukan --verify; verify hasil --no-checkout tanpa --no-checkout saja".to_string(),
+            ));
+        }
+        if args.bare || args.bare_dobel || args.bare_nilai {
+            return Err(gagal_awal(
+                &args,
+                "invalid_no_checkout",
+                "waduh, --no-checkout tidak bisa bareng --bare, repo bare memang tidak punya folder kerja".to_string(),
+            ));
+        }
+        if args.no_checkout_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_no_checkout",
+                "waduh, --no-checkout cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.no_checkout_nilai {
+            return Err(gagal_awal(
+                &args,
+                "invalid_no_checkout",
+                "waduh, --no-checkout tanpa nilai, pakai --no-checkout saja".to_string(),
+            ));
+        }
+    }
 
     // --separate-git-dir cuma buat gabung/dry-run;
     // bareng --verify, bareng --bare, berulang, dan
@@ -5103,12 +5218,20 @@ fn real_main() -> Result<String, String> {
             ),
             None => String::new(),
         };
+        // Baris checkout cuma tampil dengan
+        // --no-checkout (checkout: tidak) supaya teks
+        // dry-run tanpa flag tetap persis lama.
+        let checkout_baris = if args.no_checkout {
+            "\n  checkout: tidak (--no-checkout, folder kerja kosong selain .git, index sesuai HEAD)".to_string()
+        } else {
+            String::new()
+        };
         let bare_baris = format!(
             "\n  bare: {}",
             if args.bare { "ya" } else { "tidak" }
         );
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
@@ -5133,6 +5256,7 @@ fn real_main() -> Result<String, String> {
             template_baris,
             bare_baris,
             separate_baris,
+            checkout_baris,
         ));
     }
 

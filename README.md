@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.34.0](https://img.shields.io/badge/version-0.34.0-blueviolet)
+![Version: 0.35.0](https://img.shields.io/badge/version-0.35.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -932,6 +932,54 @@ given, or `null` without the flag; the text dry run prints a
 `separate git dir:` line when the flag is given, and the dry
 run validates the folder without writing anything.
 
+## Merge without a checkout
+
+Pass `--no-checkout` (once only, without a value) to create the
+merged repository without checking out the working tree, like
+`git clone --no-checkout`. The output folder contains only
+`.git` — or the `.git` pointer file with `--separate-git-dir` —
+`HEAD` points at the output branch (`--output-branch`, default
+`main`), and no merged files are written to the working folder
+yet:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --no-checkout
+git -C ./merged status
+git -C ./merged log
+hiji --verify ./merged ./repo-a ./repo-b
+```
+
+The index already matches `HEAD`, with its entries marked
+assume-unchanged, so `git status` is clean instead of listing
+every merged file as deleted. When you want the files, check
+them out by hand and then clear those marks so later edits are
+seen again:
+
+```bash
+cd ./merged
+git checkout .        # or: git restore .
+git ls-files -z | git update-index -z --no-assume-unchanged --stdin
+```
+
+Every companion flag keeps working: `--separate-git-dir` keeps
+the git directory elsewhere (the output folder then holds only
+the `.git` pointer file), and `--template`, `--description`,
+`--config`, `--origin`/`--remote`, and `--tag` apply in the git
+directory as usual, with explicit flags still winning over
+template files. A failure halfway cleans the output up — and
+the separate git directory too, when one was given — so the run
+can be repeated. In `--json` output the dry-run plan and the
+merge result always carry a top-level `no_checkout` boolean,
+`true` with the flag and `false` without it; the text dry run
+prints a `checkout: tidak` line when the flag is given, and the
+text summary points at the manual checkout above. Combining
+`--no-checkout` with `--bare` or `--verify`, repeating it, or
+giving it a value (`--no-checkout=<anything>`) is refused with
+failure code `invalid_no_checkout` before anything is written.
+Verify a `--no-checkout` result without the flag, as usual:
+`--verify` reads the objects and `Hiji-Source:` trailers, not
+the working files, so it passes before any checkout.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -1037,6 +1085,7 @@ output repository fails verification, because its history is cut.
 - Extra named remotes can be recorded in the merged repository with repeatable `--remote <name=url>` (also `--remote=<name=url>`), config only and without fetching or pushing; duplicate names (case-insensitive, including `--remote origin=...` together with `--origin`) are refused with `duplicate_remote`, and bare paths, unsupported schemes, embedded credentials, and token/password query parameters are refused with `invalid_remote` before anything is written.
 - The merged repository's description can be set with `--description <text>` (also `--description=<text>`, once only), written to `.git/description` after the merge succeeds and kept out of the merge commit message and trailers; empty text, control characters other than newline and tab, text over 4096 characters, and lines starting with a trailer pattern (`Key: value`, including the `Hiji-` namespace) are refused with `invalid_description` before anything is written, and `--verify` does not check the description.
 - The merged result can be a bare repository with `--bare` (once only, no value): the output folder itself is the bare repository with no working tree, `HEAD` on the output branch, and every companion flag (`--description` at the repository root, `--origin`/`--remote`/`--config`, `--tag`) working as usual; combining it with `--verify`, repeating it, or giving it a value is refused with `invalid_bare`, and a bare result is verified without the flag.
+- The merged result can skip the checkout with `--no-checkout` (once only, no value): the output folder holds only `.git` (or the `.git` pointer file with `--separate-git-dir`), `HEAD` on the output branch, and an index matching `HEAD` with assume-unchanged entries so `git status` is clean; `git checkout .` or `git restore .` fills the working folder later, and companion flags (`--template`, `--description`, `--config`, `--origin`/`--remote`, `--tag`) work as usual. Combining it with `--bare` or `--verify`, repeating it, or giving it a value is refused with `invalid_no_checkout`, and a `--no-checkout` result is verified without the flag.
 
 ## If a source is a shallow clone
 
@@ -1079,7 +1128,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above.
 
 Example:
 

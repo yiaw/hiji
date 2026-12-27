@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.34.0" ] || gagal "version bukan hiji 0.34.0"
+[ "$("$BIN" --version)" = "hiji 0.35.0" ] || gagal "version bukan hiji 0.35.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -2660,5 +2660,228 @@ mkdir -p "$TMP/separate-gagal-ada.git"
   || gagal "repo B berubah sesudah tes separate"
 grep -q -- "--separate-git-dir" "$TMP/help.txt" \
   || gagal "help tidak menyebut --separate-git-dir"
+
+# 48. --no-checkout: repo hasil berisi .git dan HEAD branch
+# hasil, folder kerja kosong selain .git, index sesuai HEAD
+# dan git status bersih, verify tanpa flag lolos, checkout
+# manual isi persis gabungan, separate/template/description/
+# config/remote/tag tetap jalan, bentuk tidak sah ditolak
+# invalid_no_checkout sebelum menulis, gagal tengah bersih.
+"$BIN" --output "$TMP/hasil-nocheckout" "$TMP/repo-a" "$TMP/repo-b" \
+  --no-checkout --json > "$TMP/out48.json" \
+  || gagal "gabung --no-checkout gagal"
+grep -q '"no_checkout":true' "$TMP/out48.json" \
+  || gagal "gabung no-checkout json no_checkout bukan true"
+[ "$(ls -A "$TMP/hasil-nocheckout")" = ".git" ] \
+  || gagal "folder kerja no-checkout tidak kosong selain .git: $(ls -A "$TMP/hasil-nocheckout")"
+[ -d "$TMP/hasil-nocheckout/.git" ] \
+  || gagal ".git hasil no-checkout bukan folder"
+[ "$(git -C "$TMP/hasil-nocheckout" symbolic-ref HEAD)" = "refs/heads/main" ] \
+  || gagal "HEAD no-checkout bukan refs/heads/main"
+[ -z "$(git -C "$TMP/hasil-nocheckout" status --porcelain)" ] \
+  || gagal "git status no-checkout tidak bersih: $(git -C "$TMP/hasil-nocheckout" status --porcelain)"
+[ "$(git -C "$TMP/hasil-nocheckout" ls-files | sort)" = "$(git -C "$TMP/hasil-nocheckout" ls-tree -r --name-only HEAD | sort)" ] \
+  || gagal "index no-checkout tidak sesuai HEAD"
+git -C "$TMP/hasil-nocheckout" log --oneline | grep -q "commit repo-a" \
+  || gagal "log no-checkout tidak ada riwayat A"
+git -C "$TMP/hasil-nocheckout" log --oneline | grep -q "commit repo-b" \
+  || gagal "log no-checkout tidak ada riwayat B"
+# verify hasil no-checkout tanpa flag lolos (baca objek/trailer)
+"$BIN" --verify "$TMP/hasil-nocheckout" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out48v.json" || gagal "verify hasil no-checkout tanpa flag harusnya lolos"
+grep -q '"ok":true' "$TMP/out48v.json" || gagal "verify no-checkout ok bukan true"
+"$BIN" --verify "$TMP/hasil-nocheckout" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify no-checkout teks harusnya lolos"
+# checkout manual mengisi persis gabungan, lalu bit
+# assume-unchanged dibersihkan dan perubahan terbaca lagi
+git -C "$TMP/hasil-nocheckout" checkout -q . \
+  || gagal "checkout manual hasil no-checkout gagal"
+[ "$(cat "$TMP/hasil-nocheckout/repo-a/isi.txt")" = "isi A" ] \
+  || gagal "checkout manual isi A salah"
+[ "$(cat "$TMP/hasil-nocheckout/repo-a/kedua.txt")" = "kedua isi A" ] \
+  || gagal "checkout manual kedua A salah"
+[ "$(cat "$TMP/hasil-nocheckout/repo-b/isi.txt")" = "isi B" ] \
+  || gagal "checkout manual isi B salah"
+[ "$(cat "$TMP/hasil-nocheckout/repo-b/kedua.txt")" = "kedua isi B" ] \
+  || gagal "checkout manual kedua B salah"
+git -C "$TMP/hasil-nocheckout" ls-files -z \
+  | git -C "$TMP/hasil-nocheckout" update-index -z --no-assume-unchanged --stdin \
+  || gagal "membersihkan assume-unchanged gagal"
+[ -z "$(git -C "$TMP/hasil-nocheckout" status --porcelain)" ] \
+  || gagal "status sesudah checkout manual + bersihkan bit tidak bersih"
+echo "ubah" >> "$TMP/hasil-nocheckout/repo-a/isi.txt"
+[ "$(git -C "$TMP/hasil-nocheckout" status --porcelain)" = " M repo-a/isi.txt" ] \
+  || gagal "perubahan sesudah bersihkan bit tidak terbaca status"
+# restore manual juga bisa, ringkasan teks menyebut checkout
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-restore" \
+  --no-checkout > "$TMP/out48teks.txt" \
+  || gagal "gabung no-checkout teks gagal"
+grep -q "checkout: tidak" "$TMP/out48teks.txt" \
+  || gagal "ringkasan no-checkout tidak menyebut checkout: tidak"
+grep -q "git checkout" "$TMP/out48teks.txt" \
+  || gagal "ringkasan no-checkout tidak menyebut checkout manual"
+[ "$(ls -A "$TMP/hasil-nocheckout-restore")" = ".git" ] \
+  || gagal "folder kerja no-checkout restore tidak kosong selain .git"
+git -C "$TMP/hasil-nocheckout-restore" restore . \
+  || gagal "restore manual hasil no-checkout gagal"
+[ "$(cat "$TMP/hasil-nocheckout-restore/repo-a/isi.txt")" = "isi A" ] \
+  || gagal "restore manual isi A salah"
+[ "$(cat "$TMP/hasil-nocheckout-restore/repo-b/isi.txt")" = "isi B" ] \
+  || gagal "restore manual isi B salah"
+# --output-branch: HEAD menunjuk branch hasil itu
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-branch" \
+  --no-checkout --output-branch gabungan-48 > /dev/null \
+  || gagal "gabung no-checkout output-branch gagal"
+[ "$(git -C "$TMP/hasil-nocheckout-branch" symbolic-ref HEAD)" = "refs/heads/gabungan-48" ] \
+  || gagal "HEAD no-checkout output-branch salah"
+[ -z "$(git -C "$TMP/hasil-nocheckout-branch" status --porcelain)" ] \
+  || gagal "status no-checkout output-branch tidak bersih"
+# separate-git-dir bareng: folder kerja hanya berkas penunjuk,
+# template/description/config/origin/remote/tag di git-dir
+# sebenarnya, description eksplisit menang template
+"$BIN" --output "$TMP/hasil-nocheckout-separate" "$TMP/repo-a" "$TMP/repo-b" \
+  --no-checkout --separate-git-dir "$TMP/hasil-nocheckout-separate.git" \
+  --template "$TMP/template-tim" \
+  --description "Deskripsi no-checkout eksplisit" \
+  --origin https://contoh.id/gabungan.git \
+  --remote upstream=https://contoh.id/upstream.git \
+  --config user.name="Nama NoCheckout" --tag gabungan-48 --json \
+  > "$TMP/out48b.json" || gagal "gabung no-checkout separate lengkap gagal"
+grep -q '"no_checkout":true' "$TMP/out48b.json" \
+  || gagal "json no-checkout separate no_checkout bukan true"
+[ "$(ls -A "$TMP/hasil-nocheckout-separate")" = ".git" ] \
+  || gagal "folder kerja no-checkout separate tidak hanya berkas .git"
+[ -f "$TMP/hasil-nocheckout-separate/.git" ] \
+  || gagal ".git no-checkout separate bukan berkas penunjuk"
+[ "$(cat "$TMP/hasil-nocheckout-separate/.git")" = "gitdir: $TMP/hasil-nocheckout-separate.git" ] \
+  || gagal "isi berkas .git penunjuk no-checkout salah"
+[ -f "$TMP/hasil-nocheckout-separate.git/HEAD" ] \
+  && [ -d "$TMP/hasil-nocheckout-separate.git/objects" ] \
+  && [ -d "$TMP/hasil-nocheckout-separate.git/refs" ] \
+  || gagal "git-dir no-checkout separate tidak berisi repo sebenarnya"
+[ -x "$TMP/hasil-nocheckout-separate.git/hooks/pre-commit" ] \
+  || gagal "hook template no-checkout tidak di git-dir sebenarnya"
+[ "$(cat "$TMP/hasil-nocheckout-separate.git/description")" = "Deskripsi no-checkout eksplisit" ] \
+  || gagal "description no-checkout tidak di git-dir sebenarnya atau kalah template"
+[ "$(git -C "$TMP/hasil-nocheckout-separate" config remote.origin.url)" = "https://contoh.id/gabungan.git" ] \
+  || gagal "origin no-checkout tidak tercatat"
+[ "$(git -C "$TMP/hasil-nocheckout-separate" config remote.upstream.url)" = "https://contoh.id/upstream.git" ] \
+  || gagal "remote upstream no-checkout tidak tercatat"
+[ "$(git -C "$TMP/hasil-nocheckout-separate" config user.name)" = "Nama NoCheckout" ] \
+  || gagal "config no-checkout tidak terpasang"
+[ "$(git -C "$TMP/hasil-nocheckout-separate" rev-parse 'gabungan-48^{commit}')" = "$(git -C "$TMP/hasil-nocheckout-separate" rev-parse HEAD)" ] \
+  || gagal "tag no-checkout tidak menunjuk commit gabungan"
+[ -z "$(git -C "$TMP/hasil-nocheckout-separate" status --porcelain)" ] \
+  || gagal "status no-checkout separate tidak bersih"
+"$BIN" --verify "$TMP/hasil-nocheckout-separate" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify no-checkout separate harusnya lolos"
+git -C "$TMP/hasil-nocheckout-separate" checkout -q . \
+  || gagal "checkout manual no-checkout separate gagal"
+[ "$(cat "$TMP/hasil-nocheckout-separate/repo-a/isi.txt")" = "isi A" ] \
+  || gagal "checkout manual separate isi A salah"
+[ "$(cat "$TMP/hasil-nocheckout-separate/repo-b/isi.txt")" = "isi B" ] \
+  || gagal "checkout manual separate isi B salah"
+# template/description tanpa separate juga jalan di .git
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-template" \
+  --no-checkout --template "$TMP/template-tim" \
+  --description "Deskripsi no-checkout polos" > /dev/null \
+  || gagal "gabung no-checkout template gagal"
+[ "$(ls -A "$TMP/hasil-nocheckout-template")" = ".git" ] \
+  || gagal "folder kerja no-checkout template tidak kosong selain .git"
+[ -x "$TMP/hasil-nocheckout-template/.git/hooks/pre-commit" ] \
+  || gagal "hook template no-checkout polos tidak tersalin"
+[ "$(cat "$TMP/hasil-nocheckout-template/.git/description")" = "Deskripsi no-checkout polos" ] \
+  || gagal "description no-checkout polos kalah template"
+# dry-run json+teks tidak menulis, tanpa flag false dan
+# teks lama tanpa baris checkout
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-dry" \
+  --no-checkout --dry-run --json > "$TMP/out48c.json" \
+  || gagal "dry-run no-checkout gagal"
+grep -q '"no_checkout":true' "$TMP/out48c.json" \
+  || gagal "dry-run json no_checkout bukan true"
+[ ! -e "$TMP/hasil-nocheckout-dry" ] || gagal "dry-run no-checkout menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-dry" \
+  --no-checkout --dry-run > "$TMP/out48d.txt" \
+  || gagal "dry-run no-checkout teks gagal"
+grep -q "checkout: tidak" "$TMP/out48d.txt" \
+  || gagal "dry-run teks tidak ada baris checkout: tidak"
+[ ! -e "$TMP/hasil-nocheckout-dry" ] || gagal "dry-run no-checkout teks menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-nocheckout" --json \
+  > "$TMP/out48e.json" || gagal "gabung tanpa no-checkout json gagal"
+grep -q '"no_checkout":false' "$TMP/out48e.json" \
+  || gagal "gabung tanpa no-checkout json no_checkout bukan false"
+[ -f "$TMP/hasil-tanpa-nocheckout/repo-a/isi.txt" ] \
+  || gagal "tanpa no-checkout checkout harusnya seperti lama"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-dry" \
+  --dry-run --json > "$TMP/out48f.json" \
+  || gagal "dry-run tanpa no-checkout gagal"
+grep -q '"no_checkout":false' "$TMP/out48f.json" \
+  || gagal "dry-run tanpa no-checkout json no_checkout bukan false"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-dry" \
+  --dry-run > "$TMP/out48g.txt" || gagal "dry-run tanpa no-checkout teks gagal"
+grep -q "checkout:" "$TMP/out48g.txt" \
+  && gagal "dry-run teks tanpa flag berubah, ada baris checkout"
+# ditolak sebelum menulis: bareng bare/verify, berulang,
+# bernilai; json satu objek berkode invalid_no_checkout
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-buruk" \
+  --bare --no-checkout --json > "$TMP/out48h.json" 2>/dev/null \
+  && gagal "--no-checkout bareng --bare harusnya gagal"
+grep -q '"code":"invalid_no_checkout"' "$TMP/out48h.json" \
+  || gagal "no-checkout bareng bare tidak berkode invalid_no_checkout"
+[ ! -e "$TMP/hasil-nocheckout-buruk" ] \
+  || gagal "no-checkout bareng bare menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-buruk" \
+  --bare --no-checkout --dry-run --json > "$TMP/out48h2.json" 2>/dev/null \
+  && gagal "--no-checkout bareng --bare dry-run harusnya gagal"
+grep -q '"code":"invalid_no_checkout"' "$TMP/out48h2.json" \
+  || gagal "no-checkout bareng bare dry-run tidak berkode invalid_no_checkout"
+[ ! -e "$TMP/hasil-nocheckout-buruk" ] \
+  || gagal "no-checkout bareng bare dry-run menulis output"
+"$BIN" --verify "$TMP/hasil-nocheckout-restore" "$TMP/repo-a" "$TMP/repo-b" \
+  --no-checkout --json > "$TMP/out48i.json" 2>/dev/null \
+  && gagal "--no-checkout bareng --verify harusnya gagal"
+grep -q '"code":"invalid_no_checkout"' "$TMP/out48i.json" \
+  || gagal "no-checkout bareng verify tidak berkode invalid_no_checkout"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-buruk" \
+  --no-checkout --no-checkout --json > "$TMP/out48j.json" 2>/dev/null \
+  && gagal "--no-checkout berulang harusnya gagal"
+grep -q '"code":"invalid_no_checkout"' "$TMP/out48j.json" \
+  || gagal "no-checkout berulang tidak berkode invalid_no_checkout"
+[ ! -e "$TMP/hasil-nocheckout-buruk" ] \
+  || gagal "no-checkout berulang menulis output"
+for nilai48 in true false "" apa-pun; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-buruk" \
+    --no-checkout="$nilai48" --json > "$TMP/out48k.json" 2>/dev/null \
+    && gagal "--no-checkout=$nilai48 harusnya gagal"
+  grep -q '"code":"invalid_no_checkout"' "$TMP/out48k.json" \
+    || gagal "no-checkout bernilai tidak berkode invalid_no_checkout"
+  [ ! -e "$TMP/hasil-nocheckout-buruk" ] \
+    || gagal "no-checkout bernilai menulis output"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-buruk" \
+  --no-checkout --bare > /dev/null 2>&1 \
+  && gagal "--no-checkout bareng --bare teks harusnya gagal"
+[ ! -e "$TMP/hasil-nocheckout-buruk" ] \
+  || gagal "no-checkout bareng bare teks menulis output"
+# gagal di tengah: output (dan git-dir terpisah) dibersihkan
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-gagal" \
+  --no-checkout --branch-b tidak-ada > /dev/null 2>&1 \
+  && gagal "no-checkout branch tidak ada harusnya gagal"
+[ ! -e "$TMP/hasil-nocheckout-gagal" ] \
+  || gagal "output no-checkout gagal tengah tidak dibersihkan"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-nocheckout-gagal2" \
+  --no-checkout --separate-git-dir "$TMP/hasil-nocheckout-gagal2.git" \
+  --branch-b tidak-ada > /dev/null 2>&1 \
+  && gagal "no-checkout separate branch tidak ada harusnya gagal"
+[ ! -e "$TMP/hasil-nocheckout-gagal2" ] \
+  || gagal "output no-checkout separate gagal tengah tidak dibersihkan"
+[ ! -e "$TMP/hasil-nocheckout-gagal2.git" ] \
+  || gagal "git-dir no-checkout separate gagal tengah tidak dibersihkan"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes no-checkout"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes no-checkout"
+grep -q -- "--no-checkout" "$TMP/help.txt" \
+  || gagal "help tidak menyebut --no-checkout"
 
 echo "SEMUA TES LULUS"
