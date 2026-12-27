@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.28.0" ] || gagal "version bukan hiji 0.28.0"
+[ "$("$BIN" --version)" = "hiji 0.29.0" ] || gagal "version bukan hiji 0.29.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -1763,5 +1763,176 @@ grep -q '"code":"invalid_config"' "$TMP/out41o.json" \
   > "$TMP/out41p.json" || gagal "verify hasil ber-config harusnya lolos"
 grep -q '"ok":true' "$TMP/out41p.json" || gagal "verify hasil ber-config ok bukan true"
 
+
+# 42. --remote nama=url berulang: remote tambahan
+# tercatat di repo gabungan, config saja tanpa
+# fetch/push. Bentuk spasi dan = setara, urutan flag
+# dipertahankan, origin dari --origin tampil pertama
+# di JSON remotes.
+"$BIN" --help > "$TMP/help42.txt" || gagal "help --remote exit bukan nol"
+grep -q -- "--remote <name=url>" "$TMP/help42.txt" \
+  || gagal "help tidak menyebut --remote"
+# dry-run json: origin pertama lalu remote urutan flag,
+# tidak menulis apa pun
+"$BIN" --output "$TMP/hasil-remote" "$TMP/repo-a" "$TMP/repo-b" \
+  --origin https://contoh.id/utama.git \
+  --remote upstream=https://contoh.id/hulu.git \
+  --remote=mirror=git@github.com:org/cermin.git \
+  --dry-run --json > "$TMP/out42.json" \
+  || gagal "dry-run --remote harusnya lolos"
+grep -Fq '"remotes":[{"name":"origin","url":"https://contoh.id/utama.git"},{"name":"upstream","url":"https://contoh.id/hulu.git"},{"name":"mirror","url":"git@github.com:org/cermin.git"}]' \
+  "$TMP/out42.json" || gagal "dry-run --remote JSON remotes tidak persis/urutan salah"
+[ ! -e "$TMP/hasil-remote" ] || gagal "dry-run --remote menulis output"
+# dry-run teks menyebut remote yang akan dipasang
+"$BIN" --output "$TMP/hasil-remote" "$TMP/repo-a" "$TMP/repo-b" \
+  --remote upstream=https://contoh.id/hulu.git \
+  --remote=mirror=git@github.com:org/cermin.git \
+  --dry-run > "$TMP/out42.txt" \
+  || gagal "dry-run teks --remote harusnya lolos"
+grep -Fq "remotes: upstream=https://contoh.id/hulu.git, mirror=git@github.com:org/cermin.git" \
+  "$TMP/out42.txt" || gagal "dry-run teks tidak menyebut remote"
+[ ! -e "$TMP/hasil-remote" ] || gagal "dry-run teks --remote menulis output"
+# gabung: dua remote terbentuk persis (https bentuk
+# spasi, scp bentuk =), JSON remotes sama urutannya
+"$BIN" --output "$TMP/hasil-remote" "$TMP/repo-a" "$TMP/repo-b" \
+  --remote upstream=https://contoh.id/hulu.git \
+  --remote=mirror=git@github.com:org/cermin.git \
+  --json > "$TMP/out42b.json" \
+  || gagal "gabung --remote harusnya lolos"
+grep -Fq '"remotes":[{"name":"upstream","url":"https://contoh.id/hulu.git"},{"name":"mirror","url":"git@github.com:org/cermin.git"}]' \
+  "$TMP/out42b.json" || gagal "gabung --remote JSON remotes tidak persis/urutan salah"
+[ "$(git -C "$TMP/hasil-remote" remote get-url upstream)" = "https://contoh.id/hulu.git" ] \
+  || gagal "remote upstream tidak terbentuk persis"
+[ "$(git -C "$TMP/hasil-remote" remote get-url mirror)" = "git@github.com:org/cermin.git" ] \
+  || gagal "remote mirror scp tidak terbentuk persis"
+[ "$(git -C "$TMP/hasil-remote" remote | wc -l)" -eq 2 ] \
+  || gagal "jumlah remote hasil gabungan bukan dua"
+# tanpa flag: remotes [] di dry-run dan gabung
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-remote" \
+  --dry-run --json > "$TMP/out42c.json" \
+  || gagal "dry-run tanpa --remote harusnya lolos"
+grep -Fq '"remotes":[]' "$TMP/out42c.json" \
+  || gagal "tanpa flag remotes dry-run bukan []"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-remote" \
+  --json > "$TMP/out42d.json" \
+  || gagal "gabung tanpa --remote harusnya lolos"
+grep -Fq '"remotes":[]' "$TMP/out42d.json" \
+  || gagal "tanpa flag remotes gabung bukan []"
+# origin lewat --remote boleh: JSON origin tetap null,
+# remotes berisi entri origin; teks gabung menyebut
+# origin sudah tercatat, bukan menyuruh menambah lagi
+"$BIN" --output "$TMP/hasil-remote-origin" "$TMP/repo-a" "$TMP/repo-b" \
+  --remote origin=git@github.com:org/utama.git \
+  --dry-run --json > "$TMP/out42e.json" \
+  || gagal "dry-run --remote origin harusnya lolos"
+grep -Fq '"origin":null' "$TMP/out42e.json" \
+  || gagal "--remote origin mengisi field origin, harusnya null"
+grep -Fq '"remotes":[{"name":"origin","url":"git@github.com:org/utama.git"}]' \
+  "$TMP/out42e.json" || gagal "dry-run --remote origin JSON remotes tidak persis"
+[ ! -e "$TMP/hasil-remote-origin" ] || gagal "dry-run --remote origin menulis output"
+"$BIN" --output "$TMP/hasil-remote-origin" "$TMP/repo-a" "$TMP/repo-b" \
+  --remote origin=git@github.com:org/utama.git \
+  > "$TMP/out42f.txt" || gagal "gabung --remote origin harusnya lolos"
+[ "$(git -C "$TMP/hasil-remote-origin" remote get-url origin)" = "git@github.com:org/utama.git" ] \
+  || gagal "origin lewat --remote tidak terbentuk persis"
+grep -Fq "remote terpasang: origin (git@github.com:org/utama.git)" "$TMP/out42f.txt" \
+  || gagal "teks gabung tidak menyebut remote terpasang"
+grep -Fq "origin sudah tercatat sebagai git@github.com:org/utama.git" "$TMP/out42f.txt" \
+  || gagal "teks gabung tidak menyebut origin sudah tercatat"
+grep -Fq "git remote add origin" "$TMP/out42f.txt" \
+  && gagal "teks gabung menyuruh menambah origin yang sudah ada"
+# path lokal eksplisit diterima semua bentuknya
+"$BIN" --output "$TMP/hasil-remote-lokal" "$TMP/repo-a" "$TMP/repo-b" \
+  --remote abs=/tmp/cermin.git \
+  --remote titik=./cermin.git \
+  --remote naik=../cermin.git \
+  --remote "rumah=~/cermin.git" \
+  --dry-run --json > "$TMP/out42g.json" \
+  || gagal "dry-run --remote path lokal eksplisit harusnya lolos"
+grep -Fq '"remotes":[{"name":"abs","url":"/tmp/cermin.git"},{"name":"titik","url":"./cermin.git"},{"name":"naik","url":"../cermin.git"},{"name":"rumah","url":"~/cermin.git"}]' \
+  "$TMP/out42g.json" || gagal "dry-run --remote path lokal JSON remotes tidak persis"
+[ ! -e "$TMP/hasil-remote-lokal" ] || gagal "dry-run --remote path lokal menulis output"
+# duplikat nama tidak peka kapitalisasi: duplicate_remote
+"$BIN" --output "$TMP/hasil-remote-dobel" "$TMP/repo-a" "$TMP/repo-b" \
+  --remote upstream=https://contoh.id/a.git \
+  --remote UPSTREAM=https://contoh.id/b.git \
+  --json > "$TMP/out42h.json" 2>/dev/null \
+  && gagal "--remote duplikat harusnya gagal"
+grep -q '"code":"duplicate_remote"' "$TMP/out42h.json" \
+  || gagal "--remote duplikat tidak berkode duplicate_remote"
+[ ! -e "$TMP/hasil-remote-dobel" ] || gagal "--remote duplikat menulis output"
+# --remote origin=... bareng --origin: duplicate_remote
+"$BIN" --output "$TMP/hasil-remote-dobel" "$TMP/repo-a" "$TMP/repo-b" \
+  --origin https://contoh.id/utama.git \
+  --remote Origin=https://contoh.id/lain.git \
+  --json > "$TMP/out42i.json" 2>/dev/null \
+  && gagal "--remote origin bareng --origin harusnya gagal"
+grep -q '"code":"duplicate_remote"' "$TMP/out42i.json" \
+  || gagal "--remote origin bareng --origin tidak berkode duplicate_remote"
+[ ! -e "$TMP/hasil-remote-dobel" ] || gagal "--remote origin bareng --origin menulis output"
+# nama rusak dan url rusak: invalid_remote, output lama
+# utuh, repo tidak ditulis
+mkdir -p "$TMP/hasil-remote-buruk" && echo "jangan hilang" > "$TMP/hasil-remote-buruk/lama.txt"
+for buruk42 in \
+  "-buruk=https://contoh.id/repo.git" \
+  ".buruk=https://contoh.id/repo.git" \
+  "_buruk=https://contoh.id/repo.git" \
+  "buruk..nama=https://contoh.id/repo.git" \
+  "buruk.lock=https://contoh.id/repo.git" \
+  "buruk/nama=https://contoh.id/repo.git" \
+  "tanpa-sama-dengan" \
+  "=https://contoh.id/repo.git" \
+  "kosong=" \
+  "a=ext::perintah" \
+  "a=file:///tmp/repo.git" \
+  "a=ftp://contoh.id/repo.git" \
+  "a=https://pengguna:sandi@contoh.id/repo.git" \
+  "a=https://token@contoh.id/repo.git" \
+  "a=https://contoh.id/repo.git?token=rahasia" \
+  "a=https://contoh.id/repo.git?password=rahasia" \
+  "a=repo-telanjang.git" \
+  "a=-https://contoh.id/repo.git" \
+  "a==https://contoh.id/repo.git"
+do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-remote-buruk" --json \
+    --remote "$buruk42" > "$TMP/out42j.json" 2>/dev/null \
+    && gagal "--remote '$buruk42' harusnya gagal"
+  grep -q '"code":"invalid_remote"' "$TMP/out42j.json" \
+    || gagal "--remote '$buruk42' tidak berkode invalid_remote"
+  [ "$(cat "$TMP/hasil-remote-buruk/lama.txt")" = "jangan hilang" ] \
+    || gagal "--remote '$buruk42' mengubah output lama"
+  [ ! -e "$TMP/hasil-remote-buruk/.git" ] \
+    || gagal "--remote '$buruk42' menulis repo"
+done
+# url berkredensial tidak boleh tercetak di error
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-remote-buruk" --json \
+  --remote "a=https://pengguna:sandi-rahasia-42@contoh.id/repo.git" \
+  > "$TMP/out42j2.json" 2>/dev/null \
+  && gagal "--remote berkredensial harusnya gagal"
+grep -Fq "sandi-rahasia-42" "$TMP/out42j2.json" \
+  && gagal "error --remote membocorkan kredensial url"
+# karakter kontrol di url ditolak tanpa menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-remote-buruk" --json \
+  --remote "$(printf 'a=https://contoh.id/repo\t.git')" \
+  > "$TMP/out42k.json" 2>/dev/null \
+  && gagal "--remote url kontrol harusnya gagal"
+grep -q '"code":"invalid_remote"' "$TMP/out42k.json" \
+  || gagal "--remote url kontrol tidak berkode invalid_remote"
+[ "$(cat "$TMP/hasil-remote-buruk/lama.txt")" = "jangan hilang" ] \
+  || gagal "--remote url kontrol mengubah output lama"
+[ ! -e "$TMP/hasil-remote-buruk/.git" ] \
+  || gagal "--remote url kontrol menulis repo"
+# bareng --verify: ditolak invalid_remote sebelum
+# memeriksa output yang tidak ada
+"$BIN" --verify "$TMP/hasil-tidak-ada42" "$TMP/repo-a" "$TMP/repo-b" \
+  --remote upstream=https://contoh.id/hulu.git \
+  --json > "$TMP/out42l.json" 2>/dev/null \
+  && gagal "--remote bareng --verify harusnya gagal"
+grep -q '"code":"invalid_remote"' "$TMP/out42l.json" \
+  || gagal "--remote bareng verify tidak ditolak invalid_remote sebelum memeriksa"
+# verify hasil ber-remote lolos seperti biasa
+"$BIN" --verify "$TMP/hasil-remote" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out42m.json" || gagal "verify hasil ber-remote harusnya lolos"
+grep -q '"ok":true' "$TMP/out42m.json" || gagal "verify hasil ber-remote ok bukan true"
 
 echo "SEMUA TES LULUS"

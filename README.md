@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.28.0](https://img.shields.io/badge/version-0.28.0-blueviolet)
+![Version: 0.29.0](https://img.shields.io/badge/version-0.29.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -403,6 +403,55 @@ origin. `--origin` works with `--dry-run` and the merge itself, not
 with `--verify` (refused with `invalid_origin` before anything is
 checked); verifying a merge that has an origin works as usual.
 
+## Record extra remotes
+
+Pass `--remote <name=url>` (repeatable, also `--remote=<name=url>`)
+to record extra named remotes in the merged repository, for
+example an upstream to fetch from and a mirror to push to, so the
+manual `git remote add` steps disappear:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b ./repo-c \
+  --remote upstream=https://github.com/org/upstream.git \
+  --remote=mirror=git@github.com:org/mirror.git \
+  --dry-run --json
+hiji --output ./merged ./repo-a ./repo-b \
+  --origin https://github.com/org/merged.git \
+  --remote upstream=https://github.com/org/upstream.git
+hiji --verify ./merged ./repo-a ./repo-b --json
+git -C ./merged remote -v
+```
+
+Like `--origin`, hiji only writes the remotes into the new
+repository's config after the merge: it does not fetch, does not
+push, and does not touch the network for them, so an unreachable
+URL still merges fine. Remote names use letters/digits plus `.`,
+`_`, and `-`, start with a letter or digit, contain no `..`, and
+do not end in `.lock`. Duplicate names are refused
+case-insensitively with failure code `duplicate_remote`, and
+`--remote origin=...` cannot combine with `--origin` (the same
+code); on its own, `--remote origin=...` is a fine way to record
+the origin. Accepted URLs are `https://`, `http://`, `ssh://`,
+and `git://` URLs, the scp-like `user@host:path` form, and
+explicit local paths (`/abs`, `./rel`, `../rel`, `~/rel`). Bare
+paths, other schemes such as `file:`, `ftp:`, or transport
+helpers such as `ext::`, an embedded password in the URL
+userinfo, any userinfo on `http`/`https`, and `token=`,
+`access_token=`, or `password=` query parameters are refused
+with failure code `invalid_remote`, because remotes are stored in
+the repository config and secrets must not ride along. Every
+`--remote` is validated before anything is checked or written,
+and a failure halfway through the merge cleans the output up as
+usual. In `--json` output the dry-run plan and the merge result
+carry a `remotes` array of `{"name":...,"url":...}` objects in
+flag order, with the `--origin` entry first when `--origin` was
+given, or `"remotes":[]` when neither flag was given; the text
+plan and summary name the remotes that will be (or were)
+recorded. `--remote` works with `--dry-run` and the merge itself,
+not with `--verify` (refused with `invalid_remote` before
+anything is checked); verifying a merge that has extra remotes
+works as usual.
+
 ## Tag the merge commit
 
 Pass `--tag <name>` (or `--tag=<name>`) to mark the merge commit
@@ -660,7 +709,7 @@ any subsection. The refused keys are:
   `includeIf.*.path`, `core.attributesFile`,
   `core.alternateObjectDirectories`, and
   `core.alternateRefsDirectories`.
-- Redirecting remotes and URLs, so the recorded `--origin`
+- Redirecting remotes and URLs, so the recorded remotes
   cannot be silently replaced and embedded passwords cannot
   sneak in: `remote.*.url`, `remote.*.pushurl`,
   `remote.*.proxy`, `url.*.insteadOf`, `url.*.pushInsteadOf`,
@@ -782,6 +831,7 @@ output repository fails verification, because its history is cut.
 - The merge commit message can be cleaned up with `--cleanup <mode>` (`default`, `strip`, `whitespace`, `verbatim`, or `scissors`, spelled exactly in lower case); appended trailers are never removed.
 - The merge commit message can carry a `Hiji-Log:` summary of the newest commits per source with `--log` or `--log=<n>` (20 by default, 1 to 100); an empty source is recorded as `empty` instead of failing.
 - Local config entries can be set in the merged repository with repeatable `--config key=value` (at most 32, written after the merge commit so explicit flags still win); keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused with `invalid_config`.
+- Extra named remotes can be recorded in the merged repository with repeatable `--remote <name=url>` (also `--remote=<name=url>`), config only and without fetching or pushing; duplicate names (case-insensitive, including `--remote origin=...` together with `--origin`) are refused with `duplicate_remote`, and bare paths, unsupported schemes, embedded credentials, and token/password query parameters are refused with `invalid_remote` before anything is written.
 
 ## If a source is a shallow clone
 

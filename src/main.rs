@@ -64,6 +64,12 @@ struct Args {
     /// sebagai config saja, tanpa fetch dan tanpa push.
     /// Flag berulang ditolak parse.
     origin: Option<String>,
+    /// Nilai mentah --remote "nama=url" berulang, urutan
+    /// flag dipertahankan; divalidasi di real_main sebelum
+    /// apa pun diperiksa/ditulis (invalid_remote /
+    /// duplicate_remote). Dipasang sesudah gabungan jadi,
+    /// config saja, tanpa fetch dan tanpa push.
+    remotes: Vec<String>,
     /// Nama tag beranotasi (--tag) yang menunjuk commit
     /// gabungan (kontrak kepala Aegir: beranotasi, bukan
     /// tag ringan usul Zeus); None tanpa flag. Flag
@@ -112,7 +118,7 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -125,6 +131,7 @@ fn usage() -> &'static str {
   --signing-format <openpgp|ssh|x509>  Signature format for the merge commit, like git config gpg.format; the flag wins over config. It only chooses the format: signing itself still needs --gpg-sign or commit.gpgsign. For ssh, --gpg-sign=<path> names the key file (not with --verify)
   --output-branch <branch>  Name of the branch that receives the merged result (default: main; not with --verify)
   --origin <url>         Record this URL as the merged repository's origin remote, without fetching or pushing (not with --verify)
+  --remote <name=url>    Record an extra named remote in the merged repository, repeatable, also --remote=<name=url>, without fetching or pushing. Names use letters/digits plus . _ -, start with a letter or digit, contain no \"..\", and do not end in \".lock\"; duplicate names (case-insensitive) are refused, and --remote origin=... cannot combine with --origin. Accepted URLs: https/http/ssh/git URLs, scp-like user@host:path, and explicit local paths (/abs, ./rel, ../rel, ~/rel); bare paths, other schemes such as file:/ftp:/ext::, embedded passwords, userinfo on http/https, and token/password query parameters are refused (not with --verify)
   --tag <name>           Annotated tag pointing at the merge commit, tagger and date following the merge committer, message from the merge commit subject; also --tag=<name>, once only (not with --verify)
   --tag-message <text>   Custom annotated tag message, requires --tag; also --tag-message=<text>, once only, at most 4096 characters (not with --verify)
   --encoding <name>      Encoding header for the merge commit, like git config i18n.commitEncoding; also --encoding=<name>, once only, stored exactly as given. Known names only: utf-8, utf-16, utf-16le, utf-16be, utf-32, utf-32le, utf-32be, iso-8859-1 to iso-8859-15 (except 12), windows-1250 to windows-1258, shift_jis, euc-jp, iso-2022-jp, gb2312, gbk, gb18030, big5, euc-kr, koi8-r, koi8-u, ascii, us-ascii; case-insensitive and _ counts as - when checking (not with --verify)
@@ -159,6 +166,7 @@ fn parse_args() -> Result<Args, String> {
     let mut signing_format: Option<String> = None;
     let mut output_branch: Option<String> = None;
     let mut origin: Option<String> = None;
+    let mut remotes: Vec<String> = Vec::new();
     let mut tag: Option<String> = None;
     let mut tag_dobel = false;
     let mut tag_message: Option<String> = None;
@@ -346,6 +354,12 @@ fn parse_args() -> Result<Args, String> {
                 }
                 origin = Some(s["--origin=".len()..].to_string());
             }
+            "--remote" => {
+                remotes.push(it.next().ok_or("waduh, --remote butuh bentuk nama=url, mis. --remote upstream=https://contoh.id/repo.git")?)
+            }
+            s if s.starts_with("--remote=") => {
+                remotes.push(s["--remote=".len()..].to_string());
+            }
             "--tag-message" => {
                 let v = it.next().ok_or("waduh, --tag-message butuh teks pesan tag")?;
                 if tag_message.is_some() { tag_message_dobel = true; } else { tag_message = Some(v); }
@@ -487,6 +501,7 @@ fn parse_args() -> Result<Args, String> {
         signing_format,
         output_branch,
         origin,
+        remotes,
         tag,
         tag_dobel,
         tag_message,
@@ -537,6 +552,29 @@ fn origin_json(args: &Args) -> String {
         .as_deref()
         .map(json_str)
         .unwrap_or_else(|| "null".to_string())
+}
+
+/// Field "remotes" JSON dry-run dan gabung: array objek
+/// name/url, [] tanpa flag apa pun. Entri origin dari
+/// --origin tampil pertama, lalu --remote sesuai urutan
+/// flag (kontrak Thoth).
+fn remotes_json(args: &Args, remotes: &[(String, String)]) -> String {
+    let mut isi: Vec<String> = Vec::new();
+    if let Some(origin) = &args.origin {
+        isi.push(format!(
+            "{{\"name\":{},\"url\":{}}}",
+            json_str("origin"),
+            json_str(origin)
+        ));
+    }
+    for (nama, url) in remotes {
+        isi.push(format!(
+            "{{\"name\":{},\"url\":{}}}",
+            json_str(nama),
+            json_str(url)
+        ));
+    }
+    format!("[{}]", isi.join(","))
 }
 
 /// tag JSON: nama tag persis seperti argumen, null tanpa
@@ -1026,6 +1064,215 @@ fn validasi_origin(url: &str) -> Result<(), String> {
         return rusak("transport helper seperti ext:: tidak didukung");
     }
     Ok(())
+}
+
+/// Validasi URL satu --remote sebelum apa pun ditulis
+/// (masukan Apollo/Shu): kosong, spasi/karakter kontrol,
+/// awalan "-" atau "=", skema selain https/http/ssh/git
+/// (file:/ftp:/ext:: dan transport helper lain ditolak),
+/// kata sandi tertanam di userinfo, userinfo pada
+/// http/https, dan token/kata sandi di query ditolak;
+/// remote tersimpan di config repo, rahasia tidak boleh
+/// ikut tersimpan atau tercetak (url tidak pernah
+/// disebut di pesan error). Diterima: URL
+/// https/http/ssh/git, bentuk scp user@host:path, dan
+/// path lokal eksplisit (/abs, ./rel, ../rel, ~/rel).
+/// Path telanjang tanpa skema/scp ditolak. Beda dari
+/// --origin yang perilaku lamanya tidak berubah.
+fn validasi_url_remote(url: &str) -> Result<(), String> {
+    let rusak = |alasan: &str| Err(format!("waduh, --remote url {alasan}"));
+    if url.is_empty() {
+        return rusak("tidak boleh kosong");
+    }
+    if url.starts_with('-') || url.starts_with('=') {
+        return rusak("tidak boleh diawali strip atau sama-dengan");
+    }
+    if url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return rusak("tidak boleh berisi spasi atau karakter kontrol");
+    }
+    // Token/kata sandi di query (dan fragmen) tidak boleh
+    // tersimpan di config repo.
+    let ekor = url
+        .find(['?', '#'])
+        .map(|i| &url[i + 1..])
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if ["token=", "access_token=", "password="]
+        .iter()
+        .any(|kunci| ekor.contains(kunci))
+    {
+        return rusak("tidak boleh berisi token atau kata sandi di query, remote tersimpan di config repo");
+    }
+    // Path lokal eksplisit diterima apa adanya.
+    if (url.starts_with('/') && !url.starts_with("//"))
+        || url.starts_with("./")
+        || url.starts_with("../")
+        || url.starts_with("~/")
+    {
+        return Ok(());
+    }
+    if let Some((skema, sisa)) = url.split_once("://") {
+        let skema_kecil = skema.to_ascii_lowercase();
+        if !matches!(skema_kecil.as_str(), "https" | "http" | "ssh" | "git") {
+            return rusak("skemanya tidak didukung, pakai https, http, ssh, git, bentuk user@host:path, atau path lokal eksplisit (/abs, ./rel, ../rel, ~/rel)");
+        }
+        let authority = sisa.split(['/', '?', '#']).next().unwrap_or("");
+        let host = match authority.rsplit_once('@') {
+            Some((userinfo, host)) => {
+                if userinfo.is_empty() || userinfo.contains(':') {
+                    return rusak("tidak boleh berisi kata sandi tertanam, remote tersimpan di config repo");
+                }
+                if matches!(skema_kecil.as_str(), "http" | "https") {
+                    return rusak("tidak boleh berisi userinfo pada http/https, kredensial tidak boleh tersimpan di config repo");
+                }
+                host
+            }
+            None => authority,
+        };
+        let host_sah = if let Some(sisa_host) = host.strip_prefix('[') {
+            // Host IPv6 [..] dengan port opsional.
+            match sisa_host.split_once(']') {
+                Some((dalam, ekor_host)) => {
+                    !dalam.is_empty()
+                        && dalam
+                            .chars()
+                            .all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '.'))
+                        && (ekor_host.is_empty()
+                            || ekor_host
+                                .strip_prefix(':')
+                                .is_some_and(|port| {
+                                    !port.is_empty()
+                                        && port.bytes().all(|b| b.is_ascii_digit())
+                                }))
+                }
+                None => false,
+            }
+        } else {
+            let (nama_host, port) = match host.split_once(':') {
+                Some((nama_host, port)) => (nama_host, Some(port)),
+                None => (host, None),
+            };
+            !nama_host.is_empty()
+                && nama_host
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_alphanumeric())
+                && nama_host
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+                && port.is_none_or(|port| {
+                    !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit())
+                })
+        };
+        if !host_sah {
+            return rusak("hostnya tidak sah");
+        }
+        return Ok(());
+    }
+    // Transport helper seperti ext:: bisa menjalankan
+    // perintah; bentuk scp ber-IPv6 user@[::1]:path sah.
+    if url.contains("::") && !(url.contains("@[") && url.contains("]:")) {
+        return rusak("transport helper seperti ext:: tidak didukung");
+    }
+    // Bentuk scp user@host:path.
+    if let Some((pengguna, sisa)) = url.split_once('@') {
+        if let Some((host, path)) = sisa.split_once(':') {
+            let pengguna_sah = !pengguna.is_empty()
+                && pengguna
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '%'));
+            let host_sah = if host.starts_with('[') && host.ends_with(']') {
+                host.len() > 2
+                    && host[1..host.len() - 1]
+                        .chars()
+                        .all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '.'))
+            } else {
+                !host.is_empty()
+                    && host
+                        .chars()
+                        .next()
+                        .is_some_and(|c| c.is_ascii_alphanumeric())
+                    && host
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+            };
+            if pengguna_sah && host_sah && !path.is_empty() {
+                return Ok(());
+            }
+        }
+    }
+    rusak("tidak sah, pakai url https/http/ssh/git, bentuk user@host:path, atau path lokal eksplisit (/abs, ./rel, ../rel, ~/rel); path telanjang dan skema lain seperti file:/ftp: ditolak")
+}
+
+/// Validasi semua --remote sebelum apa pun diperiksa
+/// atau ditulis (Apollo): pisah hanya di "=" pertama,
+/// jadi url boleh berisi "=". Nama sah
+/// [A-Za-z0-9][A-Za-z0-9._-]*, tanpa "..", tidak
+/// berakhiran ".lock". Semua entri divalidasi dulu,
+/// baru duplikat diperiksa: nama dobel tidak peka
+/// kapitalisasi dan --remote origin=... bareng
+/// --origin ditolak duplicate_remote, sisanya
+/// invalid_remote. Urutan flag dipertahankan.
+fn validasi_remote(
+    mentah: &[String],
+    origin_ada: bool,
+) -> Result<Vec<(String, String)>, (&'static str, String)> {
+    let mut hasil: Vec<(String, String)> = Vec::new();
+    for entri in mentah {
+        let Some((nama, url)) = entri.split_once('=') else {
+            return Err((
+                "invalid_remote",
+                "waduh, --remote bentuknya nama=url, mis. --remote upstream=https://contoh.id/repo.git"
+                    .to_string(),
+            ));
+        };
+        let nama_sah = !nama.is_empty()
+            && nama
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphanumeric())
+            && nama
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+            && !nama.contains("..")
+            && !nama.to_ascii_lowercase().ends_with(".lock");
+        if !nama_sah {
+            return Err((
+                "invalid_remote",
+                "waduh, --remote nama remote tidak sah: pakai huruf/angka plus titik, garis bawah, atau strip, diawali huruf/angka, tanpa \"..\", dan tidak berakhiran \".lock\""
+                    .to_string(),
+            ));
+        }
+        if let Err(e) = validasi_url_remote(url) {
+            return Err(("invalid_remote", e));
+        }
+        hasil.push((nama.to_string(), url.to_string()));
+    }
+    let mut terlihat: Vec<String> = Vec::new();
+    for (nama, _) in &hasil {
+        let kunci = nama.to_ascii_lowercase();
+        if terlihat.contains(&kunci) {
+            return Err((
+                "duplicate_remote",
+                format!(
+                    "waduh, --remote nama '{nama}' dipakai dua kali, nama remote tidak peka kapitalisasi; sebut sekali saja"
+                ),
+            ));
+        }
+        terlihat.push(kunci);
+    }
+    if origin_ada
+        && hasil
+            .iter()
+            .any(|(nama, _)| nama.eq_ignore_ascii_case("origin"))
+    {
+        return Err((
+            "duplicate_remote",
+            "waduh, --remote origin=... bentrok dengan --origin, pakai salah satu saja buat remote origin"
+                .to_string(),
+        ));
+    }
+    Ok(hasil)
 }
 
 /// Validasi nama branch hasil setara git check-ref-format
@@ -1957,6 +2204,7 @@ fn kerjakan(
     signoffs: &[String],
     co_authors: &[String],
     configs: &[(String, String)],
+    remotes: &[(String, String)],
 ) -> Result<String, String> {
     let output = &args.output;
 
@@ -2170,6 +2418,20 @@ fn kerjakan(
     if let Some(origin) = &args.origin {
         git(&["remote", "add", "origin", origin], Some(output))?;
     }
+    // --remote sama: config saja sesudah gabungan jadi,
+    // tanpa fetch dan tanpa push, urutan flag. Gagal di
+    // sini = remote_failed dan output dibersihkan
+    // pemanggil, aman diulang.
+    for (nama_remote, url_remote) in remotes {
+        if let Err(e) = git(
+            &["remote", "add", nama_remote, url_remote],
+            Some(output),
+        ) {
+            return Err(format!(
+                "waduh, remote gabungan gagal dipasang ({nama_remote}), output setengah jadi dibersihkan, aman diulang: {e}"
+            ));
+        }
+    }
     // --tag: tag beranotasi menunjuk commit gabungan
     // (kontrak kepala Aegir). Tagger dan tanggal tag
     // mengikuti committer commit gabungan yang benar-benar
@@ -2261,10 +2523,11 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
+            remotes_json(args, remotes),
             tag_json(args),
                     tag_message_json(args),
                     encoding_json(args),
@@ -2330,11 +2593,24 @@ fn kerjakan(
             output.display(),
             output_branch_efektif(args)
         ),
-        None => format!(
-            "kalau mau push sendiri:\ncd {}\ngit remote add origin <url-repo-baru>\ngit push -u origin {}",
-            output.display(),
-            output_branch_efektif(args)
-        ),
+        // Origin lewat --remote origin=... juga sudah
+        // tercatat, petunjuknya jangan menyuruh menambah
+        // origin lagi.
+        None => match remotes
+            .iter()
+            .find(|(nama_remote, _)| nama_remote.eq_ignore_ascii_case("origin"))
+        {
+            Some((nama_remote, url_remote)) => format!(
+                "{nama_remote} sudah tercatat sebagai {url_remote}, tanpa fetch dan tanpa push. kalau mau push sendiri:\ncd {}\ngit push -u {nama_remote} {}",
+                output.display(),
+                output_branch_efektif(args)
+            ),
+            None => format!(
+                "kalau mau push sendiri:\ncd {}\ngit remote add origin <url-repo-baru>\ngit push -u origin {}",
+                output.display(),
+                output_branch_efektif(args)
+            ),
+        },
     };
     let tag_baris = match &args.tag {
         Some(tag) => format!("\n- tag beranotasi {tag} menunjuk commit gabungan"),
@@ -2346,8 +2622,17 @@ fn kerjakan(
         let kunci: Vec<&str> = configs.iter().map(|(k, _)| k.as_str()).collect();
         format!("\n- config lokal terpasang: {}", kunci.join(", "))
     };
+    let remote_baris = if remotes.is_empty() {
+        String::new()
+    } else {
+        let isi: Vec<String> = remotes
+            .iter()
+            .map(|(nama_remote, url_remote)| format!("{nama_remote} ({url_remote})"))
+            .collect();
+        format!("\n- remote terpasang: {}", isi.join(", "))
+    };
     Ok(format!(
-        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}\n\nprogram ini tidak push. {petunjuk}",
         output.display(),
         baris.join("\n"),
         &commit_gabung[..8.min(commit_gabung.len())],
@@ -2482,6 +2767,8 @@ fn kode_gagal_gabung(pesan: &str) -> &'static str {
         "shallow_source"
     } else if pesan.contains("tidak ada di repo") || pesan.contains("tidak ketemu") {
         "branch_not_found"
+    } else if pesan.contains("remote gabungan gagal") {
+        "remote_failed"
     } else if pesan.contains("config gabungan gagal") {
         "config_failed"
     } else if pesan.contains("tag gabungan gagal") {
@@ -2508,6 +2795,7 @@ fn dry_run_json(
     signoffs: &[String],
     co_authors: &[String],
     configs: &[(String, String)],
+    remotes: &[(String, String)],
 ) -> Result<String, String> {
     let output = &args.output;
     if output.exists() && !output.is_dir() {
@@ -2619,10 +2907,11 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
+        remotes_json(args, remotes),
         tag_json(args),
                     tag_message_json(args),
                     encoding_json(args),
@@ -3501,6 +3790,23 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    // --remote cuma buat gabung/dry-run; bareng --verify
+    // ditolak invalid_remote sebelum memeriksa apa pun,
+    // dan semua nama/url/duplikat divalidasi sebelum
+    // menulis apa pun (Apollo/Thoth/Shu).
+    let remotes = if args.verify && !args.remotes.is_empty() {
+        return Err(gagal_awal(
+            &args,
+            "invalid_remote",
+            "waduh, --remote cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+        ));
+    } else {
+        match validasi_remote(&args.remotes, args.origin.is_some()) {
+            Ok(r) => r,
+            Err((kode, e)) => return Err(gagal_awal(&args, kode, e)),
+        }
+    };
+
     // --tag-message wajib bareng --tag, sekali saja, isi
     // sah, dan tidak bareng --verify; semuanya ditolak
     // invalid_tag_message sebelum menulis (kontrak Aegir).
@@ -3644,7 +3950,7 @@ fn real_main() -> Result<String, String> {
 
     if args.dry_run {
         if args.json {
-            return dry_run_json(&args, &nama, &trailers, &signoffs, &co_authors, &configs);
+            return dry_run_json(&args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes);
         }
         let baris: Vec<String> = args
             .sources
@@ -3720,6 +4026,18 @@ fn real_main() -> Result<String, String> {
             Some(o) => format!("\n  origin: {o} (dicatat saja, tanpa fetch/push)"),
             None => String::new(),
         };
+        let remote_baris = if remotes.is_empty() {
+            String::new()
+        } else {
+            let isi: Vec<String> = remotes
+                .iter()
+                .map(|(nama_remote, url_remote)| format!("{nama_remote}={url_remote}"))
+                .collect();
+            format!(
+                "\n  remotes: {} (dicatat saja, tanpa fetch/push)",
+                isi.join(", ")
+            )
+        };
         let date_baris = match &args.date {
             Some(d) => format!("\n  date   : {d}"),
             None => String::new(),
@@ -3733,7 +4051,7 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -3746,6 +4064,7 @@ fn real_main() -> Result<String, String> {
             format_baris,
             branch_baris,
             origin_baris,
+            remote_baris,
             tag_baris,
             tag_message_baris,
             encoding_baris,
@@ -3798,7 +4117,7 @@ fn real_main() -> Result<String, String> {
         true
     };
 
-    match kerjakan(&args, &nama, &trailers, &signoffs, &co_authors, &configs) {
+    match kerjakan(&args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes) {
         Ok(ringkasan) => Ok(ringkasan),
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
@@ -3843,7 +4162,7 @@ mod tests {
         co_authors_json, identitas_berlaku, validasi_co_author, validasi_identitas,
         validasi_pesan, validasi_signoff,
         validasi_tanggal,
-        validasi_encoding, validasi_origin, validasi_output_branch, validasi_tag, validasi_tag_message, validasi_trailer,
+        validasi_encoding, validasi_origin, validasi_remote, validasi_output_branch, validasi_tag, validasi_tag_message, validasi_trailer,
         bersihkan_pesan, validasi_cleanup, GARIS_GUNTING,
         subjek_bersih, validasi_log, validasi_config, config_json, config_nilai,
     };
@@ -3908,6 +4227,98 @@ mod tests {
             assert!(validasi_origin(rusak).is_err(), "{rusak}");
         }
         assert!(validasi_origin(&"x".repeat(2049)).is_err());
+    }
+
+    #[test]
+    fn remote_validasi() {
+        let sah = |daftar: &[&str]| {
+            validasi_remote(
+                &daftar.iter().map(|v| v.to_string()).collect::<Vec<_>>(),
+                false,
+            )
+        };
+        // Urutan flag dipertahankan, pisah hanya di "="
+        // pertama sehingga url boleh berisi "=".
+        assert_eq!(
+            sah(&[
+                "upstream=https://contoh.id/repo.git?x=1",
+                "mirror=git@github.com:org/cermin.git",
+            ])
+            .unwrap(),
+            vec![
+                (
+                    "upstream".to_string(),
+                    "https://contoh.id/repo.git?x=1".to_string()
+                ),
+                (
+                    "mirror".to_string(),
+                    "git@github.com:org/cermin.git".to_string()
+                ),
+            ]
+        );
+        for entri in [
+            "a=http://contoh.id/repo.git",
+            "a=ssh://git@contoh.id/repo.git",
+            "a=git://contoh.id/repo.git",
+            "a=git@contoh.id:org/repo.git",
+            "a=/abs/repo.git",
+            "a=./rel/repo.git",
+            "a=../rel/repo.git",
+            "a=~/rel/repo.git",
+            "origin=https://contoh.id/repo.git",
+            "x_y-z.1=https://contoh.id/repo.git",
+        ] {
+            assert!(sah(&[entri]).is_ok(), "{entri}");
+        }
+        for entri in [
+            "tanpa-sama-dengan",
+            "=https://contoh.id/repo.git",
+            "kosong=",
+            "-buruk=https://contoh.id/repo.git",
+            ".buruk=https://contoh.id/repo.git",
+            "_buruk=https://contoh.id/repo.git",
+            "buruk..nama=https://contoh.id/repo.git",
+            "buruk.lock=https://contoh.id/repo.git",
+            "buruk/nama=https://contoh.id/repo.git",
+            "a=ext::perintah",
+            "a=file:///tmp/repo.git",
+            "a=file:/tmp/repo.git",
+            "a=ftp://contoh.id/repo.git",
+            "a=https://pengguna:sandi@contoh.id/repo.git",
+            "a=https://token@contoh.id/repo.git",
+            "a=http://pengguna@contoh.id/repo.git",
+            "a=ssh://pengguna:sandi@contoh.id/repo.git",
+            "a=https://contoh.id/repo.git?token=rahasia",
+            "a=https://contoh.id/repo.git?access_token=rahasia",
+            "a=https://contoh.id/repo.git?password=rahasia",
+            "a=https://contoh.id/repo.git?TOKEN=rahasia",
+            "a=-https://contoh.id/repo.git",
+            "a==https://contoh.id/repo.git",
+            "a=https://contoh.id/repo spasi.git",
+            "a=https://contoh.id/repo\t.git",
+            "a=repo-telanjang.git",
+            "a=rel/path.git",
+            "a=host:path.git",
+            "a=~pengguna/repo.git",
+            "a=//contoh.id/repo.git",
+        ] {
+            let (kode, _) = sah(&[entri]).unwrap_err();
+            assert_eq!(kode, "invalid_remote", "{entri}");
+        }
+        // Duplikat tidak peka kapitalisasi.
+        let (kode, _) = sah(&[
+            "upstream=https://contoh.id/a.git",
+            "UPSTREAM=https://contoh.id/b.git",
+        ])
+        .unwrap_err();
+        assert_eq!(kode, "duplicate_remote");
+        // --remote origin=... bareng --origin bentrok.
+        let (kode, _) = validasi_remote(
+            &["Origin=https://contoh.id/repo.git".to_string()],
+            true,
+        )
+        .unwrap_err();
+        assert_eq!(kode, "duplicate_remote");
     }
 
     #[test]
