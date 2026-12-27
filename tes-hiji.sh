@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.24.0" ] || gagal "version bukan hiji 0.24.0"
+[ "$("$BIN" --version)" = "hiji 0.25.0" ] || gagal "version bukan hiji 0.25.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -1155,5 +1155,64 @@ grep -q '"code":"invalid_tag_message"' "$TMP/out37g.json" \
   --tag v1 > "$TMP/out37h.json" || gagal "dry-run --tag tanpa pesan harusnya lolos"
 grep -q '"tag_message":null' "$TMP/out37h.json" \
   || gagal "tanpa flag tag_message dry-run bukan null"
+
+# 38. --encoding: header encoding persis di objek commit
+# mentah (utf-8 eksplisit ikut ditulis, Shift_JIS persis
+# ejaannya), trailer Hiji-Source tetap, JSON encoding
+# nama/null di dry-run dan gabung, verify hasil berencoding
+# lolos, kosong/spasi/kontrol/panjang/ngarang/berulang/
+# bareng --verify ditolak invalid_encoding sebelum menulis.
+grep -q -- "--encoding" "$TMP/help.txt" || gagal "help tidak menyebut --encoding"
+"$BIN" --output "$TMP/hasil-encoding" "$TMP/repo-a" "$TMP/repo-b" --dry-run --json \
+  --encoding utf-8 > "$TMP/out38.json" \
+  || gagal "dry-run --json --encoding harusnya lolos"
+grep -q '"encoding":"utf-8"' "$TMP/out38.json" \
+  || gagal "encoding dry-run JSON salah"
+[ ! -e "$TMP/hasil-encoding" ] || gagal "dry-run --encoding menulis output"
+"$BIN" --output "$TMP/hasil-encoding" "$TMP/repo-a" "$TMP/repo-b" --json \
+  --encoding utf-8 > "$TMP/out38b.json" \
+  || gagal "gabung --encoding harusnya lolos"
+grep -q '"encoding":"utf-8"' "$TMP/out38b.json" \
+  || gagal "encoding gabung JSON salah"
+git -C "$TMP/hasil-encoding" cat-file commit HEAD > "$TMP/commit38.txt"
+grep -qx 'encoding utf-8' "$TMP/commit38.txt" \
+  || gagal "header encoding utf-8 tidak ada di commit mentah"
+grep -q '^Hiji-Source: ' "$TMP/commit38.txt" \
+  || gagal "trailer Hiji-Source hilang bareng --encoding"
+"$BIN" --verify "$TMP/hasil-encoding" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out38c.json" || gagal "verify hasil berencoding harusnya lolos"
+"$BIN" --output "$TMP/hasil-encoding2" "$TMP/repo-a" "$TMP/repo-b" --json \
+  --encoding=Shift_JIS > "$TMP/out38d.json" \
+  || gagal "gabung --encoding=Shift_JIS harusnya lolos"
+grep -q '"encoding":"Shift_JIS"' "$TMP/out38d.json" \
+  || gagal "encoding Shift_JIS JSON tidak persis"
+git -C "$TMP/hasil-encoding2" cat-file commit HEAD | grep -qx 'encoding Shift_JIS' \
+  || gagal "header encoding Shift_JIS tidak persis"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-encoding" --json \
+  > "$TMP/out38e.json" || gagal "gabung tanpa encoding harusnya lolos"
+grep -q '"encoding":null' "$TMP/out38e.json" \
+  || gagal "tanpa flag encoding gabung bukan null"
+git -C "$TMP/hasil-tanpa-encoding" cat-file commit HEAD | grep -q '^encoding ' \
+  && gagal "tanpa flag ada header encoding tercipta"
+PANJANG38="$(printf 'x%.0s' $(seq 1 65))"
+for buruk38 in "" "utf 8" "$(printf 'utf-\0018')" "$(printf 'utf-8\nx')" "$PANJANG38" "ngarang-xyz" "iso-8859-12"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-encoding-buruk" --json \
+    --encoding="$buruk38" > "$TMP/out38f.json" 2>/dev/null \
+    && gagal "--encoding '$buruk38' harusnya gagal"
+  grep -q '"code":"invalid_encoding"' "$TMP/out38f.json" \
+    || gagal "--encoding '$buruk38' tidak berkode invalid_encoding"
+  [ ! -e "$TMP/hasil-encoding-buruk" ] || gagal "--encoding '$buruk38' menulis output"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-encoding-buruk" --json \
+  --encoding utf-8 --encoding iso-8859-1 > "$TMP/out38g.json" 2>/dev/null \
+  && gagal "--encoding berulang harusnya gagal"
+grep -q '"code":"invalid_encoding"' "$TMP/out38g.json" \
+  || gagal "--encoding berulang tidak berkode invalid_encoding"
+[ ! -e "$TMP/hasil-encoding-buruk" ] || gagal "--encoding berulang menulis output"
+"$BIN" --verify "$TMP/hasil-encoding" "$TMP/repo-a" "$TMP/repo-b" \
+  --encoding utf-8 --json > "$TMP/out38h.json" 2>/dev/null \
+  && gagal "--encoding bareng --verify harusnya gagal"
+grep -q '"code":"invalid_encoding"' "$TMP/out38h.json" \
+  || gagal "encoding bareng verify tidak berkode invalid_encoding"
 
 echo "SEMUA TES LULUS"

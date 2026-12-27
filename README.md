@@ -448,6 +448,42 @@ before anything is checked); verifying a merge that
 carries a tag works as usual, and the submodule and Git LFS limits
 described under Limitations apply unchanged.
 
+## Set the merge commit encoding
+
+Pass `--encoding <name>` (or `--encoding=<name>`) to record an
+`encoding` header on the merge commit, like git's
+`i18n.commitEncoding` setting:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --encoding utf-8
+hiji --output ./merged ./repo-a ./repo-b --encoding utf-8 --dry-run --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+git -C ./merged cat-file commit HEAD
+```
+
+The name is stored exactly as given, in the raw commit object and
+in the JSON `encoding` field, and the `Hiji-Source:` trailers are
+still appended as usual. An explicit `utf-8` is written too, even
+though git normally leaves its default encoding unwritten; the one
+exception is a signed merge commit (`--gpg-sign` or
+`commit.gpgsign`) with a utf-8 name, where git's omission is kept
+so the signature stays valid. Only known encoding names are
+accepted, checked case-insensitively with `_` counting as `-`:
+`utf-8`, `utf-16`, `utf-16le`, `utf-16be`, `utf-32`, `utf-32le`,
+`utf-32be`, `iso-8859-1` to `iso-8859-15` (except 12, which does
+not exist), `windows-1250` to `windows-1258`, `shift_jis`,
+`euc-jp`, `iso-2022-jp`, `gb2312`, `gbk`, `gb18030`, `big5`,
+`euc-kr`, `koi8-r`, `koi8-u`, `ascii`, and `us-ascii`. An empty
+name, whitespace or control characters, a name longer than 64
+characters, an unknown name, or giving the flag twice is refused
+with failure code `invalid_encoding` in `--json` output before
+anything is written. In `--json` output the dry-run plan and the
+merge result carry an `encoding` field with the exact name, or
+`null` without the flag; a dry run creates no output. `--encoding`
+works with `--dry-run` and the merge itself, not with `--verify`
+(refused with `invalid_encoding` before anything is checked);
+verifying a merge that carries an encoding header works as usual.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -544,6 +580,7 @@ output repository fails verification, because its history is cut.
 - The merge commit carries a `Hiji-Source:` trailer per source (folder, branch, head at merge time), so `--verify` stays accurate after the sources move on.
 - Custom merge commit trailers can be added with repeatable `--trailer key=value` (duplicate keys allowed, `Hiji-` keys reserved); they are written before the `Hiji-Source:` block and ignored by `--verify`.
 - The merge commit can be marked with an annotated tag via `--tag <name>`; the tagger, tag date, and tag message follow the merge committer and subject.
+- The merge commit can carry an `encoding` header via `--encoding <name>` (known encoding names only, stored exactly as given, explicit `utf-8` included).
 
 ## If a source is a shallow clone
 

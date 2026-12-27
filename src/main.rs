@@ -2,7 +2,8 @@ use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::io::Write;
+use std::process::{Command, ExitCode, Stdio};
 
 struct Source {
     repo: String,
@@ -76,10 +77,17 @@ struct Args {
     /// Berulang dicatat supaya ditolak invalid_tag_message.
     tag_message: Option<String>,
     tag_message_dobel: bool,
+    /// Header encoding commit gabungan (--encoding,
+    /// kontrak Kratos/Thoth/Ra/Vor 27 Des 17.01); nama
+    /// disimpan persis seperti diberikan, validasi
+    /// sesudah normalisasi kecil. Berulang dicatat
+    /// supaya ditolak invalid_encoding.
+    encoding: Option<String>,
+    encoding_dobel: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -94,6 +102,7 @@ fn usage() -> &'static str {
   --origin <url>         Record this URL as the merged repository's origin remote, without fetching or pushing (not with --verify)
   --tag <name>           Annotated tag pointing at the merge commit, tagger and date following the merge committer, message from the merge commit subject; also --tag=<name>, once only (not with --verify)
   --tag-message <text>   Custom annotated tag message, requires --tag; also --tag-message=<text>, once only, at most 4096 characters (not with --verify)
+  --encoding <name>      Encoding header for the merge commit, like git config i18n.commitEncoding; also --encoding=<name>, once only, stored exactly as given. Known names only: utf-8, utf-16, utf-16le, utf-16be, utf-32, utf-32le, utf-32be, iso-8859-1 to iso-8859-15 (except 12), windows-1250 to windows-1258, shift_jis, euc-jp, iso-2022-jp, gb2312, gbk, gb18030, big5, euc-kr, koi8-r, koi8-u, ascii, us-ascii; case-insensitive and _ counts as - when checking (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -126,6 +135,8 @@ fn parse_args() -> Result<Args, String> {
     let mut tag_dobel = false;
     let mut tag_message: Option<String> = None;
     let mut tag_message_dobel = false;
+    let mut encoding: Option<String> = None;
+    let mut encoding_dobel = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -318,6 +329,14 @@ fn parse_args() -> Result<Args, String> {
                 let v = s["--tag=".len()..].to_string();
                 if tag.is_some() { tag_dobel = true; } else { tag = Some(v); }
             }
+            "--encoding" => {
+                let v = it.next().ok_or("waduh, --encoding butuh nama encoding, mis. utf-8")?;
+                if encoding.is_some() { encoding_dobel = true; } else { encoding = Some(v); }
+            }
+            s if s.starts_with("--encoding=") => {
+                let v = s["--encoding=".len()..].to_string();
+                if encoding.is_some() { encoding_dobel = true; } else { encoding = Some(v); }
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -415,6 +434,8 @@ fn parse_args() -> Result<Args, String> {
         tag_dobel,
         tag_message,
         tag_message_dobel,
+        encoding,
+        encoding_dobel,
     })
 }
 
@@ -488,6 +509,46 @@ fn validasi_tag_message(pesan: &str) -> Result<(), String> {
         });
     if rusak {
         return Err("waduh, --tag-message tidak sah: isi tidak boleh kosong, maks 4096 karakter, tanpa karakter kontrol selain baris baru dan tab, dan tanpa baris Hiji-Source:".to_string());
+    }
+    Ok(())
+}
+
+/// encoding JSON: nama persis seperti argumen, null
+/// tanpa flag, sama di dry-run dan gabung (Thoth).
+fn encoding_json(args: &Args) -> String {
+    args.encoding
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Nama encoding yang dikenal (kontrak Kratos: nama
+/// ngarang ditolak, bukan diteruskan ke git). Bentuk
+/// ternormalisasi: huruf kecil, _ menjadi -.
+const ENCODING_DIKENAL: &[&str] = &[
+    "utf-8", "utf-16", "utf-16le", "utf-16be", "utf-32", "utf-32le", "utf-32be",
+    "iso-8859-1", "iso-8859-2", "iso-8859-3", "iso-8859-4", "iso-8859-5",
+    "iso-8859-6", "iso-8859-7", "iso-8859-8", "iso-8859-9", "iso-8859-10",
+    "iso-8859-11", "iso-8859-13", "iso-8859-14", "iso-8859-15",
+    "windows-1250", "windows-1251", "windows-1252", "windows-1253",
+    "windows-1254", "windows-1255", "windows-1256", "windows-1257",
+    "windows-1258", "shift-jis", "euc-jp", "iso-2022-jp", "gb2312", "gbk",
+    "gb18030", "big5", "euc-kr", "koi8-r", "koi8-u", "ascii", "us-ascii",
+];
+
+/// Validasi --encoding sebelum menulis: tidak kosong,
+/// maks 64 karakter, tanpa spasi/karakter kontrol/
+/// baris baru, dan nama dikenal sesudah normalisasi
+/// kecil (lowercase, _ menjadi -). Nama aslinya tetap
+/// disimpan persis buat header dan JSON (Thoth).
+fn validasi_encoding(nama: &str) -> Result<(), String> {
+    let normal = nama.to_ascii_lowercase().replace('_', "-");
+    let rusak = nama.is_empty()
+        || nama.chars().count() > 64
+        || nama.chars().any(|c| c.is_control() || c.is_whitespace())
+        || !ENCODING_DIKENAL.contains(&normal.as_str());
+    if rusak {
+        return Err("waduh, --encoding tidak sah: pakai nama encoding yang dikenal (mis. utf-8, iso-8859-1, shift_jis; daftar lengkap di --help), maks 64 karakter, tanpa spasi atau karakter kontrol".to_string());
     }
     Ok(())
 }
@@ -1169,6 +1230,84 @@ fn git_env_force(args: &[&str], cwd: Option<&Path>, envs: &[(&str, &str)]) -> Re
     }
 }
 
+/// Jalankan git dengan stdin/stdout mentah (byte), buat
+/// membaca dan menulis ulang objek commit apa adanya
+/// tanpa trim/lossy seperti git().
+fn git_bytes(args: &[&str], cwd: Option<&Path>, stdin: Option<&[u8]>) -> Result<Vec<u8>, String> {
+    let mut cmd = Command::new("git");
+    cmd.args(args);
+    if let Some(dir) = cwd {
+        cmd.current_dir(dir);
+    }
+    cmd.env("GIT_NO_REPLACE_OBJECTS", "1");
+    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut anak = cmd
+        .spawn()
+        .map_err(|e| format!("waduh, git tidak bisa dijalankan: {e}"))?;
+    if let Some(data) = stdin {
+        anak.stdin
+            .take()
+            .expect("stdin git terpasang")
+            .write_all(data)
+            .map_err(|e| format!("waduh, gagal menulis ke git: {e}"))?;
+    }
+    let out = anak
+        .wait_with_output()
+        .map_err(|e| format!("waduh, git tidak bisa dijalankan: {e}"))?;
+    if out.status.success() {
+        Ok(out.stdout)
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(if err.is_empty() {
+            format!("waduh, perintah git {} gagal", args.join(" "))
+        } else {
+            err
+        })
+    }
+}
+
+/// Pastikan header "encoding <nama>" persis ada di objek
+/// commit mentah. commit-tree lewat -c i18n.commitEncoding
+/// sudah menulisnya, kecuali keluarga utf-8 yang dianggap
+/// bawaan git lalu dihilangkan; yang hilang disisipkan
+/// sesudah baris committer dan objeknya ditulis ulang.
+/// Commit bertanda tangan tidak ditulis ulang (tanda
+/// tangannya bakal rusak): di situ git hanya menghilangkan
+/// utf-8 yang memang bawaan, encoding lain sudah persis.
+fn pastikan_header_encoding(output: &Path, sha: &str, encoding: &str) -> Result<String, String> {
+    let raw = git_bytes(&["cat-file", "commit", sha], Some(output), None)?;
+    let Some(pemisah) = raw.windows(2).position(|w| w == b"\n\n") else {
+        return Ok(sha.to_string());
+    };
+    let kepala = &raw[..pemisah];
+    let baris_persis = format!("encoding {encoding}");
+    let mut baris: Vec<&[u8]> = kepala.split(|b| *b == b'\n').collect();
+    if baris.iter().any(|b| *b == baris_persis.as_bytes()) {
+        return Ok(sha.to_string());
+    }
+    if baris
+        .iter()
+        .any(|b| b.starts_with(b"gpgsig ") || b.starts_with(b"gpgsig-sha256 "))
+    {
+        return Ok(sha.to_string());
+    }
+    baris.retain(|b| !b.starts_with(b"encoding "));
+    let posisi = baris
+        .iter()
+        .position(|b| b.starts_with(b"committer "))
+        .map(|i| i + 1)
+        .unwrap_or(baris.len());
+    baris.insert(posisi, baris_persis.as_bytes());
+    let mut baru = baris.join(&b'\n');
+    baru.extend_from_slice(&raw[pemisah..]);
+    let hasil = git_bytes(
+        &["hash-object", "-t", "commit", "-w", "--stdin"],
+        Some(output),
+        Some(&baru),
+    )?;
+    Ok(String::from_utf8_lossy(&hasil).trim().to_string())
+}
+
 /// Path lokal yang ada dibuat absolut supaya aman setelah pindah folder.
 /// URL dibiarkan apa adanya.
 fn normalkan_repo(repo: &str) -> String {
@@ -1378,6 +1517,15 @@ fn kerjakan(
         cmd.push("-c");
         cmd.push(&format_arg);
     }
+    // Header encoding commit gabungan persis nama yang
+    // diberikan; utf-8 yang dihilangkan git disisipkan
+    // sesudahnya oleh pastikan_header_encoding.
+    let encoding_arg;
+    if let Some(enc) = &args.encoding {
+        encoding_arg = format!("i18n.commitEncoding={enc}");
+        cmd.push("-c");
+        cmd.push(&encoding_arg);
+    }
     cmd.push("commit-tree");
     cmd.push(&tree);
     for h in &hasil {
@@ -1463,6 +1611,10 @@ fn kerjakan(
         }
         Err(e) => return Err(e),
     };
+    let commit_gabung = match &args.encoding {
+        Some(enc) => pastikan_header_encoding(output, &commit_gabung, enc)?,
+        None => commit_gabung,
+    };
 
     git(&["update-ref", "HEAD", &commit_gabung], Some(output))?;
     git(&["reset", "--quiet", "--hard", "HEAD"], Some(output))?;
@@ -1541,12 +1693,13 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
             tag_json(args),
                     tag_message_json(args),
+                    encoding_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -1870,12 +2023,13 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
         tag_json(args),
                     tag_message_json(args),
+                    encoding_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -2625,6 +2779,32 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    // --encoding cuma buat gabung/dry-run; bareng
+    // --verify, berulang, dan nama tidak sah/tidak dikenal
+    // ditolak invalid_encoding sebelum memeriksa atau
+    // menulis apa pun (kontrak Kratos/Thoth/Ra/Vor).
+    if args.encoding.is_some() || args.encoding_dobel {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_encoding",
+                "waduh, --encoding cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if args.encoding_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_encoding",
+                "waduh, --encoding cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if let Some(enc) = &args.encoding {
+            if let Err(e) = validasi_encoding(enc) {
+                return Err(gagal_awal(&args, "invalid_encoding", e));
+            }
+        }
+    }
+
     // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
     // sebelum apa pun ditulis.
     let mut terlihat: Vec<String> = Vec::new();
@@ -2735,6 +2915,10 @@ fn real_main() -> Result<String, String> {
             Some(pesan) => format!("\n  tag message: {}", pesan.lines().next().unwrap_or("")),
             None => String::new(),
         };
+        let encoding_baris = match &args.encoding {
+            Some(enc) => format!("\n  encoding: {enc}"),
+            None => String::new(),
+        };
         let origin_baris = match &args.origin {
             Some(o) => format!("\n  origin: {o} (dicatat saja, tanpa fetch/push)"),
             None => String::new(),
@@ -2752,7 +2936,7 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -2767,6 +2951,7 @@ fn real_main() -> Result<String, String> {
             origin_baris,
             tag_baris,
             tag_message_baris,
+            encoding_baris,
         ));
     }
 
@@ -2858,7 +3043,7 @@ mod tests {
         co_authors_json, identitas_berlaku, validasi_co_author, validasi_identitas,
         validasi_pesan, validasi_signoff,
         validasi_tanggal,
-        validasi_origin, validasi_output_branch, validasi_tag, validasi_tag_message, validasi_trailer,
+        validasi_encoding, validasi_origin, validasi_output_branch, validasi_tag, validasi_tag_message, validasi_trailer,
     };
 
     #[test]
@@ -2951,6 +3136,24 @@ mod tests {
             assert!(validasi_tag_message(rusak).is_err(), "{rusak:?}");
         }
         assert!(validasi_tag_message(&"x".repeat(4097)).is_err());
+    }
+
+    #[test]
+    fn encoding_validasi() {
+        for sah in [
+            "utf-8", "UTF-8", "utf_8", "Shift_JIS", "shift-jis", "iso-8859-1",
+            "ISO-8859-15", "windows-1252", "gb18030", "big5", "koi8-u",
+            "us-ascii", "ascii", "utf-32be", "euc-kr",
+        ] {
+            assert!(validasi_encoding(sah).is_ok(), "{sah}");
+        }
+        for rusak in [
+            "", "utf 8", "utf-8\n", "kontrol\u{7}", "ngarang-xyz",
+            "iso-8859-12", "iso-8859-16", "windows-1259", "utf-7",
+        ] {
+            assert!(validasi_encoding(rusak).is_err(), "{rusak:?}");
+        }
+        assert!(validasi_encoding(&"x".repeat(65)).is_err());
     }
 
     #[test]
