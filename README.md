@@ -409,6 +409,7 @@ with an annotated tag, for example for a release:
 ```bash
 hiji --output ./merged ./repo-a ./repo-b --tag rilis-2026.12
 hiji --output ./merged ./repo-a ./repo-b --tag rilis-2026.12 --dry-run --json
+hiji --output ./merged ./repo-a ./repo-b --tag rilis-2026.12 --tag-message "Release 2026.12"
 hiji --verify ./merged ./repo-a ./repo-b --json
 git -C ./merged show rilis-2026.12
 ```
@@ -419,7 +420,13 @@ commit's committer identity and committer date in effect (the
 `--committer` flag, the `GIT_COMMITTER_*` environment, or the
 default `hiji <hiji@localhost>`, with `--committer-date`, `--date`,
 or `GIT_COMMITTER_DATE` for the date), and its message is the
-subject of the merge commit message. Give the flag once. The name
+subject of the merge commit message, unless `--tag-message <text>`
+(or `--tag-message=<text>`) gives the annotated tag its own message,
+like `git tag -a -m`. `--tag-message` requires `--tag` and is refused
+on its own; the text may span lines, must not be empty, is at most
+4096 characters, may not contain control characters other than
+newlines and tabs, and may not contain a `Hiji-Source:` line, so a tag
+message cannot pose as a source record. Give each flag once. The name
 is validated before anything is written with the same rules git
 applies to tag names: an empty name, whitespace or control
 characters, `~ ^ : ? * [ \`, `..`, `@{`, a leading or trailing
@@ -431,10 +438,13 @@ identical to the output branch is refused with failure code
 If creating the tag fails partway, the half-made output is cleaned
 up and the failure code is `tag_failed`, so the run can be repeated.
 In `--json` output the dry-run plan and the merge result carry a
-`tag` field with the name, or `null` without the flag; a dry run
-creates neither the tag nor the output. `--tag` works with
-`--dry-run` and the merge itself, not with `--verify` (refused with
-`invalid_tag` before anything is checked); verifying a merge that
+`tag` field with the name, or `null` without the flag, and a
+`tag_message` field with the exact custom text, or `null` without
+`--tag-message` even when `--tag` is given; a dry run
+creates neither the tag nor the output. `--tag` and
+`--tag-message` work with `--dry-run` and the merge itself, not with
+`--verify` (refused with `invalid_tag` / `invalid_tag_message`
+before anything is checked); verifying a merge that
 carries a tag works as usual, and the submodule and Git LFS limits
 described under Limitations apply unchanged.
 

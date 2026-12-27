@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.23.0" ] || gagal "version bukan hiji 0.23.0"
+[ "$("$BIN" --version)" = "hiji 0.24.0" ] || gagal "version bukan hiji 0.24.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -1104,5 +1104,56 @@ grep -q '"tag":null' "$TMP/out36k.json" \
   || gagal "tanpa flag tag gabung bukan null"
 [ -z "$(git -C "$TMP/hasil-tanpa-tag" tag --list)" ] \
   || gagal "tanpa flag ada tag tercipta"
+
+# 37. --tag-message: pesan tag kustom wajib bareng --tag,
+# JSON tag_message teks/null di dry-run dan gabung, dry-run
+# tidak membuat tag/output, kosong/trailer palsu/berulang/
+# tanpa --tag/bareng --verify ditolak invalid_tag_message
+# sebelum menulis, verify hasil bertag berpesan kustom lolos.
+grep -q -- "--tag-message" "$TMP/help.txt" || gagal "help tidak menyebut --tag-message"
+"$BIN" --output "$TMP/hasil-tagmsg" "$TMP/repo-a" "$TMP/repo-b" --dry-run --json \
+  --tag v0.24.0 --tag-message="Rilis 0.24.0" > "$TMP/out37.json" \
+  || gagal "dry-run --json --tag-message harusnya lolos"
+grep -q '"tag_message":"Rilis 0.24.0"' "$TMP/out37.json" \
+  || gagal "tag_message dry-run JSON salah"
+[ ! -e "$TMP/hasil-tagmsg" ] || gagal "dry-run --tag-message menulis output"
+"$BIN" --output "$TMP/hasil-tagmsg" "$TMP/repo-a" "$TMP/repo-b" --json \
+  --tag v0.24.0 --tag-message "Rilis 0.24.0" > "$TMP/out37b.json" \
+  || gagal "gabung --tag-message harusnya lolos"
+grep -q '"tag_message":"Rilis 0.24.0"' "$TMP/out37b.json" \
+  || gagal "tag_message gabung JSON salah"
+[ "$(git -C "$TMP/hasil-tagmsg" for-each-ref refs/tags/v0.24.0 --format='%(contents:subject)')" = "Rilis 0.24.0" ] \
+  || gagal "pesan tag bukan pesan kustom"
+"$BIN" --verify "$TMP/hasil-tagmsg" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out37c.json" || gagal "verify hasil bertag berpesan kustom harusnya lolos"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tagmsg-buruk" --json \
+  --tag-message "tanpa tag" > "$TMP/out37d.json" 2>/dev/null \
+  && gagal "--tag-message tanpa --tag harusnya gagal"
+grep -q '"code":"invalid_tag_message"' "$TMP/out37d.json" \
+  || gagal "tanpa --tag tidak berkode invalid_tag_message"
+[ ! -e "$TMP/hasil-tagmsg-buruk" ] || gagal "--tag-message tanpa --tag menulis output"
+for buruk37 in "" "   " "Hiji-Source: folder abc"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tagmsg-buruk" --json \
+    --tag v9 --tag-message="$buruk37" > "$TMP/out37e.json" 2>/dev/null \
+    && gagal "--tag-message '$buruk37' harusnya gagal"
+  grep -q '"code":"invalid_tag_message"' "$TMP/out37e.json" \
+    || gagal "--tag-message '$buruk37' tidak berkode invalid_tag_message"
+  [ ! -e "$TMP/hasil-tagmsg-buruk" ] || gagal "--tag-message '$buruk37' menulis output"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tagmsg-buruk" --json \
+  --tag v9 --tag-message satu --tag-message dua > "$TMP/out37f.json" 2>/dev/null \
+  && gagal "--tag-message berulang harusnya gagal"
+grep -q '"code":"invalid_tag_message"' "$TMP/out37f.json" \
+  || gagal "--tag-message berulang tidak berkode invalid_tag_message"
+[ ! -e "$TMP/hasil-tagmsg-buruk" ] || gagal "--tag-message berulang menulis output"
+"$BIN" --verify "$TMP/hasil-tagmsg" "$TMP/repo-a" "$TMP/repo-b" \
+  --tag v0.24.0 --tag-message "Rilis 0.24.0" --json > "$TMP/out37g.json" 2>/dev/null \
+  && gagal "--tag-message bareng --verify harusnya gagal"
+grep -q '"code":"invalid_tag_message"' "$TMP/out37g.json" \
+  || gagal "tag-message bareng verify tidak berkode invalid_tag_message"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tag-tanpa-pesan" --dry-run --json \
+  --tag v1 > "$TMP/out37h.json" || gagal "dry-run --tag tanpa pesan harusnya lolos"
+grep -q '"tag_message":null' "$TMP/out37h.json" \
+  || gagal "tanpa flag tag_message dry-run bukan null"
 
 echo "SEMUA TES LULUS"

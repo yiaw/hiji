@@ -70,10 +70,16 @@ struct Args {
     /// invalid_tag di real_main, bukan error parse polos.
     tag: Option<String>,
     tag_dobel: bool,
+    /// Pesan tag beranotasi kustom (--tag-message,
+    /// kontrak Aegir 27 Des 16.01); wajib bareng --tag,
+    /// None tanpa flag (pesan tag = subjek commit).
+    /// Berulang dicatat supaya ditolak invalid_tag_message.
+    tag_message: Option<String>,
+    tag_message_dobel: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -87,6 +93,7 @@ fn usage() -> &'static str {
   --output-branch <branch>  Name of the branch that receives the merged result (default: main; not with --verify)
   --origin <url>         Record this URL as the merged repository's origin remote, without fetching or pushing (not with --verify)
   --tag <name>           Annotated tag pointing at the merge commit, tagger and date following the merge committer, message from the merge commit subject; also --tag=<name>, once only (not with --verify)
+  --tag-message <text>   Custom annotated tag message, requires --tag; also --tag-message=<text>, once only, at most 4096 characters (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -117,6 +124,8 @@ fn parse_args() -> Result<Args, String> {
     let mut origin: Option<String> = None;
     let mut tag: Option<String> = None;
     let mut tag_dobel = false;
+    let mut tag_message: Option<String> = None;
+    let mut tag_message_dobel = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -293,6 +302,14 @@ fn parse_args() -> Result<Args, String> {
                 }
                 origin = Some(s["--origin=".len()..].to_string());
             }
+            "--tag-message" => {
+                let v = it.next().ok_or("waduh, --tag-message butuh teks pesan tag")?;
+                if tag_message.is_some() { tag_message_dobel = true; } else { tag_message = Some(v); }
+            }
+            s if s.starts_with("--tag-message=") => {
+                let v = s["--tag-message=".len()..].to_string();
+                if tag_message.is_some() { tag_message_dobel = true; } else { tag_message = Some(v); }
+            }
             "--tag" => {
                 let v = it.next().ok_or("waduh, --tag butuh nama tag")?;
                 if tag.is_some() { tag_dobel = true; } else { tag = Some(v); }
@@ -396,6 +413,8 @@ fn parse_args() -> Result<Args, String> {
         origin,
         tag,
         tag_dobel,
+        tag_message,
+        tag_message_dobel,
     })
 }
 
@@ -444,6 +463,33 @@ fn tag_json(args: &Args) -> String {
         .as_deref()
         .map(json_str)
         .unwrap_or_else(|| "null".to_string())
+}
+
+/// tag_message JSON: teks persis seperti argumen, null
+/// tanpa flag walau --tag diberikan (kontrak Aegir/Thoth).
+fn tag_message_json(args: &Args) -> String {
+    args.tag_message
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Validasi --tag-message (kontrak Aegir 27 Des 16.01):
+/// tidak kosong/spasi saja, maks 4096 karakter, karakter
+/// kontrol selain newline dan tab ditolak, baris diawali
+/// Hiji-Source: ditolak supaya tidak menyamar jadi catatan
+/// sumber (Heimdall: variasi huruf dan spasi awal juga).
+fn validasi_tag_message(pesan: &str) -> Result<(), String> {
+    let rusak = pesan.trim().is_empty()
+        || pesan.chars().count() > 4096
+        || pesan.chars().any(|c| c.is_control() && c != '\n' && c != '\t')
+        || pesan.lines().any(|baris| {
+            baris.trim_start().to_ascii_lowercase().starts_with("hiji-source:")
+        });
+    if rusak {
+        return Err("waduh, --tag-message tidak sah: isi tidak boleh kosong, maks 4096 karakter, tanpa karakter kontrol selain baris baru dan tab, dan tanpa baris Hiji-Source:".to_string());
+    }
+    Ok(())
 }
 
 /// message_file JSON: path persis seperti argumen (Mani),
@@ -1455,8 +1501,9 @@ fn kerjakan(
             };
             let zona = tanggal.rsplit(' ').next().unwrap_or("+0000");
             let tanggal_tagger = format!("@{epoch} {zona}");
+            let pesan_tag = args.tag_message.as_deref().unwrap_or(&subjek);
             git_env_force(
-                &["tag", "-a", "--no-sign", "-m", &subjek, tag, &commit_gabung],
+                &["tag", "-a", "--no-sign", "-m", pesan_tag, tag, &commit_gabung],
                 Some(output),
                 &[
                     ("GIT_COMMITTER_NAME", nama_tagger),
@@ -1494,11 +1541,12 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
             tag_json(args),
+                    tag_message_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -1822,11 +1870,12 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
         tag_json(args),
+                    tag_message_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -2518,6 +2567,38 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    // --tag-message wajib bareng --tag, sekali saja, isi
+    // sah, dan tidak bareng --verify; semuanya ditolak
+    // invalid_tag_message sebelum menulis (kontrak Aegir).
+    if args.tag_message.is_some() || args.tag_message_dobel {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_tag_message",
+                "waduh, --tag-message cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if args.tag_message_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_tag_message",
+                "waduh, --tag-message cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.tag.is_none() {
+            return Err(gagal_awal(
+                &args,
+                "invalid_tag_message",
+                "waduh, --tag-message wajib bareng --tag, pesan tag tanpa tag tidak dibuatkan tag diam-diam".to_string(),
+            ));
+        }
+        if let Some(pesan) = &args.tag_message {
+            if let Err(e) = validasi_tag_message(pesan) {
+                return Err(gagal_awal(&args, "invalid_tag_message", e));
+            }
+        }
+    }
+
     // --tag cuma buat gabung/dry-run; bareng --verify,
     // berulang, nama rusak, dan nama sama dengan branch
     // output semuanya ditolak invalid_tag sebelum memeriksa
@@ -2650,6 +2731,10 @@ fn real_main() -> Result<String, String> {
             Some(tag) => format!("\n  tag: {tag} (annotated, pointing at the merge commit)"),
             None => String::new(),
         };
+        let tag_message_baris = match &args.tag_message {
+            Some(pesan) => format!("\n  tag message: {}", pesan.lines().next().unwrap_or("")),
+            None => String::new(),
+        };
         let origin_baris = match &args.origin {
             Some(o) => format!("\n  origin: {o} (dicatat saja, tanpa fetch/push)"),
             None => String::new(),
@@ -2667,7 +2752,7 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -2681,6 +2766,7 @@ fn real_main() -> Result<String, String> {
             branch_baris,
             origin_baris,
             tag_baris,
+            tag_message_baris,
         ));
     }
 
@@ -2772,7 +2858,7 @@ mod tests {
         co_authors_json, identitas_berlaku, validasi_co_author, validasi_identitas,
         validasi_pesan, validasi_signoff,
         validasi_tanggal,
-        validasi_origin, validasi_output_branch, validasi_tag, validasi_trailer,
+        validasi_origin, validasi_output_branch, validasi_tag, validasi_tag_message, validasi_trailer,
     };
 
     #[test]
@@ -2850,6 +2936,21 @@ mod tests {
             assert!(validasi_output_branch(rusak).is_err(), "{rusak}");
         }
         assert!(validasi_output_branch(&"x".repeat(256)).is_err());
+    }
+
+    #[test]
+    fn tag_message_validasi() {
+        for sah in ["Rilis 0.24.0", "baris satu\n\nbaris dua\ttab", "-foo"] {
+            assert!(validasi_tag_message(sah).is_ok(), "{sah}");
+        }
+        assert!(validasi_tag_message(&"x".repeat(4096)).is_ok());
+        for rusak in [
+            "", "   ", "\n\t ", "Hiji-Source: folder abc", "  hiji-source: folder abc",
+            "pesan\nHIJI-SOURCE: folder abc", "kontrol\u{7}bel",
+        ] {
+            assert!(validasi_tag_message(rusak).is_err(), "{rusak:?}");
+        }
+        assert!(validasi_tag_message(&"x".repeat(4097)).is_err());
     }
 
     #[test]
