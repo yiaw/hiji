@@ -211,10 +211,27 @@ struct Args {
     no_checkout: bool,
     no_checkout_dobel: bool,
     no_checkout_nilai: bool,
+    /// Izin berbagi repo hasil (--shared, run 28 Des
+    /// 04.01): seperti git init --shared. Telanjang
+    /// berarti group; nilai hanya bentuk sama-dengan
+    /// --shared=<mode> (false/true/umask/group/all/
+    /// world/everybody atau oktal empat digit diawali
+    /// 0), bentuk spasi ditolak karena ambigu dengan
+    /// argumen repo. Nilai mentah disimpan di sini,
+    /// dinormalkan di real_main (true->group,
+    /// world/everybody->all, oktal persis) dan semua
+    /// pelanggaran ditolak invalid_shared sebelum
+    /// menulis, sama seperti bareng --verify dan
+    /// berulang. Tanpa flag None: perilaku lama umask,
+    /// JSON shared:null. Verify hasil shared tanpa
+    /// flag ini tetap jalan dan tidak menuntut izin.
+    shared: Option<String>,
+    shared_dobel: bool,
+    shared_spasi: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -238,6 +255,7 @@ fn usage() -> &'static str {
   --template <folder>    Copy a template folder into the merged repository's git directory after the merge succeeds, like git init --template; also --template=<folder>, once only. The contents land in .git/ (or the root of a bare repository), so hooks/, info/, and description from the template apply to the result; file permissions are kept where the platform allows. Top-level entries named config, HEAD, objects, refs, packed-refs, index, shallow, commondir, gitdir, worktrees, or modules are refused, as are symlinks, special files, an empty or missing folder, more than 1000 files, a file over 4 MiB, over 16 MiB in total, nesting deeper than 16, and case-insensitive name collisions, all with invalid_template before anything is written. Explicit --description, --config, --origin, and --remote flags still win over template files; --verify does not check the template (not with --verify)
   --separate-git-dir <folder>  Keep the merged repository's git directory in a separate folder, like git init --separate-git-dir; also --separate-git-dir=<folder>, once only. The output folder is the working tree with the merged checkout, and its .git is a small file pointing at the separate git directory, where HEAD, objects, refs, config, description, template files, remotes, and tags live; --template, --description, --config, --origin, --remote, and --tag all apply there, and explicit flags still win over template files. The folder must not exist yet (its parent folder must exist) or must be an existing empty folder, and it must not be the output folder, inside it, contain it, or be the same as or inside a local source folder. Relative paths are taken from the current directory; spaces and unicode are fine. Combining it with --bare or --verify, repeating it, or any of those folder problems is refused with invalid_separate_git_dir before anything is written. Verify a separate result without this flag, as usual (not with --verify)
   --no-checkout          Create the merged repository without checking out the working tree, like git clone --no-checkout: the output folder contains only .git (or the .git pointer file with --separate-git-dir), HEAD points at the output branch (--output-branch, default main), and the index matches HEAD with its entries marked assume-unchanged, so git status is clean instead of listing every file as deleted. Check the files out later with git checkout . or git restore . inside the output folder, then clear the assume-unchanged marks (git ls-files -z | git update-index -z --no-assume-unchanged --stdin) so later edits are seen again. All companion flags still work: --separate-git-dir, --template, --description, --config, --origin/--remote, and --tag apply in the git directory as usual, and explicit flags still win over template files. Once only and without a value; --no-checkout=<anything>, repeating --no-checkout, and combining it with --bare or --verify are refused with invalid_no_checkout before anything is written. Verify a --no-checkout result without this flag, as usual (not with --verify)
+  --shared[=<mode>]      Share the merged repository's git directory permissions, like git init --shared. Bare --shared means group; a value only takes the equals form --shared=<mode>, because a separate value word would be ambiguous with a repository argument. Modes: false, true (= group), umask, group, all, world and everybody (= all), or a four-digit octal starting with 0 such as 0660 (the owner must keep read and write, as git requires; 0000 behaves like umask, as in git). The mode is recorded as core.sharedRepository (group as 1, all as 2, octal as given with execute bits folded away by git, nothing for false/umask) and applied to the git directory only, including a separate git directory and the root of a bare repository: group adds group read/write (and setgid on folders), all also adds other read (execute on folders and executable files), an octal mode is exact, and false/umask keep the usual umask behaviour. Working-tree files are not changed, template files are clamped to the requested mode, and explicit flags still win over template files and over a --config core.sharedRepository entry. On Windows the mode is accepted and recorded, but unix permissions are not applied and no ACL is changed; the summary says so. Once only; repeating it, a separate value word, an unknown mode, and combining it with --verify are refused with invalid_shared before anything is written. Verify a shared result without this flag, as usual; --verify does not check permissions (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -293,6 +311,9 @@ fn parse_args() -> Result<Args, String> {
     let mut no_checkout = false;
     let mut no_checkout_dobel = false;
     let mut no_checkout_nilai = false;
+    let mut shared: Option<String> = None;
+    let mut shared_dobel = false;
+    let mut shared_spasi = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -582,6 +603,43 @@ fn parse_args() -> Result<Args, String> {
                 no_checkout = true;
                 no_checkout_nilai = true;
             }
+            "--shared" => {
+                // Telanjang = group, token berikutnya
+                // tidak ditelan sebagai nilai. Bentuk
+                // spasi --shared <mode> ditolak
+                // invalid_shared di real_main karena
+                // ambigu dengan argumen repo: kata mode
+                // yang sah persis sesudah --shared, atau
+                // kata polos apa pun sesudah daftar
+                // argumen posisional sudah lengkap,
+                // dicatat sebagai percobaan bentuk spasi
+                // (repo bernama persis kata mode ditaruh
+                // sebelum --shared atau ditulis ./group).
+                let posisional_lengkap = if verify {
+                    pos.len() >= 3
+                } else if output.is_some() {
+                    pos.len() >= 2
+                } else {
+                    pos.len() >= 3
+                };
+                let spasi = match it.peek() {
+                    Some(n) if !n.starts_with('-')
+                        && (posisional_lengkap || mode_shared_dikenal(n)) =>
+                    {
+                        true
+                    }
+                    _ => false,
+                };
+                if spasi {
+                    it.next();
+                    shared_spasi = true;
+                }
+                if shared.is_some() { shared_dobel = true; } else { shared = Some("group".to_string()); }
+            }
+            s if s.starts_with("--shared=") => {
+                let v = s["--shared=".len()..].to_string();
+                if shared.is_some() { shared_dobel = true; } else { shared = Some(v); }
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -705,6 +763,9 @@ fn parse_args() -> Result<Args, String> {
         no_checkout,
         no_checkout_dobel,
         no_checkout_nilai,
+        shared,
+        shared_dobel,
+        shared_spasi,
     })
 }
 
@@ -1237,10 +1298,17 @@ fn validasi_template(template: &str, output: &Path) -> Result<(), String> {
 /// hooks/*.sample, description bawaan) ditimpa
 /// template seperti git init; flag eksplisit ditulis
 /// sesudah ini dan tetap menang.
-fn salin_template(template: &str, git_dir: &Path) -> Result<(), String> {
+fn salin_template(
+    template: &str,
+    git_dir: &Path,
+    shared: Option<&str>,
+) -> Result<(), String> {
     let akar = Path::new(template);
     let (folders, berkas) = kumpulkan_template(akar)
         .map_err(|e| format!("waduh, template gabungan gagal disalin, output setengah jadi dibersihkan, aman diulang: {e}"))?;
+    let gagal_izin = |e: String| {
+        format!("waduh, template gabungan gagal disalin, output setengah jadi dibersihkan, aman diulang: {e}")
+    };
     for rel in &folders {
         fs::create_dir_all(git_dir.join(rel)).map_err(|e| {
             format!("waduh, template gabungan gagal disalin, output setengah jadi dibersihkan, aman diulang: {e}")
@@ -1256,6 +1324,32 @@ fn salin_template(template: &str, git_dir: &Path) -> Result<(), String> {
         fs::copy(sumber, &tujuan).map_err(|e| {
             format!("waduh, template gabungan gagal disalin, output setengah jadi dibersihkan, aman diulang: {e}")
         })?;
+        // Dengan --shared izin salinan template
+        // dijepit ke mode yang diminta, meniru git
+        // init --template --shared: hooks 0777 jadi
+        // 0775 di group dan 0750 di 0640, tidak pernah
+        // lebih longgar dari modenya. Folder template
+        // sumber tidak diubah; yang diubah cuma
+        // salinannya di direktori git hasil. Tanpa
+        // --shared izin sumber dipertahankan seperti
+        // sebelumnya.
+        if let Some(mode) = shared {
+            #[cfg(unix)]
+            let execute = {
+                use std::os::unix::fs::PermissionsExt;
+                fs::metadata(sumber)
+                    .map(|m| m.permissions().mode() & 0o111 != 0)
+                    .unwrap_or(false)
+            };
+            #[cfg(not(unix))]
+            let execute = false;
+            pasang_izin_shared(&tujuan, mode, false, execute).map_err(gagal_izin)?;
+        }
+    }
+    if let Some(mode) = shared {
+        for rel in &folders {
+            pasang_izin_shared(&git_dir.join(rel), mode, true, true).map_err(gagal_izin)?;
+        }
     }
     Ok(())
 }
@@ -1268,6 +1362,185 @@ fn separate_git_dir_json(args: &Args) -> String {
         .as_deref()
         .map(json_str)
         .unwrap_or_else(|| "null".to_string())
+}
+
+/// Kata mode --shared yang dikenal, buat mengenali
+/// percobaan bentuk spasi di parse_args. Oktal sah
+/// bentuknya empat digit diawali 0.
+fn mode_shared_dikenal(nilai: &str) -> bool {
+    matches!(
+        nilai,
+        "false" | "true" | "umask" | "group" | "all" | "world" | "everybody"
+    ) || (nilai.len() == 4
+        && nilai.starts_with('0')
+        && nilai.bytes().all(|b| (b'0'..=b'7').contains(&b)))
+}
+
+/// Normalisasi nilai --shared (kontrak kepala Aegir
+/// 28 Des 04.01): telanjang sudah disimpan "group"
+/// oleh parse_args, true menjadi group,
+/// all/world/everybody menjadi all, false/umask
+/// tetap, oktal empat digit diawali 0 persis seperti
+/// diberikan. Oktal bukan nol wajib menyisakan baca
+/// + tulis pemilik, persis aturan git init --shared
+/// yang menolak 0400/0200/0004 sebelum membuat apa
+/// pun; 0000 sah dan berperilaku seperti umask,
+/// sama seperti git. Huruf besar dan mode karangan
+/// ditolak.
+fn normalisasi_shared(nilai: &str) -> Result<String, String> {
+    match nilai {
+        "false" | "umask" | "group" | "all" => Ok(nilai.to_string()),
+        "true" => Ok("group".to_string()),
+        "world" | "everybody" => Ok("all".to_string()),
+        _ if nilai.len() == 4
+            && nilai.starts_with('0')
+            && nilai.bytes().all(|b| (b'0'..=b'7').contains(&b)) =>
+        {
+            let mode = u32::from_str_radix(nilai, 8).expect("oktal sudah diperiksa");
+            if mode != 0 && mode & 0o600 != 0o600 {
+                return Err(format!(
+                    "waduh, --shared={nilai} tidak sah: mode oktal wajib menyisakan baca dan tulis buat pemilik (mis. 0660 atau 0640), persis aturan git init --shared; 0000 berperilaku seperti umask"
+                ));
+            }
+            Ok(nilai.to_string())
+        }
+        _ => Err(format!(
+            "waduh, --shared={nilai} tidak sah: pakai --shared saja (group) atau --shared=<mode> dengan mode false, true, umask, group, all, world, everybody, atau oktal empat digit diawali 0 seperti 0660; bentuk spasi --shared <mode> tidak didukung karena ambigu dengan argumen repo"
+        )),
+    }
+}
+
+/// shared JSON: mode efektif ternormalisasi, null
+/// tanpa flag, sama di dry-run dan gabung (kontrak
+/// Aegir).
+fn shared_json(args: &Args) -> String {
+    args.shared
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Nilai core.sharedRepository yang ditulis git buat
+/// mode ternormalisasi ini, None bila git tidak
+/// menulis kuncinya (false/umask/0000). Dicek nyata
+/// ke git init --shared di mesin ini: group -> 1,
+/// all -> 2, oktal persis dengan bit execute
+/// dilipat (0770 -> 0660, 0777 -> 0666).
+fn shared_config_git(mode: &str) -> Option<String> {
+    match mode {
+        "group" => Some("1".to_string()),
+        "all" => Some("2".to_string()),
+        "false" | "umask" => None,
+        oktal => {
+            let nilai = u32::from_str_radix(oktal, 8).unwrap_or(0) & 0o666;
+            if nilai == 0 {
+                None
+            } else {
+                Some(format!("{nilai:04o}"))
+            }
+        }
+    }
+}
+
+/// Izin satu entri direktori git menurut mode
+/// --shared ternormalisasi, meniru persis git
+/// (dicek nyata git init --shared di beberapa umask):
+/// basis folder/berkas execute 0777 dan berkas biasa
+/// 0666 dipotong umask, lalu group menambah bit grup
+/// (folder 02770, berkas 0660) dan all menambah grup
+/// plus baca orang lain (folder 02775, berkas 0664,
+/// tanpa tulis orang lain), false/umask/0000 basis
+/// umask saja, dan oktal persis: berkas mode & 0666,
+/// folder/execute bit execute mengikuti bit baca
+/// (0640 -> folder 02750, berkas 0640), setgid folder
+/// bila bit grup mode oktal tidak nol (0604 ->
+/// folder 0705 tanpa setgid).
+fn izin_shared(mode: &str, folder: bool, execute: bool, umask: u32) -> u32 {
+    let basis = if folder || execute { 0o777 } else { 0o666 };
+    let basis = basis & !umask;
+    match mode {
+        "group" => {
+            let tambah = if folder || execute { 0o770 } else { 0o660 };
+            let hasil = basis | tambah;
+            if folder { hasil | 0o2000 } else { hasil }
+        }
+        "all" => {
+            let tambah = if folder || execute { 0o775 } else { 0o664 };
+            let hasil = basis | tambah;
+            if folder { hasil | 0o2000 } else { hasil }
+        }
+        "false" | "umask" => basis,
+        oktal => {
+            let nilai = u32::from_str_radix(oktal, 8).unwrap_or(0);
+            if nilai == 0 {
+                return basis;
+            }
+            let berkas = nilai & 0o666;
+            if folder || execute {
+                let hasil = berkas | ((berkas & 0o444) >> 2);
+                if folder && nilai & 0o070 != 0 {
+                    hasil | 0o2000
+                } else {
+                    hasil
+                }
+            } else {
+                berkas
+            }
+        }
+    }
+}
+
+/// Catatan jujur Windows buat ringkasan (masukan
+/// Hephaestus): mode diterima dan dicatat di config,
+/// izin unix tidak diterapkan dan ACL tidak diubah.
+/// Parameter windows eksplisit supaya catatannya bisa
+/// dites di platform mana pun.
+fn catatan_shared_windows(mode: Option<&str>, windows: bool) -> Option<String> {
+    match (mode, windows) {
+        (Some(mode), true) => Some(format!(
+            "catatan: di Windows izin unix --shared={mode} tidak diterapkan dan ACL tidak diubah; core.sharedRepository tetap dicatat di config repo hasil"
+        )),
+        _ => None,
+    }
+}
+
+/// Umask proses sekarang di unix, dibaca dengan
+/// umask(0) lalu langsung dikembalikan; hiji satu
+/// utas dan tidak ada berkas dibuat di antaranya.
+#[cfg(unix)]
+fn umask_sekarang() -> u32 {
+    extern "C" {
+        fn umask(mask: u32) -> u32;
+    }
+    unsafe {
+        let lama = umask(0);
+        umask(lama);
+        lama
+    }
+}
+
+/// Pasang izin --shared ke satu entri direktori git
+/// hasil (template/description/config yang ditulis
+/// hiji sendiri; entri buatan git sudah diatur git
+/// lewat core.sharedRepository). Di Windows tidak
+/// ada izin unix yang dipasang, ringkasan menyebut
+/// itu apa adanya.
+#[cfg(unix)]
+fn pasang_izin_shared(path: &Path, mode: &str, folder: bool, execute: bool) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let izin = izin_shared(mode, folder, execute, umask_sekarang());
+    fs::set_permissions(path, fs::Permissions::from_mode(izin))
+        .map_err(|e| format!("izin {} tidak bisa dipasang: {e}", path.display()))
+}
+
+#[cfg(not(unix))]
+fn pasang_izin_shared(
+    _path: &Path,
+    _mode: &str,
+    _folder: bool,
+    _execute: bool,
+) -> Result<(), String> {
+    Ok(())
 }
 
 /// Validasi --separate-git-dir sebelum menulis apa
@@ -2882,6 +3155,21 @@ fn kerjakan(
         separate_arg = format!("--separate-git-dir={}", git_dir_abs.display());
         init_args.push(&separate_arg);
     }
+    // --shared diteruskan ke git init persis mode
+    // ternormalisasinya: git sendiri yang menulis
+    // core.sharedRepository dan mengatur izin
+    // direktori git (termasuk git-dir terpisah dan
+    // akar repo bare), dan config itu membuat semua
+    // perintah git berikutnya di repo hasil (fetch,
+    // commit, tag, config, index) ikut mode yang
+    // sama. Berkas folder kerja tidak disentuh git
+    // maupun hiji. Tanpa flag tidak ada argumen ini,
+    // perilaku lama umask persis.
+    let shared_arg;
+    if let Some(mode) = &args.shared {
+        shared_arg = format!("--shared={mode}");
+        init_args.push(&shared_arg);
+    }
     let output_str = output.to_string_lossy();
     init_args.push(&output_str);
     git(&init_args, None)?;
@@ -3222,6 +3510,51 @@ fn kerjakan(
         }
     }
 
+    // Flag --shared eksplisit menang lawan --config
+    // core.sharedRepository: config dipasang sesudah
+    // gabungan dan bisa menimpa nilai yang ditulis
+    // git init, jadi nilai mode yang diminta
+    // ditegaskan lagi di sini, sebelum template
+    // disalin, supaya tetap tidak ada perintah git
+    // sesudah hooks template terpasang (atau kuncinya
+    // dicabut buat false/umask/0000, persis keadaan
+    // yang dibuat git init). Izin berkas config
+    // dijepit sekalian, karena penulisan config
+    // dengan nilai timpaan bisa melonggarkannya;
+    // template memang dilarang memuat config, jadi
+    // izin ini tidak berubah lagi sesudahnya.
+    if let Some(mode) = &args.shared {
+        if configs.iter().any(|(k, _)| k == "core.sharedrepository") {
+            let hasil = match shared_config_git(mode) {
+                Some(nilai) => {
+                    git(&["config", "--local", "core.sharedRepository", &nilai], Some(output))
+                }
+                None => git(
+                    &["config", "--local", "--unset", "core.sharedRepository"],
+                    Some(output),
+                )
+                .or_else(|_| Ok(String::new())),
+            };
+            if let Err(e) = hasil {
+                return Err(format!(
+                    "waduh, config gabungan gagal dipasang (core.sharedRepository), output setengah jadi dibersihkan, aman diulang: {e}"
+                ));
+            }
+        }
+        let git_dir = if args.bare {
+            output.to_path_buf()
+        } else if let Some(git_dir_abs) = &args.separate_git_dir_abs {
+            git_dir_abs.clone()
+        } else {
+            output.join(".git")
+        };
+        pasang_izin_shared(&git_dir.join("config"), mode, false, false).map_err(|e| {
+            format!(
+                "waduh, config gabungan gagal dipasang (core.sharedRepository), output setengah jadi dibersihkan, aman diulang: {e}"
+            )
+        })?;
+    }
+
     // --template disalin sesudah commit gabungan,
     // checkout, origin/remote/tag, dan config jadi,
     // sebelum description: hooks template tidak ikut
@@ -3241,7 +3574,7 @@ fn kerjakan(
         } else {
             output.join(".git")
         };
-        salin_template(template, &git_dir)?;
+        salin_template(template, &git_dir, args.shared.as_deref())?;
     }
 
     // --description ditulis paling akhir, sesudah
@@ -3267,10 +3600,20 @@ fn kerjakan(
         } else {
             output.join(".git").join("description")
         };
-        if let Err(e) = fs::write(path_description, isi) {
+        if let Err(e) = fs::write(&path_description, isi) {
             return Err(format!(
                 "waduh, description gabungan gagal ditulis, output setengah jadi dibersihkan, aman diulang: {e}"
             ));
+        }
+        // Dengan --shared izin description dijepit ke
+        // mode yang diminta juga, sama seperti salinan
+        // template di atas.
+        if let Some(mode) = &args.shared {
+            pasang_izin_shared(&path_description, mode, false, false).map_err(|e| {
+                format!(
+                    "waduh, description gabungan gagal ditulis, output setengah jadi dibersihkan, aman diulang: {e}"
+                )
+            })?;
         }
     }
 
@@ -3299,7 +3642,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -3316,6 +3659,7 @@ fn kerjakan(
                     template_json(args),
                     separate_git_dir_json(args),
                     args.no_checkout,
+                    shared_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -3492,8 +3836,34 @@ fn kerjakan(
         ),
         None => String::new(),
     };
+    // Baris shared cuma tampil dengan --shared supaya
+    // keluaran teks tanpa flag tetap persis lama;
+    // di Windows catatannya jujur izin unix tidak
+    // diterapkan (Hephaestus).
+    let shared_baris = match &args.shared {
+        Some(mode) => {
+            let config = match shared_config_git(mode) {
+                Some(nilai) => format!("core.sharedRepository={nilai}"),
+                None => "tanpa core.sharedRepository, izin ikut umask".to_string(),
+            };
+            let catatan = catatan_shared_windows(Some(mode), cfg!(windows))
+                .map(|c| format!("\n- {c}"))
+                .unwrap_or_default();
+            format!(
+                "\n- shared: {mode} ({config}), izin {} diatur mode ini, berkas folder kerja tidak diubah{catatan}",
+                if args.bare {
+                    "akar repo bare"
+                } else if args.separate_git_dir.is_some() {
+                    "git-dir terpisah"
+                } else {
+                    ".git/"
+                }
+            )
+        }
+        None => String::new(),
+    };
     Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}\n\nprogram ini tidak push. {petunjuk}",
         if args.bare { " bare" } else { "" },
         output.display(),
         baris.join("\n"),
@@ -3773,7 +4143,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -3790,6 +4160,7 @@ fn dry_run_json(
                     template_json(args),
                     separate_git_dir_json(args),
                     args.no_checkout,
+                    shared_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -4258,6 +4629,50 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+
+    // --shared cuma buat gabung/dry-run; bareng
+    // --verify (kontrak kepala Aegir menang atas usul
+    // kode invalid_shared_with_verify), berulang,
+    // bentuk spasi, dan mode tidak sah semuanya
+    // ditolak invalid_shared sebelum memeriksa apa
+    // pun, output dan sumber belum disentuh sama
+    // sekali. Blok ini paling awal supaya gabungan
+    // --verify + --shared selalu berkode
+    // invalid_shared. Nilai dinormalkan di sini
+    // (true->group, world/everybody->all, oktal
+    // persis) supaya JSON, git init, dan ringkasan
+    // memakai mode efektif yang sama. Verify hasil
+    // shared tanpa flag ini jalan seperti biasa dan
+    // tidak menuntut izin apa pun.
+    if args.shared.is_some() || args.shared_dobel || args.shared_spasi {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_shared",
+                "waduh, --shared cuma buat gabung atau --dry-run, bukan --verify; verify hasil shared tanpa --shared saja".to_string(),
+            ));
+        }
+        if args.shared_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_shared",
+                "waduh, --shared cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.shared_spasi {
+            return Err(gagal_awal(
+                &args,
+                "invalid_shared",
+                "waduh, nilai --shared cuma bentuk sama-dengan, mis. --shared=group atau --shared=0660; bentuk spasi --shared <mode> ambigu dengan argumen repo".to_string(),
+            ));
+        }
+        if let Some(mode) = &args.shared {
+            match normalisasi_shared(mode) {
+                Ok(normal) => args.shared = Some(normal),
+                Err(e) => return Err(gagal_awal(&args, "invalid_shared", e)),
+            }
+        }
+    }
 
     // --no-checkout cuma buat gabung/dry-run; bareng
     // --verify, bareng --bare, berulang, dan bentuk
@@ -5226,12 +5641,26 @@ fn real_main() -> Result<String, String> {
         } else {
             String::new()
         };
+        // Baris shared cuma tampil dengan --shared
+        // supaya teks dry-run tanpa flag tetap persis
+        // lama; catatan Windows ikut tampil di sini.
+        let shared_baris = match &args.shared {
+            Some(mode) => {
+                let catatan = catatan_shared_windows(Some(mode), cfg!(windows))
+                    .map(|c| format!("\n  {c}"))
+                    .unwrap_or_default();
+                format!(
+                    "\n  shared: {mode} (izin direktori git hasil diatur mode ini, dry-run tidak menulis){catatan}"
+                )
+            }
+            None => String::new(),
+        };
         let bare_baris = format!(
             "\n  bare: {}",
             if args.bare { "ya" } else { "tidak" }
         );
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
@@ -5257,6 +5686,7 @@ fn real_main() -> Result<String, String> {
             bare_baris,
             separate_baris,
             checkout_baris,
+            shared_baris,
         ));
     }
 
@@ -5360,6 +5790,7 @@ mod tests {
         bersihkan_pesan, validasi_cleanup, GARIS_GUNTING,
         subjek_bersih, validasi_log, validasi_config, config_json, config_nilai,
         validasi_description, output_di_dalam_sumber, Source,
+        normalisasi_shared, izin_shared, shared_config_git, catatan_shared_windows,
     };
     use std::path::Path;
 
@@ -6252,5 +6683,94 @@ mod tests {
         assert!(
             output_di_dalam_sumber(&tmp.join("hiji-hasil-bare-tes"), &jauh).is_none()
         );
+    }
+
+    #[test]
+    fn shared_normalisasi_dan_penolakan() {
+        // Kontrak Aegir: true->group, world/everybody
+        // ->all, false/umask tetap, oktal persis.
+        assert_eq!(normalisasi_shared("true").unwrap(), "group");
+        assert_eq!(normalisasi_shared("group").unwrap(), "group");
+        assert_eq!(normalisasi_shared("world").unwrap(), "all");
+        assert_eq!(normalisasi_shared("everybody").unwrap(), "all");
+        assert_eq!(normalisasi_shared("all").unwrap(), "all");
+        assert_eq!(normalisasi_shared("false").unwrap(), "false");
+        assert_eq!(normalisasi_shared("umask").unwrap(), "umask");
+        assert_eq!(normalisasi_shared("0660").unwrap(), "0660");
+        assert_eq!(normalisasi_shared("0000").unwrap(), "0000");
+        assert_eq!(normalisasi_shared("0777").unwrap(), "0777");
+        for buruk in ["ngarang", "GROUP", "Group", "", "660", "06600", "0680", "group=x", "1", "2"] {
+            assert!(normalisasi_shared(buruk).is_err(), "{buruk}");
+        }
+        // Oktal tanpa baca+tulis pemilik ditolak git
+        // juga, jadi ditolak di sini sebelum menulis.
+        for buruk in ["0400", "0200", "0004", "0111", "0600 "] {
+            assert!(normalisasi_shared(buruk).is_err(), "{buruk}");
+        }
+        assert_eq!(shared_config_git("group").as_deref(), Some("1"));
+        assert_eq!(shared_config_git("all").as_deref(), Some("2"));
+        assert_eq!(shared_config_git("0660").as_deref(), Some("0660"));
+        assert_eq!(shared_config_git("0770").as_deref(), Some("0660"));
+        assert_eq!(shared_config_git("0777").as_deref(), Some("0666"));
+        assert_eq!(shared_config_git("false"), None);
+        assert_eq!(shared_config_git("umask"), None);
+        assert_eq!(shared_config_git("0000"), None);
+    }
+
+    #[test]
+    fn shared_izin_meniru_git() {
+        // Angka dicek nyata git init --shared di mesin
+        // ini (git 2.43.0) pada beberapa umask:
+        // (mode, folder, execute, umask) -> izin.
+        let kasus: &[(&str, bool, bool, u32, u32)] = &[
+            ("group", true, true, 0o022, 0o2775),
+            ("group", false, false, 0o022, 0o664),
+            ("group", false, true, 0o022, 0o775),
+            ("group", true, true, 0o077, 0o2770),
+            ("group", false, false, 0o077, 0o660),
+            ("group", true, true, 0o000, 0o2777),
+            ("group", false, false, 0o007, 0o660),
+            ("all", true, true, 0o022, 0o2775),
+            ("all", false, false, 0o022, 0o664),
+            ("all", true, true, 0o027, 0o2775),
+            ("all", false, false, 0o077, 0o664),
+            ("all", false, true, 0o007, 0o775),
+            ("false", true, true, 0o022, 0o755),
+            ("false", false, false, 0o022, 0o644),
+            ("umask", true, true, 0o077, 0o700),
+            ("0000", false, false, 0o022, 0o644),
+            ("0660", true, true, 0o022, 0o2770),
+            ("0660", false, false, 0o077, 0o660),
+            ("0640", true, true, 0o022, 0o2750),
+            ("0640", false, false, 0o022, 0o640),
+            ("0640", false, true, 0o022, 0o750),
+            ("0600", true, true, 0o022, 0o700),
+            ("0604", true, true, 0o022, 0o705),
+            ("0604", false, false, 0o022, 0o604),
+            ("0644", true, true, 0o022, 0o2755),
+            ("0777", true, true, 0o022, 0o2777),
+            ("0777", false, false, 0o022, 0o666),
+            ("0620", true, true, 0o022, 0o2720),
+        ];
+        for (mode, folder, execute, umask, harap) in kasus {
+            assert_eq!(
+                izin_shared(mode, *folder, *execute, *umask),
+                *harap,
+                "{mode} folder={folder} execute={execute} umask={umask:o}"
+            );
+        }
+    }
+
+    #[test]
+    fn shared_catatan_windows_jujur() {
+        // Hephaestus: di Windows mode diterima dan
+        // dicatat, izin unix tidak diterapkan, ACL
+        // tidak diubah; ringkasan menyebut itu.
+        let catatan = catatan_shared_windows(Some("group"), true).unwrap();
+        assert!(catatan.contains("Windows"), "{catatan}");
+        assert!(catatan.contains("tidak diterapkan"), "{catatan}");
+        assert!(catatan.contains("ACL tidak diubah"), "{catatan}");
+        assert!(catatan_shared_windows(Some("group"), false).is_none());
+        assert!(catatan_shared_windows(None, true).is_none());
     }
 }

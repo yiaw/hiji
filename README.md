@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.35.0](https://img.shields.io/badge/version-0.35.0-blueviolet)
+![Version: 0.36.0](https://img.shields.io/badge/version-0.36.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -980,6 +980,66 @@ Verify a `--no-checkout` result without the flag, as usual:
 `--verify` reads the objects and `Hiji-Source:` trailers, not
 the working files, so it passes before any checkout.
 
+## Share the merged repository
+
+Pass `--shared` to set the merged repository's git directory
+permissions for sharing, like `git init --shared`. Bare
+`--shared` means `group`; a value only takes the equals form
+`--shared=<mode>`, because a separate value word would be
+ambiguous with a repository argument:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --shared
+hiji --output ./merged ./repo-a ./repo-b --shared=0660
+```
+
+Modes are `false`, `true` (the same as `group`), `umask`,
+`group`, `all`, `world` and `everybody` (both the same as
+`all`), or a four-digit octal starting with `0`, such as
+`0660`. An octal mode must keep read and write for the owner,
+as git requires (`0400` is refused before anything is
+written); `0000` behaves like `umask`, as in git. The mode is
+recorded as `core.sharedRepository` in the merged
+repository's config — `group` as `1`, `all` as `2`, an octal
+mode as given with execute bits folded away by git (so
+`0770` is recorded as `0660`), and nothing for `false` or
+`umask` — so later git work in the result keeps the same
+permissions.
+
+Only the git directory is adjusted, including a separate git
+directory (`--separate-git-dir`) and the root of a bare
+repository (`--bare`); working-tree files keep their usual
+permissions. `group` adds group read and write, with setgid
+on folders; `all` also adds read for everyone else (and
+execute on folders and executable files), without giving
+everyone else write; an octal mode is exact, with folder
+execute bits following the read bits; `false` and `umask`
+keep the usual umask behaviour. Exact numbers therefore
+follow git: at umask `022`, `group` makes `.git` `2775` and
+`.git/HEAD` `664`, while `0660` makes them `2770` and `660`.
+Template files copied with `--template` are clamped to the
+requested mode — a template hook at `777` lands at `750`
+under `--shared=0640` — and the template source folder is
+never changed. Every companion flag keeps working
+(`--bare`, `--no-checkout`, `--separate-git-dir`,
+`--template`, `--description`, `--config`,
+`--origin`/`--remote`, `--tag`), and explicit flags still
+win over template files and over a
+`--config core.sharedRepository=...` entry. On Windows the
+mode is accepted and recorded, but unix permissions are not
+applied and no ACL is changed; the summary says so.
+
+In `--json` output the dry-run plan and the merge result
+always carry a top-level `shared` field: the normalized
+effective mode (`true` shows as `"group"`, `world` as
+`"all"`, an octal mode exactly as given), or `null` without
+the flag, when the usual umask behaviour is unchanged.
+Repeating `--shared`, giving the value as a separate word
+(`--shared group`), an unknown mode, and combining it with
+`--verify` are refused with failure code `invalid_shared`
+before anything is written. Verify a shared result without
+the flag, as usual: `--verify` does not check permissions.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -1086,6 +1146,7 @@ output repository fails verification, because its history is cut.
 - The merged repository's description can be set with `--description <text>` (also `--description=<text>`, once only), written to `.git/description` after the merge succeeds and kept out of the merge commit message and trailers; empty text, control characters other than newline and tab, text over 4096 characters, and lines starting with a trailer pattern (`Key: value`, including the `Hiji-` namespace) are refused with `invalid_description` before anything is written, and `--verify` does not check the description.
 - The merged result can be a bare repository with `--bare` (once only, no value): the output folder itself is the bare repository with no working tree, `HEAD` on the output branch, and every companion flag (`--description` at the repository root, `--origin`/`--remote`/`--config`, `--tag`) working as usual; combining it with `--verify`, repeating it, or giving it a value is refused with `invalid_bare`, and a bare result is verified without the flag.
 - The merged result can skip the checkout with `--no-checkout` (once only, no value): the output folder holds only `.git` (or the `.git` pointer file with `--separate-git-dir`), `HEAD` on the output branch, and an index matching `HEAD` with assume-unchanged entries so `git status` is clean; `git checkout .` or `git restore .` fills the working folder later, and companion flags (`--template`, `--description`, `--config`, `--origin`/`--remote`, `--tag`) work as usual. Combining it with `--bare` or `--verify`, repeating it, or giving it a value is refused with `invalid_no_checkout`, and a `--no-checkout` result is verified without the flag.
+- The merged repository can be shared with `--shared[=<mode>]` (bare means `group`; `false`/`true`/`umask`/`group`/`all`/`world`/`everybody` or a four-digit octal such as `0660`, equals form only, once only): `core.sharedRepository` is recorded and the git directory permissions follow the mode exactly as `git init --shared` sets them, including a separate git directory and a bare root, while working-tree files are unchanged and template files are clamped to the mode; on Windows the mode is recorded without applying unix permissions or changing ACLs, and the summary says so. Repeating it, a separate value word, an unknown mode, or combining it with `--verify` is refused with `invalid_shared`, and a shared result is verified without the flag.
 
 ## If a source is a shallow clone
 
@@ -1128,7 +1189,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above.
 
 Example:
 

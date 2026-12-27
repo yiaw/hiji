@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.35.0" ] || gagal "version bukan hiji 0.35.0"
+[ "$("$BIN" --version)" = "hiji 0.36.0" ] || gagal "version bukan hiji 0.36.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -2883,5 +2883,175 @@ done
   || gagal "repo B berubah sesudah tes no-checkout"
 grep -q -- "--no-checkout" "$TMP/help.txt" \
   || gagal "help tidak menyebut --no-checkout"
+
+# 49. --shared: izin direktori git hasil seperti git init
+# --shared (telanjang = group, nilai cuma bentuk =),
+# core.sharedRepository tercatat, berkas folder kerja tidak
+# diubah, bare/separate/no-checkout/template/description/
+# config/remote/tag jalan bareng dan flag eksplisit menang,
+# bentuk tidak sah ditolak invalid_shared sebelum menulis,
+# verify hasil shared tanpa flag lolos. Angka izin di
+# umask 022 meniru git nyata; di Windows izin unix memang
+# tidak diterapkan jadi cek izin dilewati, config dan JSON
+# tetap dicek.
+izin49() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WINDOWS49=1 ;; *) WINDOWS49=0 ;; esac
+( umask 022; "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared" \
+  --shared --json > "$TMP/out49.json" ) \
+  || gagal "gabung --shared telanjang gagal"
+grep -q '"shared":"group"' "$TMP/out49.json" \
+  || gagal "json shared telanjang bukan group"
+[ "$(git -C "$TMP/hasil-shared" config core.sharedRepository)" = "1" ] \
+  || gagal "core.sharedRepository group bukan 1"
+if [ "$WINDOWS49" = "0" ]; then
+  [ "$(izin49 "$TMP/hasil-shared/.git")" = "2775" ] \
+    || gagal ".git shared group izinnya $(izin49 "$TMP/hasil-shared/.git"), harusnya 2775"
+  [ "$(izin49 "$TMP/hasil-shared/.git/objects")" = "2775" ] \
+    || gagal "objects shared group izinnya bukan 2775"
+  [ "$(izin49 "$TMP/hasil-shared/.git/HEAD")" = "664" ] \
+    || gagal "HEAD shared group izinnya bukan 664"
+  [ "$(izin49 "$TMP/hasil-shared/repo-a/isi.txt")" = "644" ] \
+    || gagal "berkas folder kerja shared ikut berubah izinnya"
+  [ "$(izin49 "$TMP/hasil-shared")" = "755" ] \
+    || gagal "folder output shared ikut berubah izinnya"
+fi
+"$BIN" --verify "$TMP/hasil-shared" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+  || gagal "verify hasil shared tanpa flag harusnya lolos"
+# dry-run: mode ternormalisasi sama, tidak menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-dry" \
+  --shared=true --dry-run --json > "$TMP/out49dry.json" \
+  || gagal "dry-run shared=true gagal"
+grep -q '"shared":"group"' "$TMP/out49dry.json" \
+  || gagal "dry-run json shared=true bukan group"
+[ ! -e "$TMP/hasil-shared-dry" ] || gagal "dry-run shared menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-dry" \
+  --shared=world --dry-run > "$TMP/out49dry.txt" \
+  || gagal "dry-run shared=world teks gagal"
+grep -q "shared: all" "$TMP/out49dry.txt" \
+  || gagal "dry-run teks shared=world tidak ternormalisasi all"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-dry" \
+  --dry-run --json > "$TMP/out49dry2.json" \
+  || gagal "dry-run tanpa shared gagal"
+grep -q '"shared":null' "$TMP/out49dry2.json" \
+  || gagal "dry-run json tanpa shared bukan null"
+# oktal persis, all, dan false perilaku umask
+( umask 022; "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-0660" \
+  --shared=0660 --json > "$TMP/out49b.json" ) \
+  || gagal "gabung --shared=0660 gagal"
+grep -q '"shared":"0660"' "$TMP/out49b.json" \
+  || gagal "json shared 0660 tidak persis"
+[ "$(git -C "$TMP/hasil-shared-0660" config core.sharedRepository)" = "0660" ] \
+  || gagal "core.sharedRepository 0660 salah"
+if [ "$WINDOWS49" = "0" ]; then
+  [ "$(izin49 "$TMP/hasil-shared-0660/.git")" = "2770" ] \
+    || gagal ".git shared 0660 izinnya bukan 2770"
+  [ "$(izin49 "$TMP/hasil-shared-0660/.git/HEAD")" = "660" ] \
+    || gagal "HEAD shared 0660 izinnya bukan 660"
+  [ "$(izin49 "$TMP/hasil-shared-0660/.git/hooks/pre-commit.sample")" = "770" ] \
+    || gagal "hook sample shared 0660 izinnya bukan 770"
+fi
+( umask 022; "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-all" \
+  --shared=all --json > "$TMP/out49c.json" ) \
+  || gagal "gabung --shared=all gagal"
+[ "$(git -C "$TMP/hasil-shared-all" config core.sharedRepository)" = "2" ] \
+  || gagal "core.sharedRepository all bukan 2"
+( umask 022; "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-false" \
+  --shared=false --json > "$TMP/out49d.json" ) \
+  || gagal "gabung --shared=false gagal"
+grep -q '"shared":"false"' "$TMP/out49d.json" \
+  || gagal "json shared false salah"
+git -C "$TMP/hasil-shared-false" config core.sharedRepository > /dev/null 2>&1 \
+  && gagal "shared=false tidak boleh menulis core.sharedRepository"
+if [ "$WINDOWS49" = "0" ]; then
+  [ "$(izin49 "$TMP/hasil-shared-false/.git")" = "755" ] \
+    || gagal ".git shared false izinnya bukan 755 umask"
+fi
+# bare dan separate+no-checkout ikut mode
+( umask 022; "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-bare.git" \
+  --bare --shared --json > "$TMP/out49e.json" ) \
+  || gagal "gabung bare shared gagal"
+[ "$(git -C "$TMP/hasil-shared-bare.git" config core.sharedRepository)" = "1" ] \
+  || gagal "core.sharedRepository bare shared bukan 1"
+if [ "$WINDOWS49" = "0" ]; then
+  [ "$(izin49 "$TMP/hasil-shared-bare.git")" = "2775" ] \
+    || gagal "akar bare shared izinnya bukan 2775"
+fi
+( umask 022; "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-sep" \
+  --separate-git-dir "$TMP/hasil-shared-sep.git" --no-checkout \
+  --shared=0660 --json > "$TMP/out49f.json" ) \
+  || gagal "gabung separate no-checkout shared gagal"
+[ "$(ls -A "$TMP/hasil-shared-sep")" = ".git" ] \
+  || gagal "folder kerja separate shared tidak hanya berkas .git"
+grep -qi "sharedrepository = 0660" "$TMP/hasil-shared-sep.git/config" \
+  || gagal "config git-dir separate shared salah"
+if [ "$WINDOWS49" = "0" ]; then
+  [ "$(izin49 "$TMP/hasil-shared-sep.git")" = "2770" ] \
+    || gagal "git-dir separate shared 0660 izinnya bukan 2770"
+  [ "$(izin49 "$TMP/hasil-shared-sep.git/HEAD")" = "660" ] \
+    || gagal "HEAD separate shared 0660 izinnya bukan 660"
+fi
+# template longgar dijepit mode, flag eksplisit menang,
+# folder template sumber tidak diubah
+mkdir -p "$TMP/template-shared/hooks"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/template-shared/hooks/pre-commit"
+chmod 777 "$TMP/template-shared/hooks/pre-commit" "$TMP/template-shared/hooks"
+echo "deskripsi template shared" > "$TMP/template-shared/description"
+chmod 666 "$TMP/template-shared/description"
+( umask 022; "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-tpl" \
+  --shared=0640 --template "$TMP/template-shared" \
+  --description "Deskripsi shared eksplisit" \
+  --config core.sharedRepository=2 --tag rilis-shared \
+  --origin https://contoh.id/hasil-shared.git \
+  --json > "$TMP/out49g.json" ) \
+  || gagal "gabung shared template lengkap gagal"
+grep -qi "sharedrepository = 0640" "$TMP/hasil-shared-tpl/.git/config" \
+  || gagal "flag --shared kalah lawan --config core.sharedRepository"
+grep -q "url = https://contoh.id/hasil-shared.git" "$TMP/hasil-shared-tpl/.git/config" \
+  || gagal "origin shared template tidak tercatat"
+[ -f "$TMP/hasil-shared-tpl/.git/refs/tags/rilis-shared" ] \
+  || gagal "tag shared template tidak ada"
+[ "$(cat "$TMP/hasil-shared-tpl/.git/description")" = "Deskripsi shared eksplisit" ] \
+  || gagal "description eksplisit kalah template di shared"
+if [ "$WINDOWS49" = "0" ]; then
+  [ "$(izin49 "$TMP/hasil-shared-tpl/.git/hooks/pre-commit")" = "750" ] \
+    || gagal "hook template 777 tidak dijepit 750 di shared 0640"
+  [ "$(izin49 "$TMP/hasil-shared-tpl/.git/hooks")" = "2750" ] \
+    || gagal "folder hooks template tidak dijepit 2750 di shared 0640"
+  [ "$(izin49 "$TMP/hasil-shared-tpl/.git/description")" = "640" ] \
+    || gagal "description shared 0640 izinnya bukan 640"
+  [ "$(izin49 "$TMP/template-shared/hooks/pre-commit")" = "777" ] \
+    || gagal "folder template sumber ikut diubah izinnya"
+fi
+# ringkasan teks menyebut shared
+( umask 022; "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-teks" \
+  --shared > "$TMP/out49teks.txt" ) \
+  || gagal "gabung shared teks gagal"
+grep -q "shared: group" "$TMP/out49teks.txt" \
+  || gagal "ringkasan shared tidak menyebut shared: group"
+# bentuk tidak sah: invalid_shared sebelum menulis
+for buruk49 in "--shared=ngarang" "--shared=GROUP" "--shared=" \
+  "--shared=660" "--shared=06600" "--shared=0400" "--shared=0680" \
+  "--shared --shared=group" "--shared group" "--shared banana"; do
+  # shellcheck disable=SC2086
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-shared-buruk" \
+    $buruk49 --json > "$TMP/out49buruk.json" 2>/dev/null \
+    && gagal "shared tidak sah [$buruk49] harusnya gagal"
+  grep -q '"code":"invalid_shared"' "$TMP/out49buruk.json" \
+    || gagal "shared tidak sah [$buruk49] tidak berkode invalid_shared"
+  [ ! -e "$TMP/hasil-shared-buruk" ] \
+    || gagal "shared tidak sah [$buruk49] menulis output"
+done
+"$BIN" --verify "$TMP/hasil-shared" "$TMP/repo-a" "$TMP/repo-b" \
+  --shared --json > "$TMP/out49v.json" 2>/dev/null \
+  && gagal "verify bareng --shared harusnya gagal"
+grep -q '"code":"invalid_shared"' "$TMP/out49v.json" \
+  || gagal "verify bareng shared tidak berkode invalid_shared"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes shared"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes shared"
+grep -q -- "--shared" "$TMP/help.txt" \
+  || gagal "help tidak menyebut --shared"
+
 
 echo "SEMUA TES LULUS"
