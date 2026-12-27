@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.22.0" ] || gagal "version bukan hiji 0.22.0"
+[ "$("$BIN" --version)" = "hiji 0.23.0" ] || gagal "version bukan hiji 0.23.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -975,7 +975,7 @@ grep -q '"message":null,"message_file":null' "$TMP/out34g.json" \
 # ditolak, verify hasil ber-co-author lolos, unicode utuh.
 grep -q -- "--co-author" "$TMP/help.txt" || gagal "help tidak menyebut --co-author"
 "$BIN" --output "$TMP/hasil-coauthor" "$TMP/repo-a" "$TMP/repo-b" --dry-run --json \
-  --trailer "Rilis=0.22.0" \
+  --trailer "Rilis=0.23.0" \
   --co-author "Siti Nuraïni <siti@example.com>" \
   --co-author="Bima <bima@example.com>" \
   --co-author "Siti Nuraïni <siti@example.com>" \
@@ -985,7 +985,7 @@ grep -q '"co_authors":\["Siti Nuraïni <siti@example.com>","Bima <bima@example.c
   || gagal "co_authors dry-run tidak dedupe/urutan salah"
 [ ! -e "$TMP/hasil-coauthor" ] || gagal "dry-run --co-author menulis output"
 "$BIN" --output "$TMP/hasil-coauthor" "$TMP/repo-a" "$TMP/repo-b" --json \
-  --trailer "Rilis=0.22.0" \
+  --trailer "Rilis=0.23.0" \
   --co-author "Siti Nuraïni <siti@example.com>" \
   --co-author "Bima <bima@example.com>" \
   --signoff "Penulis <penulis@example.com>" > "$TMP/out35b.json" \
@@ -1022,5 +1022,87 @@ grep -q '"code":"invalid_co_author"' "$TMP/out35f.json" \
   > "$TMP/out35g.json" || gagal "dry-run tanpa co-author harusnya lolos"
 grep -q '"co_authors":\[\]' "$TMP/out35g.json" \
   || gagal "tanpa flag co_authors bukan []"
+
+# 36. --tag: tag beranotasi menunjuk commit gabungan, tagger dan
+# tanggal mengikuti committer yang berlaku, pesan tag subjek commit
+# gabungan, JSON tag/null di dry-run dan gabung, dry-run tidak
+# membuat tag/output, nama rusak/HEAD/refs/tags penuh/berulang/
+# bareng --verify/--tag= kosong/sama branch output ditolak
+# invalid_tag sebelum menulis, verify hasil ber-tag lolos.
+grep -q -- "--tag" "$TMP/help.txt" || gagal "help tidak menyebut --tag"
+"$BIN" --output "$TMP/hasil-tag" "$TMP/repo-a" "$TMP/repo-b" --dry-run --json \
+  --tag=rilis-2026.12 > "$TMP/out36.json" \
+  || gagal "dry-run --json --tag harusnya lolos"
+grep -q '"tag":"rilis-2026.12"' "$TMP/out36.json" \
+  || gagal "tag dry-run JSON salah"
+[ ! -e "$TMP/hasil-tag" ] || gagal "dry-run --tag menulis output"
+"$BIN" --output "$TMP/hasil-tag" "$TMP/repo-a" "$TMP/repo-b" --json \
+  --tag rilis-2026.12 > "$TMP/out36b.json" \
+  || gagal "gabung --tag harusnya lolos"
+grep -q '"tag":"rilis-2026.12"' "$TMP/out36b.json" \
+  || gagal "tag gabung JSON salah"
+[ "$(git -C "$TMP/hasil-tag" cat-file -t rilis-2026.12)" = "tag" ] \
+  || gagal "rilis-2026.12 bukan objek tag beranotasi"
+[ "$(git -C "$TMP/hasil-tag" rev-parse 'rilis-2026.12^{commit}')" = "$(git -C "$TMP/hasil-tag" rev-parse HEAD)" ] \
+  || gagal "tag tidak menunjuk commit gabungan"
+[ "$(git -C "$TMP/hasil-tag" for-each-ref refs/tags/rilis-2026.12 --format='%(taggername) %(taggeremail)')" = "Tes <tes@contoh.id>" ] \
+  || gagal "tagger tidak mengikuti committer yang berlaku"
+[ "$(git -C "$TMP/hasil-tag" for-each-ref refs/tags/rilis-2026.12 --format='%(taggerdate:unix)')" = "$(git -C "$TMP/hasil-tag" log -1 --format=%ct)" ] \
+  || gagal "tanggal tag tidak mengikuti committer date"
+[ "$(git -C "$TMP/hasil-tag" for-each-ref refs/tags/rilis-2026.12 --format='%(contents:subject)')" = "$(git -C "$TMP/hasil-tag" log -1 --format=%s)" ] \
+  || gagal "pesan tag bukan subjek pesan commit gabungan"
+"$BIN" --verify "$TMP/hasil-tag" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out36c.json" || gagal "verify hasil ber-tag harusnya lolos"
+for buruk in "ada spasi" "a~1" "a^1" "a:b" "a?b" "a*b" "a[b" 'a\b' \
+    "a..b" "a@{b}" "/depan" "belakang/" "a//b" ".depan" "a/.titik" \
+    "a.lock" "a/b.lock/c" "akhir." "HEAD" "head" "Head" "-strip" \
+    "refs/tags/v1" "main"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tag-buruk" --json \
+    --tag="$buruk" > "$TMP/out36d.json" 2>/dev/null \
+    && gagal "--tag '$buruk' harusnya gagal"
+  grep -q '"code":"invalid_tag"' "$TMP/out36d.json" \
+    || gagal "--tag '$buruk' tidak berkode invalid_tag"
+  [ ! -e "$TMP/hasil-tag-buruk" ] || gagal "--tag '$buruk' menulis output"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tag-buruk" --json \
+  --tag= > "$TMP/out36e.json" 2>/dev/null \
+  && gagal "--tag= kosong harusnya gagal"
+grep -q '"code":"invalid_tag"' "$TMP/out36e.json" \
+  || gagal "--tag= kosong tidak berkode invalid_tag"
+[ ! -e "$TMP/hasil-tag-buruk" ] || gagal "--tag= kosong menulis output"
+PANJANG36=$(printf 'x%.0s' $(seq 1 256))
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tag-buruk" --json \
+  --tag="$PANJANG36" > "$TMP/out36f.json" 2>/dev/null \
+  && gagal "--tag 256 byte harusnya gagal"
+grep -q '"code":"invalid_tag"' "$TMP/out36f.json" \
+  || gagal "--tag 256 byte tidak berkode invalid_tag"
+[ ! -e "$TMP/hasil-tag-buruk" ] || gagal "--tag 256 byte menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tag-buruk" --json \
+  --tag satu --tag dua > "$TMP/out36g.json" 2>/dev/null \
+  && gagal "--tag berulang harusnya gagal"
+grep -q '"code":"invalid_tag"' "$TMP/out36g.json" \
+  || gagal "--tag berulang tidak berkode invalid_tag"
+[ ! -e "$TMP/hasil-tag-buruk" ] || gagal "--tag berulang menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tag-buruk" --json \
+  --output-branch develop --tag develop > "$TMP/out36h.json" 2>/dev/null \
+  && gagal "--tag sama branch output kustom harusnya gagal"
+grep -q '"code":"invalid_tag"' "$TMP/out36h.json" \
+  || gagal "--tag sama branch output tidak berkode invalid_tag"
+[ ! -e "$TMP/hasil-tag-buruk" ] || gagal "--tag sama branch output menulis output"
+"$BIN" --verify "$TMP/hasil-tag" "$TMP/repo-a" "$TMP/repo-b" \
+  --tag rilis-2026.12 --json > "$TMP/out36i.json" 2>/dev/null \
+  && gagal "--tag bareng --verify harusnya gagal"
+grep -q '"code":"invalid_tag"' "$TMP/out36i.json" \
+  || gagal "tag bareng verify tidak berkode invalid_tag"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-tag" --dry-run --json \
+  > "$TMP/out36j.json" || gagal "dry-run tanpa tag harusnya lolos"
+grep -q '"tag":null' "$TMP/out36j.json" \
+  || gagal "tanpa flag tag dry-run bukan null"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-tag" --json \
+  > "$TMP/out36k.json" || gagal "gabung tanpa tag harusnya lolos"
+grep -q '"tag":null' "$TMP/out36k.json" \
+  || gagal "tanpa flag tag gabung bukan null"
+[ -z "$(git -C "$TMP/hasil-tanpa-tag" tag --list)" ] \
+  || gagal "tanpa flag ada tag tercipta"
 
 echo "SEMUA TES LULUS"

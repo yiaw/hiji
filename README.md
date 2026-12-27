@@ -401,6 +401,43 @@ origin. `--origin` works with `--dry-run` and the merge itself, not
 with `--verify` (refused with `invalid_origin` before anything is
 checked); verifying a merge that has an origin works as usual.
 
+## Tag the merge commit
+
+Pass `--tag <name>` (or `--tag=<name>`) to mark the merge commit
+with an annotated tag, for example for a release:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --tag rilis-2026.12
+hiji --output ./merged ./repo-a ./repo-b --tag rilis-2026.12 --dry-run --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+git -C ./merged show rilis-2026.12
+```
+
+The tag is an annotated tag object pointing at the merge commit,
+not a lightweight ref. Its tagger and tag date follow the merge
+commit's committer identity and committer date in effect (the
+`--committer` flag, the `GIT_COMMITTER_*` environment, or the
+default `hiji <hiji@localhost>`, with `--committer-date`, `--date`,
+or `GIT_COMMITTER_DATE` for the date), and its message is the
+subject of the merge commit message. Give the flag once. The name
+is validated before anything is written with the same rules git
+applies to tag names: an empty name, whitespace or control
+characters, `~ ^ : ? * [ \`, `..`, `@{`, a leading or trailing
+`/`, `//`, a component starting with `.` or ending in `.lock`, a
+trailing `.`, `HEAD` in any capitalization, a leading `-`, the
+full `refs/tags/` form, a name longer than 255 bytes, or a name
+identical to the output branch is refused with failure code
+`invalid_tag` in `--json` output, and no output folder is created.
+If creating the tag fails partway, the half-made output is cleaned
+up and the failure code is `tag_failed`, so the run can be repeated.
+In `--json` output the dry-run plan and the merge result carry a
+`tag` field with the name, or `null` without the flag; a dry run
+creates neither the tag nor the output. `--tag` works with
+`--dry-run` and the merge itself, not with `--verify` (refused with
+`invalid_tag` before anything is checked); verifying a merge that
+carries a tag works as usual, and the submodule and Git LFS limits
+described under Limitations apply unchanged.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -496,6 +533,7 @@ output repository fails verification, because its history is cut.
 - `--verify` proves a merged output against its sources: merge-commit parents, reachable histories, and folder trees, with a non-zero exit code on any gap. `--verify --json` prints the same verdict as one JSON object with coded failures, for scripts and CI. `--dry-run --json` resolves the plan (branch, head, local commit counts) and checks the output folder without writing anything, as one JSON object with coded failures. A merge with `--json` reports the merge commit and per-source heads as one JSON object, with coded failures instead of text.
 - The merge commit carries a `Hiji-Source:` trailer per source (folder, branch, head at merge time), so `--verify` stays accurate after the sources move on.
 - Custom merge commit trailers can be added with repeatable `--trailer key=value` (duplicate keys allowed, `Hiji-` keys reserved); they are written before the `Hiji-Source:` block and ignored by `--verify`.
+- The merge commit can be marked with an annotated tag via `--tag <name>`; the tagger, tag date, and tag message follow the merge committer and subject.
 
 ## If a source is a shallow clone
 

@@ -63,10 +63,17 @@ struct Args {
     /// sebagai config saja, tanpa fetch dan tanpa push.
     /// Flag berulang ditolak parse.
     origin: Option<String>,
+    /// Nama tag beranotasi (--tag) yang menunjuk commit
+    /// gabungan (kontrak kepala Aegir: beranotasi, bukan
+    /// tag ringan usul Zeus); None tanpa flag. Flag
+    /// berulang dicatat tag_dobel supaya ditolak
+    /// invalid_tag di real_main, bukan error parse polos.
+    tag: Option<String>,
+    tag_dobel: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -79,6 +86,7 @@ fn usage() -> &'static str {
   --signing-format <openpgp|ssh|x509>  Signature format for the merge commit, like git config gpg.format; the flag wins over config. It only chooses the format: signing itself still needs --gpg-sign or commit.gpgsign. For ssh, --gpg-sign=<path> names the key file (not with --verify)
   --output-branch <branch>  Name of the branch that receives the merged result (default: main; not with --verify)
   --origin <url>         Record this URL as the merged repository's origin remote, without fetching or pushing (not with --verify)
+  --tag <name>           Annotated tag pointing at the merge commit, tagger and date following the merge committer, message from the merge commit subject; also --tag=<name>, once only (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -107,6 +115,8 @@ fn parse_args() -> Result<Args, String> {
     let mut signing_format: Option<String> = None;
     let mut output_branch: Option<String> = None;
     let mut origin: Option<String> = None;
+    let mut tag: Option<String> = None;
+    let mut tag_dobel = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -283,6 +293,14 @@ fn parse_args() -> Result<Args, String> {
                 }
                 origin = Some(s["--origin=".len()..].to_string());
             }
+            "--tag" => {
+                let v = it.next().ok_or("waduh, --tag butuh nama tag")?;
+                if tag.is_some() { tag_dobel = true; } else { tag = Some(v); }
+            }
+            s if s.starts_with("--tag=") => {
+                let v = s["--tag=".len()..].to_string();
+                if tag.is_some() { tag_dobel = true; } else { tag = Some(v); }
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -376,6 +394,8 @@ fn parse_args() -> Result<Args, String> {
         signing_format,
         output_branch,
         origin,
+        tag,
+        tag_dobel,
     })
 }
 
@@ -412,6 +432,15 @@ fn output_branch_efektif(args: &Args) -> &str {
 
 fn origin_json(args: &Args) -> String {
     args.origin
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// tag JSON: nama tag persis seperti argumen, null tanpa
+/// flag, sama di dry-run dan gabung (kontrak Aegir).
+fn tag_json(args: &Args) -> String {
+    args.tag
         .as_deref()
         .map(json_str)
         .unwrap_or_else(|| "null".to_string())
@@ -534,6 +563,44 @@ fn validasi_output_branch(nama: &str) -> Result<(), String> {
     if rusak {
         return Err(format!(
             "waduh, --output-branch '{nama}' bukan nama branch git yang sah, contoh sah: main, develop, rilis/0.16"
+        ));
+    }
+    Ok(())
+}
+
+/// Validasi nama --tag setara git check-ref-format
+/// refs/tags/<nama> (kontrak kepala Aegir) plus penolakan
+/// bentuk kanonis: awalan refs/tags/ penuh ditolak (satu
+/// bentuk saja), awalan '-' ditolak supaya tidak terbaca
+/// flag, HEAD kapitalisasi apa pun ditolak, maks 255 byte,
+/// dan nama yang sama persis dengan branch output ditolak
+/// (Zeus/Loki: satu nama tidak boleh menunjuk dua ref yang
+/// membingungkan di hasil gabungan). Semua pelanggaran
+/// kode invalid_tag, gagal sebelum menulis apa pun.
+fn validasi_tag(nama: &str, branch_output: &str) -> Result<(), String> {
+    let rusak = nama.is_empty()
+        || nama.len() > 255
+        || nama.starts_with('-')
+        || nama.starts_with("refs/tags/")
+        || nama.eq_ignore_ascii_case("head")
+        || nama == branch_output
+        || nama.contains("..")
+        || nama.contains("@{")
+        || nama.starts_with('/')
+        || nama.ends_with('/')
+        || nama.contains("//")
+        || nama.ends_with('.')
+        || nama.chars().any(|c| {
+            c.is_whitespace()
+                || c.is_control()
+                || matches!(c, '~' | '^' | ':' | '?' | '*' | '[' | '\\')
+        })
+        || nama
+            .split('/')
+            .any(|k| k.starts_with('.') || k.ends_with(".lock"));
+    if rusak {
+        return Err(format!(
+            "waduh, --tag '{nama}' bukan nama tag git yang sah atau sama dengan branch output, contoh sah: rilis-2026.12, v1.0"
         ));
     }
     Ok(())
@@ -1359,6 +1426,52 @@ fn kerjakan(
     if let Some(origin) = &args.origin {
         git(&["remote", "add", "origin", origin], Some(output))?;
     }
+    // --tag: tag beranotasi menunjuk commit gabungan
+    // (kontrak kepala Aegir). Tagger dan tanggal tag
+    // mengikuti committer commit gabungan yang benar-benar
+    // tercatat (flag --committer, environment, atau bawaan
+    // hiji, dan tanggal committer efektifnya), dibaca balik
+    // dari commitnya supaya persis sama, bukan ditebak dari
+    // flag. Pesan tag = subjek pesan commit gabungan
+    // menurut git sendiri (%s). --no-sign: tag beranotasi
+    // polos, config tag.gpgsign tidak ikut campur. Gagal di
+    // sini = tag_failed dan output dibersihkan pemanggil,
+    // aman diulang.
+    if let Some(tag) = &args.tag {
+        let buat_tag = (|| -> Result<(), String> {
+            let subjek = git(
+                &["show", "-s", "--format=%s", &commit_gabung],
+                Some(output),
+            )?;
+            let committer = git(
+                &["show", "-s", "--format=%cn%x1f%ce%x1f%ct%x1f%ci", &commit_gabung],
+                Some(output),
+            )?;
+            let mut bagian = committer.split('\u{1f}');
+            let (Some(nama_tagger), Some(email_tagger), Some(epoch), Some(tanggal)) =
+                (bagian.next(), bagian.next(), bagian.next(), bagian.next())
+            else {
+                return Err("committer commit gabungan tidak terbaca".to_string());
+            };
+            let zona = tanggal.rsplit(' ').next().unwrap_or("+0000");
+            let tanggal_tagger = format!("@{epoch} {zona}");
+            git_env_force(
+                &["tag", "-a", "--no-sign", "-m", &subjek, tag, &commit_gabung],
+                Some(output),
+                &[
+                    ("GIT_COMMITTER_NAME", nama_tagger),
+                    ("GIT_COMMITTER_EMAIL", email_tagger),
+                    ("GIT_COMMITTER_DATE", &tanggal_tagger),
+                ],
+            )?;
+            Ok(())
+        })();
+        if let Err(e) = buat_tag {
+            return Err(format!(
+                "waduh, tag gabungan gagal dibuat, output setengah jadi dibersihkan, aman diulang: {e}"
+            ));
+        }
+    }
 
     if args.json {
         let sumber_json: Vec<String> = args
@@ -1381,10 +1494,11 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
+            tag_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -1446,8 +1560,12 @@ fn kerjakan(
             output_branch_efektif(args)
         ),
     };
+    let tag_baris = match &args.tag {
+        Some(tag) => format!("\n- tag beranotasi {tag} menunjuk commit gabungan"),
+        None => String::new(),
+    };
     Ok(format!(
-        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}\n\nprogram ini tidak push. {petunjuk}",
         output.display(),
         baris.join("\n"),
         &commit_gabung[..8.min(commit_gabung.len())],
@@ -1581,6 +1699,8 @@ fn kode_gagal_gabung(pesan: &str) -> &'static str {
         "shallow_source"
     } else if pesan.contains("tidak ada di repo") || pesan.contains("tidak ketemu") {
         "branch_not_found"
+    } else if pesan.contains("tag gabungan gagal") {
+        "tag_failed"
     } else if pesan.contains("tanda tangan gpg") {
         "gpg_sign_failed"
     } else if pesan.contains("tidak ditemukan atau tidak bisa diakses")
@@ -1702,10 +1822,11 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
+        tag_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -2397,6 +2518,32 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    // --tag cuma buat gabung/dry-run; bareng --verify,
+    // berulang, nama rusak, dan nama sama dengan branch
+    // output semuanya ditolak invalid_tag sebelum memeriksa
+    // atau menulis apa pun (kontrak Aegir, Zeus/Loki).
+    if args.tag.is_some() || args.tag_dobel {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_tag",
+                "waduh, --tag cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if args.tag_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_tag",
+                "waduh, --tag cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if let Some(tag) = &args.tag {
+            if let Err(e) = validasi_tag(tag, output_branch_efektif(&args)) {
+                return Err(gagal_awal(&args, "invalid_tag", e));
+            }
+        }
+    }
+
     // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
     // sebelum apa pun ditulis.
     let mut terlihat: Vec<String> = Vec::new();
@@ -2499,6 +2646,10 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         let branch_baris = format!("\n  output branch: {}", output_branch_efektif(&args));
+        let tag_baris = match &args.tag {
+            Some(tag) => format!("\n  tag: {tag} (annotated, pointing at the merge commit)"),
+            None => String::new(),
+        };
         let origin_baris = match &args.origin {
             Some(o) => format!("\n  origin: {o} (dicatat saja, tanpa fetch/push)"),
             None => String::new(),
@@ -2516,7 +2667,7 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -2529,6 +2680,7 @@ fn real_main() -> Result<String, String> {
             format_baris,
             branch_baris,
             origin_baris,
+            tag_baris,
         ));
     }
 
@@ -2620,7 +2772,7 @@ mod tests {
         co_authors_json, identitas_berlaku, validasi_co_author, validasi_identitas,
         validasi_pesan, validasi_signoff,
         validasi_tanggal,
-        validasi_origin, validasi_output_branch, validasi_trailer,
+        validasi_origin, validasi_output_branch, validasi_tag, validasi_trailer,
     };
 
     #[test]
@@ -2698,6 +2850,27 @@ mod tests {
             assert!(validasi_output_branch(rusak).is_err(), "{rusak}");
         }
         assert!(validasi_output_branch(&"x".repeat(256)).is_err());
+    }
+
+    #[test]
+    fn tag_validasi() {
+        for sah in ["rilis-2026.12", "v1.0", "rilis/2026.12", "a{b}", "a]b", "@", "head/foo", "Main"] {
+            assert!(validasi_tag(sah, "main").is_ok(), "{sah}");
+        }
+        for rusak in [
+            "", "ada spasi", "tab\tdi", "a~1", "a^1", "a:b", "a?b", "a*b", "a[b", "a\\b",
+            "a..b", "a@{b}", "/depan", "belakang/", "a//b", ".depan", "a/.titik",
+            "a.lock", "a/b.lock/c", "akhir.", "HEAD", "head", "Head", "-strip",
+            "refs/tags/v1", "main",
+        ] {
+            assert!(validasi_tag(rusak, "main").is_err(), "{rusak}");
+        }
+        assert!(validasi_tag(&"x".repeat(255), "main").is_ok());
+        assert!(validasi_tag(&"x".repeat(256), "main").is_err());
+        // sama dengan branch output kustom juga ditolak,
+        // main sah kalau branch outputnya bukan main
+        assert!(validasi_tag("develop", "develop").is_err());
+        assert!(validasi_tag("main", "develop").is_ok());
     }
 
     #[test]
