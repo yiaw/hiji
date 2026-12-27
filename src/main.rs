@@ -115,10 +115,24 @@ struct Args {
     /// diperiksa/ditulis; kunci berbahaya ditolak
     /// invalid_config. Duplikat terakhir yang menang.
     configs: Vec<String>,
+    /// Deskripsi repo hasil (--description, kontrak
+    /// kepala Aegir 27 Des 22.01): ditulis ke
+    /// .git/description sesudah gabungan berhasil,
+    /// tidak masuk pesan commit/trailer. Sekali saja
+    /// (kontrak Aegir menang atas usul Gefjun
+    /// terakhir-menang); berulang dicatat supaya
+    /// ditolak invalid_description. Nilai diawali
+    /// strip lewat bentuk spasi dicatat terpisah
+    /// supaya ditolak invalid_description dan
+    /// diarahkan ke bentuk --description=<teks>,
+    /// yang isinya tetap divalidasi penuh.
+    description: Option<String>,
+    description_dobel: bool,
+    description_strip_spasi: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -138,7 +152,7 @@ fn usage() -> &'static str {
   --cleanup <mode>       Clean up the merge commit message, like git commit --cleanup; also --cleanup=<mode>, once only. Modes, exactly in lower case: default and whitespace keep # comment lines, strip removes them, verbatim keeps the message exactly as given, scissors cuts everything from the scissors line down and strips the rest. Trailing spaces and tabs, repeated blank lines, and blank lines at the edges are tidied except in verbatim; trailers hiji appends are never removed (not with --verify)
   --log[=<n>]            Add a Hiji-Log block to the merge commit message body: the newest <n> commits of each source, newest first, in source order (default 20, from 1 to 100). Only --log and --log=<n> are supported; a separate number after --log is read as a repository. An empty source is recorded as empty instead of failing. The block replaces the source list and sits before the trailers (not with --verify)
   --config <key=value>   Set a local git config entry in the merged repository after the merge commit is created, repeatable, also --config=<key=value>; at most 32 entries, values at most 1024 characters. Section and key names are case-insensitive (shown lower-cased in JSON), subsections keep their case, and a repeated key keeps the last value. Keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused (for example alias.*, core.hookspath, core.fsmonitor, core.pager, core.sshcommand, core.gitproxy, credential.helper and credential.*.helper, include.path, includeif.*.path, protocol.allow and protocol.*.allow, diff.*.command, diff.*.textconv, merge.*.driver, filter.*.clean, filter.*.smudge, filter.*.process, remote.*.url, url.*.insteadof, extensions.*); the full list is in the README. Explicit hiji flags still win for the merge commit itself, because the config is written after it; a bare --signoff may take its identity from --config user.name/user.email when neither --committer nor the environment provides one (not with --verify)
-  --dry-run              Print the merge plan and exit without writing anything
+  --description <text>   Description of the merged repository, written to .git/description after the merge succeeds; also --description=<text>, once only. At most 4096 characters, may span multiple lines, must not be empty or whitespace only, no control characters except newline and tab, and no line may start with a trailer pattern (key: value, including the Hiji- namespace). Text starting with a dash uses the --description=<text> form. It is not part of the merge commit message or trailers, --verify does not check it, and without the flag the default .git/description is left untouched (not with --verify)\n  --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
 
@@ -178,6 +192,9 @@ fn parse_args() -> Result<Args, String> {
     let mut log: Option<String> = None;
     let mut log_dobel = false;
     let mut configs: Vec<String> = Vec::new();
+    let mut description: Option<String> = None;
+    let mut description_dobel = false;
+    let mut description_strip_spasi = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -408,6 +425,20 @@ fn parse_args() -> Result<Args, String> {
             s if s.starts_with("--config=") => {
                 configs.push(s["--config=".len()..].to_string());
             }
+            "--description" => {
+                let v = it.next().ok_or("waduh, --description butuh teks deskripsi repo hasil")?;
+                // Nilai diawali strip lewat bentuk spasi
+                // dicatat, ditolak invalid_description di
+                // real_main: teks begitu pakai bentuk
+                // --description=<teks> supaya tidak tertukar
+                // flag lain.
+                if v.starts_with('-') { description_strip_spasi = true; }
+                if description.is_some() { description_dobel = true; } else { description = Some(v); }
+            }
+            s if s.starts_with("--description=") => {
+                let v = s["--description=".len()..].to_string();
+                if description.is_some() { description_dobel = true; } else { description = Some(v); }
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -513,6 +544,9 @@ fn parse_args() -> Result<Args, String> {
         log,
         log_dobel,
         configs,
+        description,
+        description_dobel,
+        description_strip_spasi,
     })
 }
 
@@ -879,6 +913,74 @@ fn config_nilai<'a>(configs: &'a [(String, String)], kunci: &str) -> Option<&'a 
         .iter()
         .find(|(k, _)| k == kunci)
         .map(|(_, v)| v.as_str())
+}
+
+/// description JSON: teks persis seperti argumen, null
+/// tanpa flag, sama di dry-run dan gabung (kontrak
+/// Aegir). Newline akhir yang ditambahkan saat menulis
+/// .git/description tidak ikut tampil di sini.
+fn description_json(args: &Args) -> String {
+    args.description
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Baris yang diawali pola trailer "kunci: nilai"
+/// (kontrak Loki): kunci huruf awal lalu huruf/angka/
+/// strip, boleh ada spasi sebelum titik dua seperti
+/// yang dibaca git interpret-trailers, lalu spasi/tab
+/// dan nilai tidak kosong. Namespace Hiji- lebih
+/// ketat: kunci berawalan Hiji- (kapitalisasi apa
+/// pun) diikuti titik dua ditolak apa pun sesudahnya,
+/// termasuk tanpa spasi dan tanpa nilai, supaya
+/// deskripsi tidak menyamar jadi catatan sumber
+/// Hiji-Source. Spasi/tab awal baris tidak
+/// menyelamatkan. Baris seperti URL (https://...)
+/// dan jam (12:30) bukan pola trailer.
+fn baris_mirip_trailer(baris: &str) -> bool {
+    let s = baris.trim_start();
+    let mut karakter = s.char_indices();
+    match karakter.next() {
+        Some((_, c)) if c.is_ascii_alphabetic() => {}
+        _ => return false,
+    }
+    let mut akhir_kunci = 1;
+    for (i, c) in karakter {
+        if c.is_ascii_alphanumeric() || c == '-' {
+            akhir_kunci = i + c.len_utf8();
+        } else {
+            break;
+        }
+    }
+    let kunci = &s[..akhir_kunci];
+    let sisa = s[akhir_kunci..].trim_start_matches([' ', '\t']);
+    let Some(sesudah) = sisa.strip_prefix(':') else {
+        return false;
+    };
+    if kunci.to_ascii_lowercase().starts_with("hiji-") {
+        return true;
+    }
+    sesudah.starts_with([' ', '\t']) && !sesudah.trim().is_empty()
+}
+
+/// Validasi --description (kontrak kepala Aegir
+/// 27 Des 22.01, kasus Loki/Gefjun): isi boleh
+/// multi-baris maks 4096 karakter, kosong/spasi saja
+/// ditolak, karakter kontrol selain newline dan tab
+/// ditolak, dan baris berpola trailer ditolak.
+/// Unicode, emoji, kutip, dan backslash sah utuh.
+/// Pesan error tidak menggemakan masukan supaya
+/// karakter kontrol tidak ikut bocor ke output.
+fn validasi_description(teks: &str) -> Result<(), String> {
+    let rusak = teks.trim().is_empty()
+        || teks.chars().count() > 4096
+        || teks.chars().any(|c| c.is_control() && c != '\n' && c != '\t')
+        || teks.lines().any(baris_mirip_trailer);
+    if rusak {
+        return Err("waduh, --description tidak sah: isi tidak boleh kosong, maks 4096 karakter, tanpa karakter kontrol selain baris baru dan tab, dan tanpa baris berpola trailer (kunci: nilai, termasuk namespace Hiji-)".to_string());
+    }
+    Ok(())
 }
 
 /// Subjek commit buat blok Hiji-Log: karakter kontrol
@@ -2498,6 +2600,27 @@ fn kerjakan(
         }
     }
 
+    // --description ditulis paling akhir, sesudah
+    // gabungan benar-benar jadi (kontrak Aegir): isi
+    // persis argumen ke .git/description, ditambah
+    // newline akhir bila belum ada. Tidak masuk pesan
+    // commit, trailer, atau Hiji-Source. Tanpa flag
+    // berkas bawaan git init tidak disentuh sama
+    // sekali. Gagal di sini = description_failed dan
+    // output dibersihkan pemanggil, aman diulang.
+    if let Some(description) = &args.description {
+        let isi = if description.ends_with('\n') {
+            description.clone()
+        } else {
+            format!("{description}\n")
+        };
+        if let Err(e) = fs::write(output.join(".git").join("description"), isi) {
+            return Err(format!(
+                "waduh, description gabungan gagal ditulis, output setengah jadi dibersihkan, aman diulang: {e}"
+            ));
+        }
+    }
+
     if args.json {
         let sumber_json: Vec<String> = args
             .sources
@@ -2523,7 +2646,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -2534,6 +2657,7 @@ fn kerjakan(
                     cleanup_json(args),
                     log_json(args),
                     config_json(configs),
+                    description_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -2631,8 +2755,17 @@ fn kerjakan(
             .collect();
         format!("\n- remote terpasang: {}", isi.join(", "))
     };
+    let description_baris = match &args.description {
+        Some(teks) => format!(
+            "\n- description terpasang di .git/description: {}",
+            teks.lines()
+                .find(|baris| !baris.trim().is_empty())
+                .unwrap_or("")
+        ),
+        None => String::new(),
+    };
     Ok(format!(
-        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{description_baris}\n\nprogram ini tidak push. {petunjuk}",
         output.display(),
         baris.join("\n"),
         &commit_gabung[..8.min(commit_gabung.len())],
@@ -2771,6 +2904,8 @@ fn kode_gagal_gabung(pesan: &str) -> &'static str {
         "remote_failed"
     } else if pesan.contains("config gabungan gagal") {
         "config_failed"
+    } else if pesan.contains("description gabungan gagal") {
+        "description_failed"
     } else if pesan.contains("tag gabungan gagal") {
         "tag_failed"
     } else if pesan.contains("tanda tangan gpg") {
@@ -2907,7 +3042,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -2918,6 +3053,7 @@ fn dry_run_json(
                     cleanup_json(args),
                     log_json(args),
                     config_json(configs),
+                    description_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -3386,6 +3522,42 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+
+    // --description cuma buat gabung/dry-run; bareng
+    // --verify, berulang, nilai diawali strip lewat
+    // bentuk spasi, dan isi tidak sah semuanya ditolak
+    // invalid_description sebelum memeriksa apa pun,
+    // output dan sumber belum disentuh sama sekali
+    // (kontrak kepala Aegir). --verify tidak memeriksa
+    // .git/description hasil gabungan.
+    if args.description.is_some() || args.description_dobel || args.description_strip_spasi {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_description",
+                "waduh, --description cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if args.description_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_description",
+                "waduh, --description cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.description_strip_spasi {
+            return Err(gagal_awal(
+                &args,
+                "invalid_description",
+                "waduh, nilai --description diawali strip pakai bentuk --description=<teks>".to_string(),
+            ));
+        }
+        if let Some(teks) = &args.description {
+            if let Err(e) = validasi_description(teks) {
+                return Err(gagal_awal(&args, "invalid_description", e));
+            }
+        }
+    }
 
     // --config cuma buat gabung/dry-run; bareng --verify
     // dan semua pelanggaran format/kunci berbahaya
@@ -4022,6 +4194,15 @@ fn real_main() -> Result<String, String> {
                 .collect();
             format!("\n  config: {} (dipasang sesudah gabungan, dry-run tidak menulis)", isi.join(", "))
         };
+        let description_baris = match &args.description {
+            Some(teks) => format!(
+                "\n  description: {} (ditulis ke .git/description sesudah gabungan, dry-run tidak menulis)",
+                teks.lines()
+                    .find(|baris| !baris.trim().is_empty())
+                    .unwrap_or("")
+            ),
+            None => String::new(),
+        };
         let origin_baris = match &args.origin {
             Some(o) => format!("\n  origin: {o} (dicatat saja, tanpa fetch/push)"),
             None => String::new(),
@@ -4051,7 +4232,7 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -4071,6 +4252,7 @@ fn real_main() -> Result<String, String> {
             cleanup_baris,
             log_baris,
             config_baris,
+            description_baris,
         ));
     }
 
@@ -4165,6 +4347,7 @@ mod tests {
         validasi_encoding, validasi_origin, validasi_remote, validasi_output_branch, validasi_tag, validasi_tag_message, validasi_trailer,
         bersihkan_pesan, validasi_cleanup, GARIS_GUNTING,
         subjek_bersih, validasi_log, validasi_config, config_json, config_nilai,
+        validasi_description,
     };
 
     #[test]
@@ -4975,6 +5158,41 @@ mod tests {
             subjek_bersih("Hiji-Source: palsu main abc1234"),
             "Hiji-Source: palsu main abc1234"
         );
+    }
+
+    #[test]
+    fn description_validasi() {
+        for sah in [
+            "Repo gabungan buat rilis",
+            "baris satu\n\nbaris dua\ttab",
+            "-foo",
+            "- deskripsi diawali strip",
+            "Deskripsi \"berkutip\" dan backslash \\ utuh 🎉 é",
+            "https://contoh.id/repo",
+            "12:30 mulai",
+            "tanpa pola trailer sama sekali",
+        ] {
+            assert!(validasi_description(sah).is_ok(), "{sah:?}");
+        }
+        assert!(validasi_description(&"x".repeat(4096)).is_ok());
+        for rusak in [
+            "",
+            "   ",
+            "\n\t ",
+            "kontrol\u{7}bel",
+            "crlf\r\nbaris",
+            "Hiji-Source: folder main abc1234",
+            "hiji-source:folder main abc1234",
+            "  HIJI-Custom: nilai",
+            "pesan\nCo-authored-by: Nama <nama@contoh.id>",
+            "Signed-off-by: Nama <nama@contoh.id>",
+            "Catatan: nilai",
+            "Kunci:\tnilai",
+            "Kunci : nilai",
+        ] {
+            assert!(validasi_description(rusak).is_err(), "{rusak:?}");
+        }
+        assert!(validasi_description(&"x".repeat(4097)).is_err());
     }
 
     #[test]

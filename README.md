@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.29.0](https://img.shields.io/badge/version-0.29.0-blueviolet)
+![Version: 0.30.0](https://img.shields.io/badge/version-0.30.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -729,6 +729,52 @@ a `config` object with the final entries, sorted by key
 `"config":{}` when no `--config` was given. Without the flag
 the merge behaves exactly as before.
 
+## Set the repository description
+
+Pass `--description <text>` (also `--description=<text>`, once
+only) to write the merged repository's description into
+`.git/description` — git's own description file, the one tools
+such as gitweb show — so the result does not arrive with the
+default placeholder text that otherwise has to be edited by
+hand afterwards:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b \
+  --description "Merged repository for the release.
+Contains repo-a and repo-b with both histories preserved."
+```
+
+The text is written exactly as given after the merge succeeds,
+with a final newline added when it does not already end with
+one. It is not part of the merge commit message, the custom
+trailers, or the `Hiji-Source:` trailers, and without the flag
+the default `.git/description` from `git init` is left
+untouched. With `--dry-run` nothing is written, as usual, but
+the text is still validated and reported.
+
+The text may span multiple lines and may contain unicode,
+emoji, quotes, and backslashes, kept exactly as given. It must
+be at most 4096 characters, must not be empty or whitespace
+only, and must not contain control characters other than
+newline and tab. No line may start with a trailer pattern
+(`Key: value`, including the reserved `Hiji-` namespace such
+as `Hiji-Source:`), so a description cannot masquerade as
+hiji's own source record; rephrase such lines instead. Text
+starting with a dash uses the `--description=<text>` form, and
+its content is validated the same way. Giving the flag twice
+is refused — there is no last-one-wins. Every violation is
+refused with failure code `invalid_description` in `--json`
+output before anything is checked or written, and the output
+folder is not created. In `--json` output the dry-run plan and
+the merge result carry a `description` field with the exact
+text, or `null` without the flag. `--description` works with
+`--dry-run` and the merge itself, not with `--verify` (refused
+with `invalid_description` before anything is checked);
+`--verify` does not check the description, so editing or
+removing `.git/description` afterwards does not affect
+verification, and verifying a merge made with `--description`
+works as usual.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -832,6 +878,7 @@ output repository fails verification, because its history is cut.
 - The merge commit message can carry a `Hiji-Log:` summary of the newest commits per source with `--log` or `--log=<n>` (20 by default, 1 to 100); an empty source is recorded as `empty` instead of failing.
 - Local config entries can be set in the merged repository with repeatable `--config key=value` (at most 32, written after the merge commit so explicit flags still win); keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused with `invalid_config`.
 - Extra named remotes can be recorded in the merged repository with repeatable `--remote <name=url>` (also `--remote=<name=url>`), config only and without fetching or pushing; duplicate names (case-insensitive, including `--remote origin=...` together with `--origin`) are refused with `duplicate_remote`, and bare paths, unsupported schemes, embedded credentials, and token/password query parameters are refused with `invalid_remote` before anything is written.
+- The merged repository's description can be set with `--description <text>` (also `--description=<text>`, once only), written to `.git/description` after the merge succeeds and kept out of the merge commit message and trailers; empty text, control characters other than newline and tab, text over 4096 characters, and lines starting with a trailer pattern (`Key: value`, including the `Hiji-` namespace) are refused with `invalid_description` before anything is written, and `--verify` does not check the description.
 
 ## If a source is a shallow clone
 

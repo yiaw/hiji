@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.29.0" ] || gagal "version bukan hiji 0.29.0"
+[ "$("$BIN" --version)" = "hiji 0.30.0" ] || gagal "version bukan hiji 0.30.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -1934,5 +1934,171 @@ grep -q '"code":"invalid_remote"' "$TMP/out42l.json" \
 "$BIN" --verify "$TMP/hasil-remote" "$TMP/repo-a" "$TMP/repo-b" --json \
   > "$TMP/out42m.json" || gagal "verify hasil ber-remote harusnya lolos"
 grep -q '"ok":true' "$TMP/out42m.json" || gagal "verify hasil ber-remote ok bukan true"
+
+# 43. --description: deskripsi repo hasil ditulis ke
+# .git/description sesudah gabungan, sekali saja,
+# bentuk spasi dan = setara, JSON description persis
+# di dry-run dan gabung / null tanpa flag.
+"$BIN" --help > "$TMP/help43.txt" || gagal "help --description exit bukan nol"
+grep -q -- "--description <text>" "$TMP/help43.txt" \
+  || gagal "help tidak menyebut --description"
+DESK43=$'Repo gabungan 🎉 "rilis" \\ utuh\nBaris kedua é'
+# dry-run json: description persis multi-baris unicode,
+# tidak menulis apa pun
+"$BIN" --output "$TMP/hasil-description" "$TMP/repo-a" "$TMP/repo-b" \
+  --description "$DESK43" --dry-run --json > "$TMP/out43.json" \
+  || gagal "dry-run --description harusnya lolos"
+python3 - "$TMP/out43.json" <<'PYEOF43' || gagal "json dry-run --description isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True, d
+assert d["description"] == 'Repo gabungan 🎉 "rilis" \\ utuh\nBaris kedua é', d
+PYEOF43
+[ ! -e "$TMP/hasil-description" ] || gagal "dry-run --description menulis output"
+# dry-run teks menyebut description yang akan ditulis
+"$BIN" --output "$TMP/hasil-description" "$TMP/repo-a" "$TMP/repo-b" \
+  --description "$DESK43" --dry-run > "$TMP/out43.txt" \
+  || gagal "dry-run teks --description harusnya lolos"
+grep -Fq "description: Repo gabungan 🎉" "$TMP/out43.txt" \
+  || gagal "dry-run teks tidak menyebut description"
+[ ! -e "$TMP/hasil-description" ] || gagal "dry-run teks --description menulis output"
+# gabung: .git/description persis teks + newline akhir,
+# JSON sama seperti dry-run, description tidak masuk
+# pesan commit dan trailer Hiji-Source tetap ada
+"$BIN" --output "$TMP/hasil-description" "$TMP/repo-a" "$TMP/repo-b" \
+  --description "$DESK43" --json > "$TMP/out43b.json" \
+  || gagal "gabung --description harusnya lolos"
+python3 - "$TMP/out43b.json" <<'PYEOF43B' || gagal "json gabung --description isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True, d
+assert d["description"] == 'Repo gabungan 🎉 "rilis" \\ utuh\nBaris kedua é', d
+PYEOF43B
+printf '%s\n' "$DESK43" > "$TMP/description43.expected"
+cmp "$TMP/description43.expected" "$TMP/hasil-description/.git/description" \
+  || gagal ".git/description tidak persis teks + newline akhir"
+git -C "$TMP/hasil-description" log -1 --format=%B > "$TMP/pesan43.txt"
+grep -Fq "🎉" "$TMP/pesan43.txt" \
+  && gagal "description ikut masuk pesan commit gabungan"
+[ "$(grep -c '^Hiji-Source: ' "$TMP/pesan43.txt")" -eq 2 ] \
+  || gagal "trailer Hiji-Source berubah gara-gara --description"
+# bentuk = dengan teks diawali strip: sah, tertulis persis,
+# teks gabung menyebut description terpasang
+"$BIN" --output "$TMP/hasil-description-strip" "$TMP/repo-a" "$TMP/repo-b" \
+  --description="- deskripsi diawali strip" \
+  > "$TMP/out43c.txt" || gagal "gabung --description= strip harusnya lolos"
+[ "$(cat "$TMP/hasil-description-strip/.git/description")" = "- deskripsi diawali strip" ] \
+  || gagal "description diawali strip tidak tertulis persis"
+grep -Fq "description terpasang di .git/description: - deskripsi diawali strip" \
+  "$TMP/out43c.txt" || gagal "teks gabung tidak menyebut description terpasang"
+# teks sudah berakhir newline: tidak ditambah newline lagi
+"$BIN" --output "$TMP/hasil-description-newline" "$TMP/repo-a" "$TMP/repo-b" \
+  --description=$'Sudah ada newline\n' --json > "$TMP/out43d.json" \
+  || gagal "gabung --description newline akhir harusnya lolos"
+printf 'Sudah ada newline\n' > "$TMP/description43d.expected"
+cmp "$TMP/description43d.expected" "$TMP/hasil-description-newline/.git/description" \
+  || gagal "description ber-newline akhir ditambah newline lagi"
+python3 - "$TMP/out43d.json" <<'PYEOF43D' || gagal "json --description newline akhir isinya salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["description"] == "Sudah ada newline\n", d
+PYEOF43D
+# tanpa flag: description null di dry-run dan gabung,
+# .git/description bawaan git init tidak disentuh
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-description" \
+  --dry-run --json > "$TMP/out43e.json" \
+  || gagal "dry-run tanpa --description harusnya lolos"
+grep -Fq '"description":null' "$TMP/out43e.json" \
+  || gagal "tanpa flag description dry-run bukan null"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-description" \
+  --json > "$TMP/out43f.json" \
+  || gagal "gabung tanpa --description harusnya lolos"
+grep -Fq '"description":null' "$TMP/out43f.json" \
+  || gagal "tanpa flag description gabung bukan null"
+mkdir -p "$TMP/init-default43" && git init -q "$TMP/init-default43"
+cmp "$TMP/init-default43/.git/description" \
+  "$TMP/hasil-tanpa-description/.git/description" \
+  || gagal "tanpa flag .git/description bawaan ikut berubah"
+# batas 4096 karakter sah di dry-run, tidak menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-description-4096" \
+  --description="$(printf 'x%.0s' $(seq 1 4096))" --dry-run --json \
+  > "$TMP/out43g.json" || gagal "dry-run --description 4096 harusnya lolos"
+[ ! -e "$TMP/hasil-description-4096" ] \
+  || gagal "dry-run --description 4096 menulis output"
+# isi rusak: invalid_description, output lama utuh,
+# repo tidak ditulis
+mkdir -p "$TMP/hasil-description-buruk" && echo "jangan hilang" > "$TMP/hasil-description-buruk/lama.txt"
+for buruk43 in \
+  "" \
+  "   " \
+  "$(printf 'kontrol\abel')" \
+  "Hiji-Source: repo-a main abc1234" \
+  "hiji-source:repo-a main abc1234" \
+  "Catatan: nilai" \
+  "$(printf 'pesan\nSigned-off-by: Nama <nama@contoh.id>')" \
+  "$(printf 'x%.0s' $(seq 1 4097))"
+do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-description-buruk" --json \
+    --description="$buruk43" > "$TMP/out43h.json" 2>/dev/null \
+    && gagal "--description rusak harusnya gagal: $buruk43"
+  grep -q '"code":"invalid_description"' "$TMP/out43h.json" \
+    || gagal "--description rusak tidak berkode invalid_description: $buruk43"
+  [ "$(cat "$TMP/hasil-description-buruk/lama.txt")" = "jangan hilang" ] \
+    || gagal "--description rusak mengubah output lama: $buruk43"
+  [ ! -e "$TMP/hasil-description-buruk/.git" ] \
+    || gagal "--description rusak menulis repo: $buruk43"
+done
+# dry-run isi rusak juga invalid_description, tanpa output
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-description-dry-buruk" \
+  --description="Hiji-Source: palsu main abc1234" --dry-run --json \
+  > "$TMP/out43i.json" 2>/dev/null \
+  && gagal "dry-run --description trailer palsu harusnya gagal"
+grep -q '"code":"invalid_description"' "$TMP/out43i.json" \
+  || gagal "dry-run --description trailer palsu tidak berkode invalid_description"
+[ ! -e "$TMP/hasil-description-dry-buruk" ] \
+  || gagal "dry-run --description trailer palsu menulis output"
+# berulang semua kombinasi bentuk: invalid_description,
+# bukan terakhir-menang, tanpa output
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-description-dobel" --json \
+  --description satu --description dua > "$TMP/out43j.json" 2>/dev/null \
+  && gagal "--description berulang spasi harusnya gagal"
+grep -q '"code":"invalid_description"' "$TMP/out43j.json" \
+  || gagal "--description berulang spasi tidak berkode invalid_description"
+[ ! -e "$TMP/hasil-description-dobel" ] \
+  || gagal "--description berulang spasi menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-description-dobel" --json \
+  --description=satu --description dua > "$TMP/out43k.json" 2>/dev/null \
+  && gagal "--description berulang campuran harusnya gagal"
+grep -q '"code":"invalid_description"' "$TMP/out43k.json" \
+  || gagal "--description berulang campuran tidak berkode invalid_description"
+[ ! -e "$TMP/hasil-description-dobel" ] \
+  || gagal "--description berulang campuran menulis output"
+# nilai diawali strip lewat bentuk spasi: ditolak
+# invalid_description, diarahkan ke bentuk =
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-description-dobel" --json \
+  --description "-foo" > "$TMP/out43l.json" 2>/dev/null \
+  && gagal "--description spasi diawali strip harusnya gagal"
+grep -q '"code":"invalid_description"' "$TMP/out43l.json" \
+  || gagal "--description spasi strip tidak berkode invalid_description"
+[ ! -e "$TMP/hasil-description-dobel" ] \
+  || gagal "--description spasi strip menulis output"
+# bareng --verify: ditolak invalid_description sebelum
+# memeriksa output yang tidak ada
+"$BIN" --verify "$TMP/hasil-tidak-ada43" "$TMP/repo-a" "$TMP/repo-b" \
+  --description "Deskripsi apa pun" \
+  --json > "$TMP/out43m.json" 2>/dev/null \
+  && gagal "--description bareng --verify harusnya gagal"
+grep -q '"code":"invalid_description"' "$TMP/out43m.json" \
+  || gagal "--description bareng verify tidak ditolak invalid_description sebelum memeriksa"
+# verify hasil ber-description lolos, dan verify tidak
+# memeriksa description: diubah sesudah gabung tetap lolos
+"$BIN" --verify "$TMP/hasil-description" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out43n.json" || gagal "verify hasil ber-description harusnya lolos"
+grep -q '"ok":true' "$TMP/out43n.json" || gagal "verify hasil ber-description ok bukan true"
+echo "diubah manual sesudah gabung" > "$TMP/hasil-description/.git/description"
+"$BIN" --verify "$TMP/hasil-description" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out43o.json" || gagal "verify sesudah description diubah harusnya tetap lolos"
+grep -q '"ok":true' "$TMP/out43o.json" \
+  || gagal "verify ikut memeriksa description, ok bukan true"
 
 echo "SEMUA TES LULUS"
