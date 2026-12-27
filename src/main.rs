@@ -166,10 +166,35 @@ struct Args {
     /// sesudah template disalin.
     template: Option<String>,
     template_dobel: bool,
+    /// Git-dir terpisah (--separate-git-dir <folder>,
+    /// run 28 Des 02.01): folder kerja output berisi
+    /// berkas .git penunjuk, repo sebenarnya (HEAD,
+    /// objects, refs, config, description, template,
+    /// remote, tag) di folder git-dir terpisah,
+    /// seperti git init --separate-git-dir. Sekali
+    /// saja; berulang dicatat supaya ditolak
+    /// invalid_separate_git_dir, sama seperti bareng
+    /// --bare/--verify dan semua bentuk tidak sah
+    /// lain, sebelum menulis apa pun. Verify atas
+    /// hasil separate tanpa flag ini tetap jalan:
+    /// git menemukan git-dir dari berkas penunjuk.
+    separate_git_dir: Option<String>,
+    separate_git_dir_dobel: bool,
+    /// Path absolut ternormalisasi git-dir hasil
+    /// penyelesaian validasi di real_main (relatif
+    /// dihitung dari direktori kerja pemanggil,
+    /// symlink awalan ikut teresolusi); dipakai
+    /// git init, template, description, dan
+    /// pembersihan gagal tengah.
+    separate_git_dir_abs: Option<PathBuf>,
+    /// Git-dir sudah ada sebagai folder kosong
+    /// sebelum run ini: gagal tengah membersihkan
+    /// isinya saja, foldernya tidak dihapus.
+    separate_git_dir_sudah_ada: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -190,7 +215,8 @@ fn usage() -> &'static str {
   --log[=<n>]            Add a Hiji-Log block to the merge commit message body: the newest <n> commits of each source, newest first, in source order (default 20, from 1 to 100). Only --log and --log=<n> are supported; a separate number after --log is read as a repository. An empty source is recorded as empty instead of failing. The block replaces the source list and sits before the trailers (not with --verify)
   --config <key=value>   Set a local git config entry in the merged repository after the merge commit is created, repeatable, also --config=<key=value>; at most 32 entries, values at most 1024 characters. Section and key names are case-insensitive (shown lower-cased in JSON), subsections keep their case, and a repeated key keeps the last value. Keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused (for example alias.*, core.hookspath, core.fsmonitor, core.pager, core.sshcommand, core.gitproxy, credential.helper and credential.*.helper, include.path, includeif.*.path, protocol.allow and protocol.*.allow, diff.*.command, diff.*.textconv, merge.*.driver, filter.*.clean, filter.*.smudge, filter.*.process, remote.*.url, url.*.insteadof, extensions.*); the full list is in the README. Explicit hiji flags still win for the merge commit itself, because the config is written after it; a bare --signoff may take its identity from --config user.name/user.email when neither --committer nor the environment provides one (not with --verify)
   --description <text>   Description of the merged repository, written to .git/description after the merge succeeds; also --description=<text>, once only. At most 4096 characters, may span multiple lines, must not be empty or whitespace only, no control characters except newline and tab, and no line may start with a trailer pattern (key: value, including the Hiji- namespace). Text starting with a dash uses the --description=<text> form. It is not part of the merge commit message or trailers, --verify does not check it, and without the flag the default .git/description is left untouched (not with --verify)\n  --object-format <sha1|sha256>  Object format of the merged repository, like git init --object-format; also --object-format=<sha1|sha256>, once only. Without the flag the format follows the local sources when they all agree; mixing sha1 and sha256 sources, or a flag that disagrees with a known local source, is refused before anything is written. A remote source format is not known before fetching, so without the flag sha1 is used and a mismatched remote fails at fetch time (not with --verify)\n  --bare                 Create the merged repository as a bare repository: the output folder itself is the bare repository (core.bare=true), with no working tree or checkout, HEAD pointing at the output branch (--output-branch, default main), ready to clone from. All companion flags still work: --description writes the description file at the root of the bare repository, --origin/--remote/--config write its local config, and --tag points at the merge commit. Once only and without a value; --bare=<anything>, repeating --bare, and combining it with --verify are refused with invalid_bare before anything is written. Verify a bare result without this flag, as usual (not with --verify)
-  --template <folder>    Copy a template folder into the merged repository's git directory after the merge succeeds, like git init --template; also --template=<folder>, once only. The contents land in .git/ (or the root of a bare repository), so hooks/, info/, and description from the template apply to the result; file permissions are kept where the platform allows. Top-level entries named config, HEAD, objects, refs, packed-refs, index, shallow, commondir, gitdir, worktrees, or modules are refused, as are symlinks, special files, an empty or missing folder, more than 1000 files, a file over 4 MiB, over 16 MiB in total, nesting deeper than 16, and case-insensitive name collisions, all with invalid_template before anything is written. Explicit --description, --config, --origin, and --remote flags still win over template files because they are written afterwards; --verify does not check the template (not with --verify)
+  --template <folder>    Copy a template folder into the merged repository's git directory after the merge succeeds, like git init --template; also --template=<folder>, once only. The contents land in .git/ (or the root of a bare repository), so hooks/, info/, and description from the template apply to the result; file permissions are kept where the platform allows. Top-level entries named config, HEAD, objects, refs, packed-refs, index, shallow, commondir, gitdir, worktrees, or modules are refused, as are symlinks, special files, an empty or missing folder, more than 1000 files, a file over 4 MiB, over 16 MiB in total, nesting deeper than 16, and case-insensitive name collisions, all with invalid_template before anything is written. Explicit --description, --config, --origin, and --remote flags still win over template files; --verify does not check the template (not with --verify)
+  --separate-git-dir <folder>  Keep the merged repository's git directory in a separate folder, like git init --separate-git-dir; also --separate-git-dir=<folder>, once only. The output folder is the working tree with the merged checkout, and its .git is a small file pointing at the separate git directory, where HEAD, objects, refs, config, description, template files, remotes, and tags live; --template, --description, --config, --origin, --remote, and --tag all apply there, and explicit flags still win over template files. The folder must not exist yet (its parent folder must exist) or must be an existing empty folder, and it must not be the output folder, inside it, contain it, or be the same as or inside a local source folder. Relative paths are taken from the current directory; spaces and unicode are fine. Combining it with --bare or --verify, repeating it, or any of those folder problems is refused with invalid_separate_git_dir before anything is written. Verify a separate result without this flag, as usual (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -241,6 +267,8 @@ fn parse_args() -> Result<Args, String> {
     let mut bare_nilai = false;
     let mut template: Option<String> = None;
     let mut template_dobel = false;
+    let mut separate_git_dir: Option<String> = None;
+    let mut separate_git_dir_dobel = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -511,6 +539,14 @@ fn parse_args() -> Result<Args, String> {
                 let v = s["--template=".len()..].to_string();
                 if template.is_some() { template_dobel = true; } else { template = Some(v); }
             }
+            "--separate-git-dir" => {
+                let v = it.next().ok_or("waduh, --separate-git-dir butuh folder git-dir")?;
+                if separate_git_dir.is_some() { separate_git_dir_dobel = true; } else { separate_git_dir = Some(v); }
+            }
+            s if s.starts_with("--separate-git-dir=") => {
+                let v = s["--separate-git-dir=".len()..].to_string();
+                if separate_git_dir.is_some() { separate_git_dir_dobel = true; } else { separate_git_dir = Some(v); }
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -627,6 +663,10 @@ fn parse_args() -> Result<Args, String> {
         bare_nilai,
         template,
         template_dobel,
+        separate_git_dir,
+        separate_git_dir_dobel,
+        separate_git_dir_abs: None,
+        separate_git_dir_sudah_ada: false,
     })
 }
 
@@ -1180,6 +1220,109 @@ fn salin_template(template: &str, git_dir: &Path) -> Result<(), String> {
         })?;
     }
     Ok(())
+}
+
+/// separate_git_dir JSON: path persis seperti
+/// argumen, null tanpa flag, sama di dry-run dan
+/// gabung (preseden template).
+fn separate_git_dir_json(args: &Args) -> String {
+    args.separate_git_dir
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Validasi --separate-git-dir sebelum menulis apa
+/// pun: nilai tidak kosong, folder git-dir belum ada
+/// (induknya wajib ada dan folder) atau sudah ada
+/// sebagai folder kosong, dan tidak sama/di dalam
+/// output, output tidak di dalam git-dir, tidak
+/// sama/di dalam folder sumber lokal mana pun, dan
+/// tidak saling di dalam folder --template.
+/// Perbandingan memakai path absolut ternormalisasi
+/// (path_absolut: relatif dari direktori kerja
+/// pemanggil, . dan .. dilipat, symlink awalan yang
+/// sudah ada ikut teresolusi), jadi symlink yang
+/// sesudah resolusi nyata masuk output/sumber ikut
+/// ditolak. Mengembalikan (path absolut, sudah ada
+/// sebagai folder kosong).
+fn validasi_separate_git_dir(
+    args: &Args,
+) -> Result<(PathBuf, bool), String> {
+    let nilai = args
+        .separate_git_dir
+        .as_deref()
+        .expect("validasi separate hanya dipanggil dengan flag");
+    if nilai.trim().is_empty() || nilai.chars().any(|c| c.is_control()) {
+        return Err("waduh, --separate-git-dir butuh folder git-dir".to_string());
+    }
+    let git_dir_abs = path_absolut(Path::new(nilai));
+    let output_abs = path_absolut(&args.output);
+    if git_dir_abs == output_abs
+        || git_dir_abs.starts_with(&output_abs)
+        || output_abs.starts_with(&git_dir_abs)
+    {
+        return Err(format!(
+            "waduh, folder --separate-git-dir '{nilai}' dan folder output tidak boleh sama atau saling di dalam"
+        ));
+    }
+    for src in &args.sources {
+        let repo = normalkan_repo(&src.repo);
+        if !Path::new(&repo).is_dir() {
+            continue;
+        }
+        let sumber_abs = path_absolut(Path::new(&repo));
+        if git_dir_abs == sumber_abs || git_dir_abs.starts_with(&sumber_abs) {
+            return Err(format!(
+                "waduh, folder --separate-git-dir '{nilai}' sama dengan atau di dalam repo sumber '{}', pilih folder git-dir di luar repo sumber",
+                src.repo
+            ));
+        }
+    }
+    // Git-dir dan folder template tidak boleh saling
+    // di dalam: template disalin ke git-dir sesudah
+    // gabungan, git-dir di dalam template akan ikut
+    // tersalin ke dirinya sendiri.
+    if let Some(template) = &args.template {
+        let template_abs = path_absolut(Path::new(template));
+        if git_dir_abs.starts_with(&template_abs)
+            || template_abs.starts_with(&git_dir_abs)
+        {
+            return Err(format!(
+                "waduh, folder --separate-git-dir '{nilai}' dan folder --template tidak boleh sama atau saling di dalam"
+            ));
+        }
+    }
+    match fs::metadata(&git_dir_abs) {
+        Ok(meta) => {
+            if !meta.is_dir() {
+                return Err(format!(
+                    "waduh, --separate-git-dir '{nilai}' sudah ada dan bukan folder, pilih folder git-dir lain"
+                ));
+            }
+            let mut isi = fs::read_dir(&git_dir_abs).map_err(|e| {
+                format!("waduh, folder --separate-git-dir '{nilai}' tidak bisa dibaca: {e}")
+            })?;
+            if isi.next().is_some() {
+                return Err(format!(
+                    "waduh, folder --separate-git-dir '{nilai}' sudah berisi, kosongkan dulu atau pilih folder lain, tidak ada yang kuubah"
+                ));
+            }
+            Ok((git_dir_abs, true))
+        }
+        Err(_) => {
+            let induk_ada = git_dir_abs
+                .parent()
+                .map(|induk| induk.is_dir())
+                .unwrap_or(false);
+            if !induk_ada {
+                return Err(format!(
+                    "waduh, folder induk --separate-git-dir '{nilai}' tidak ada, buat dulu folder induknya atau pilih path lain"
+                ));
+            }
+            Ok((git_dir_abs, false))
+        }
+    }
 }
 
 /// object_format JSON: format efektif yang benar-benar
@@ -2359,6 +2502,10 @@ fn normalkan_repo(repo: &str) -> String {
 /// (symlink ikut), sisanya ditempel apa adanya
 /// sesudah . dan .. dilipat.
 fn path_absolut(path: &Path) -> PathBuf {
+    path_absolut_dalam(path, 0)
+}
+
+fn path_absolut_dalam(path: &Path, dalam: usize) -> PathBuf {
     let absolut = if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -2387,6 +2534,31 @@ fn path_absolut(path: &Path) -> PathBuf {
                 hasil.push(bagian);
             }
             return hasil;
+        }
+        // Symlink menggantung (target belum ada) tidak
+        // bisa di-canonicalize, tapi tujuan nyatanya
+        // tetap harus ikut perbandingan guard: ikuti
+        // tautannya secara leksikal lalu normalkan
+        // ulang. Batas kedalaman buat lingkaran symlink.
+        if dalam < 40 {
+            if let Ok(meta) = fs::symlink_metadata(&awalan) {
+                if meta.file_type().is_symlink() {
+                    if let Ok(target) = fs::read_link(&awalan) {
+                        let mut gabung = if target.is_absolute() {
+                            target
+                        } else {
+                            awalan
+                                .parent()
+                                .map(|induk| induk.join(&target))
+                                .unwrap_or(target)
+                        };
+                        for bagian in sisa.iter().rev() {
+                            gabung.push(bagian);
+                        }
+                        return path_absolut_dalam(&gabung, dalam + 1);
+                    }
+                }
+            }
         }
         match awalan.file_name() {
             Some(nama) => {
@@ -2661,6 +2833,17 @@ fn kerjakan(
         init_args.push("--bare");
     }
     init_args.push(&format_arg_init);
+    // --separate-git-dir: git sendiri yang membuat
+    // folder git-dir dan berkas .git penunjuk di
+    // folder kerja output berisi path absolut
+    // ternormalisasi ini; semua perintah git
+    // berikutnya jalan dari output seperti biasa
+    // dan mendarat di git-dir sebenarnya.
+    let separate_arg;
+    if let Some(git_dir_abs) = &args.separate_git_dir_abs {
+        separate_arg = format!("--separate-git-dir={}", git_dir_abs.display());
+        init_args.push(&separate_arg);
+    }
     let output_str = output.to_string_lossy();
     init_args.push(&output_str);
     git(&init_args, None)?;
@@ -2894,21 +3077,6 @@ fn kerjakan(
     if !args.bare {
         git(&["reset", "--quiet", "--hard", "HEAD"], Some(output))?;
     }
-    // --template disalin sesudah commit gabungan dan
-    // checkout jadi, sebelum origin/remote/tag/config/
-    // description: hooks template tidak ikut jalan
-    // selama gabungan, dan flag eksplisit yang ditulis
-    // sesudahnya tetap menang atas berkas template.
-    // Gagal di sini = template_failed dan output
-    // dibersihkan pemanggil, aman diulang.
-    if let Some(template) = &args.template {
-        let git_dir = if args.bare {
-            output.to_path_buf()
-        } else {
-            output.join(".git")
-        };
-        salin_template(template, &git_dir)?;
-    }
     // --origin hanya mencatat remote di config: tidak fetch,
     // tidak push, tidak menyentuh jaringan sama sekali, jadi
     // URL yang belum terjangkau tetap lolos gabung (Aegir).
@@ -2995,6 +3163,28 @@ fn kerjakan(
         }
     }
 
+    // --template disalin sesudah commit gabungan,
+    // checkout, origin/remote/tag, dan config jadi,
+    // sebelum description: hooks template tidak ikut
+    // jalan selama gabungan dan tidak ada perintah
+    // git hiji sesudah hooks template terpasang.
+    // Flag eksplisit tetap menang: config/origin/
+    // remote menulis config yang memang dilarang ada
+    // di template, tag menulis refs yang juga
+    // dilarang, dan --description ditulis sesudah
+    // template. Gagal di sini = template_failed dan
+    // output dibersihkan pemanggil, aman diulang.
+    if let Some(template) = &args.template {
+        let git_dir = if args.bare {
+            output.to_path_buf()
+        } else if let Some(git_dir_abs) = &args.separate_git_dir_abs {
+            git_dir_abs.clone()
+        } else {
+            output.join(".git")
+        };
+        salin_template(template, &git_dir)?;
+    }
+
     // --description ditulis paling akhir, sesudah
     // gabungan benar-benar jadi (kontrak Aegir): isi
     // persis argumen ke berkas description repo
@@ -3013,6 +3203,8 @@ fn kerjakan(
         };
         let path_description = if args.bare {
             output.join("description")
+        } else if let Some(git_dir_abs) = &args.separate_git_dir_abs {
+            git_dir_abs.join("description")
         } else {
             output.join(".git").join("description")
         };
@@ -3048,7 +3240,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -3063,6 +3255,7 @@ fn kerjakan(
                     object_format_json(args),
                     args.bare,
                     template_json(args),
+                    separate_git_dir_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -3195,14 +3388,32 @@ fn kerjakan(
     let template_baris = match &args.template {
         Some(t) => format!(
             "\n- template {t} tersalin ke {}",
-            if args.bare { "akar repo bare" } else { ".git/" }
+            if args.bare {
+                "akar repo bare"
+            } else if args.separate_git_dir.is_some() {
+                "git-dir terpisah"
+            } else {
+                ".git/"
+            }
+        ),
+        None => String::new(),
+    };
+    let separate_baris = match &args.separate_git_dir {
+        Some(g) => format!(
+            "\n- git-dir terpisah di {g}, folder kerja di atas berisi berkas .git penunjuk ke sana"
         ),
         None => String::new(),
     };
     let description_baris = match &args.description {
         Some(teks) => format!(
             "\n- description terpasang di {}: {}",
-            if args.bare { "description (akar repo bare)" } else { ".git/description" },
+            if args.bare {
+                "description (akar repo bare)"
+            } else if args.separate_git_dir.is_some() {
+                "description (git-dir terpisah)"
+            } else {
+                ".git/description"
+            },
             teks.lines()
                 .find(|baris| !baris.trim().is_empty())
                 .unwrap_or("")
@@ -3210,7 +3421,7 @@ fn kerjakan(
         None => String::new(),
     };
     Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}\n\nprogram ini tidak push. {petunjuk}",
         if args.bare { " bare" } else { "" },
         output.display(),
         baris.join("\n"),
@@ -3490,7 +3701,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -3505,6 +3716,7 @@ fn dry_run_json(
                     object_format_json(args),
                     args.bare,
                     template_json(args),
+                    separate_git_dir_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -3973,6 +4185,48 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+
+    // --separate-git-dir cuma buat gabung/dry-run;
+    // bareng --verify, bareng --bare, berulang, dan
+    // folder git-dir tidak sah semuanya ditolak
+    // invalid_separate_git_dir sebelum memeriksa apa
+    // pun, output dan sumber belum disentuh sama
+    // sekali. Blok ini sebelum blok --bare supaya
+    // gabungan --bare + --separate-git-dir berkode
+    // invalid_separate_git_dir. Verify atas hasil
+    // separate tanpa flag ini jalan seperti biasa di
+    // verifikasi(): git menemukan git-dir dari berkas
+    // .git penunjuk di folder kerja.
+    if args.separate_git_dir.is_some() || args.separate_git_dir_dobel {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_separate_git_dir",
+                "waduh, --separate-git-dir cuma buat gabung atau --dry-run, bukan --verify; verify hasil separate tanpa --separate-git-dir saja".to_string(),
+            ));
+        }
+        if args.bare || args.bare_dobel || args.bare_nilai {
+            return Err(gagal_awal(
+                &args,
+                "invalid_separate_git_dir",
+                "waduh, --separate-git-dir tidak bisa bareng --bare, repo bare tidak punya folder kerja".to_string(),
+            ));
+        }
+        if args.separate_git_dir_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_separate_git_dir",
+                "waduh, --separate-git-dir cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        match validasi_separate_git_dir(&args) {
+            Ok((git_dir_abs, sudah_ada)) => {
+                args.separate_git_dir_abs = Some(git_dir_abs);
+                args.separate_git_dir_sudah_ada = sudah_ada;
+            }
+            Err(e) => return Err(gagal_awal(&args, "invalid_separate_git_dir", e)),
+        }
+    }
 
     // --bare cuma buat gabung/dry-run; bareng
     // --verify, berulang, dan bentuk bernilai
@@ -4790,7 +5044,13 @@ fn real_main() -> Result<String, String> {
                 teks.lines()
                     .find(|baris| !baris.trim().is_empty())
                     .unwrap_or(""),
-                if args.bare { "description di akar repo bare" } else { ".git/description" }
+                if args.bare {
+                    "description di akar repo bare"
+                } else if args.separate_git_dir.is_some() {
+                    "description di git-dir terpisah"
+                } else {
+                    ".git/description"
+                }
             ),
             None => String::new(),
         };
@@ -4827,7 +5087,19 @@ fn real_main() -> Result<String, String> {
         let template_baris = match &args.template {
             Some(t) => format!(
                 "\n  template: {t} (disalin ke {} sesudah gabungan, dry-run tidak menulis)",
-                if args.bare { "akar repo bare" } else { ".git/" }
+                if args.bare {
+                    "akar repo bare"
+                } else if args.separate_git_dir.is_some() {
+                    "git-dir terpisah"
+                } else {
+                    ".git/"
+                }
+            ),
+            None => String::new(),
+        };
+        let separate_baris = match &args.separate_git_dir {
+            Some(g) => format!(
+                "\n  separate git dir: {g} (git-dir terpisah, folder kerja berisi berkas .git penunjuk, dry-run tidak menulis)"
             ),
             None => String::new(),
         };
@@ -4836,7 +5108,7 @@ fn real_main() -> Result<String, String> {
             if args.bare { "ya" } else { "tidak" }
         );
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
@@ -4860,6 +5132,7 @@ fn real_main() -> Result<String, String> {
             description_baris,
             template_baris,
             bare_baris,
+            separate_baris,
         ));
     }
 
@@ -4911,6 +5184,14 @@ fn real_main() -> Result<String, String> {
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
             bersihkan(output, dibuat_baru);
+            // Git-dir terpisah buatan run ini ikut
+            // dibersihkan; folder kosong yang sudah ada
+            // sebelumnya cuma dibersihkan isinya,
+            // foldernya tidak dihapus (bersihkan dengan
+            // dibuat_baru=false), sama seperti output.
+            if let Some(git_dir_abs) = &args.separate_git_dir_abs {
+                bersihkan(git_dir_abs, !args.separate_git_dir_sudah_ada);
+            }
             Err(if args.json {
                 json_gagal_gabung(output, kode_gagal_gabung(&e), &e)
             } else {

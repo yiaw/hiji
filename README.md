@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.33.1](https://img.shields.io/badge/version-0.33.1-blueviolet)
+![Version: 0.34.0](https://img.shields.io/badge/version-0.34.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -862,8 +862,9 @@ hiji --verify ./merged ./repo-a ./repo-b --json
 
 The template is copied after the merge commit and checkout, so
 template hooks never run during the merge itself, and explicit
-flags still win over template files: `--description`, `--config`,
-`--origin`, and `--remote` are written afterwards. A template
+flags still win over template files: `--description` is written
+afterwards, and `--config`, `--origin`, and `--remote` write the
+config file a template may not contain. A template
 file that already exists in the git directory (a `hooks/*.sample`
 file or the default `description`, for example) is replaced by
 the template, as with `git init`.
@@ -884,6 +885,52 @@ output the dry-run plan and the merge result carry a top-level
 without the flag; the text dry run prints a `template:` line
 when the flag is given. The dry run validates the whole template
 without writing anything.
+
+## Separate git directory
+
+Pass `--separate-git-dir <folder>` (also
+`--separate-git-dir=<folder>`, once only) to keep the merged
+repository's git directory in a separate folder, like
+`git init --separate-git-dir`. The output folder is the working
+tree with the merged checkout, and its `.git` is a small file
+pointing at the separate git directory, where `HEAD`, objects,
+refs, config, `description`, template files, remotes, and tags
+live:
+
+```bash
+hiji --output merged repo-a repo-b --separate-git-dir merged.git
+git -C merged status
+git -C merged log
+hiji --verify merged repo-a repo-b
+```
+
+Every companion flag applies in the separate git directory:
+`--template` is copied there, `--description` writes its
+`description` file, and `--config`, `--origin`, `--remote`, and
+`--tag` work as usual, with explicit flags still winning over
+template files. Verify a separate result without the flag, as
+usual: git finds the git directory through the `.git` pointer
+file, so `--verify` checks trailers, merge-commit parents, and
+object integrity exactly as for a regular result.
+
+The git directory folder must not exist yet (its parent folder
+must exist) or must be an existing empty folder. It must not be
+the output folder, inside it, or contain it, and it must not be
+the same as or inside a local source folder; a symlink that
+resolves into the output or a source folder is refused too.
+Relative paths are taken from the current directory, and paths
+with spaces or unicode are fine. Combining
+`--separate-git-dir` with `--bare` or `--verify`, repeating it,
+an empty value, or any of those folder problems fails with
+failure code `invalid_separate_git_dir` before anything is
+written. A failure halfway cleans up both the output folder and
+the git directory this run created (a pre-existing empty git
+directory folder is kept, only its contents are cleaned). In
+`--json` output the dry-run plan and the merge result carry a
+top-level `separate_git_dir` field with the path exactly as
+given, or `null` without the flag; the text dry run prints a
+`separate git dir:` line when the flag is given, and the dry
+run validates the folder without writing anything.
 
 ## Verify a merge
 
@@ -1032,7 +1079,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above.
 
 Example:
 

@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.33.1" ] || gagal "version bukan hiji 0.33.1"
+[ "$("$BIN" --version)" = "hiji 0.34.0" ] || gagal "version bukan hiji 0.34.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -2403,5 +2403,262 @@ grep -q '"code":"invalid_template"' "$TMP/out46h.json" \
 grep -q '"code":"invalid_template"' "$TMP/out46i.json" \
   || gagal "--template bareng verify tidak berkode invalid_template"
 grep -q -- "--template" "$TMP/help.txt" || gagal "help tidak menyebut --template"
+
+# 47. --separate-git-dir: folder kerja output berisi berkas
+# .git penunjuk, repo sebenarnya di git-dir terpisah,
+# pendamping jalan di git-dir sebenarnya, verify tanpa flag
+# lolos, bentuk tidak sah ditolak invalid_separate_git_dir
+# sebelum menulis, gagal tengah membersihkan dua-duanya.
+"$BIN" --output "$TMP/hasil-separate" "$TMP/repo-a" "$TMP/repo-b" \
+  --separate-git-dir "$TMP/hasil-separate.git" --json \
+  > "$TMP/out47.json" || gagal "gabung --separate-git-dir gagal"
+grep -q "\"separate_git_dir\":\"$TMP/hasil-separate.git\"" "$TMP/out47.json" \
+  || gagal "json separate_git_dir bukan path apa adanya"
+[ -f "$TMP/hasil-separate/.git" ] \
+  || gagal ".git hasil separate bukan berkas penunjuk"
+[ "$(cat "$TMP/hasil-separate/.git")" = "gitdir: $TMP/hasil-separate.git" ] \
+  || gagal "isi berkas .git penunjuk salah: $(cat "$TMP/hasil-separate/.git")"
+[ -f "$TMP/hasil-separate.git/HEAD" ] && [ -d "$TMP/hasil-separate.git/objects" ] \
+  && [ -d "$TMP/hasil-separate.git/refs" ] && [ -f "$TMP/hasil-separate.git/config" ] \
+  && [ -f "$TMP/hasil-separate.git/description" ] \
+  || gagal "git-dir terpisah tidak berisi repo sebenarnya"
+[ "$(cat "$TMP/hasil-separate/repo-a/isi.txt")" = "isi A" ] \
+  || gagal "checkout separate isi A salah"
+[ "$(cat "$TMP/hasil-separate/repo-b/isi.txt")" = "isi B" ] \
+  || gagal "checkout separate isi B salah"
+git -C "$TMP/hasil-separate" status --porcelain > /dev/null \
+  || gagal "git -C output separate status gagal"
+git -C "$TMP/hasil-separate" log --oneline | grep -q "commit repo-a" \
+  || gagal "git -C output separate log tidak ada riwayat A"
+git -C "$TMP/hasil-separate" log --oneline | grep -q "commit repo-b" \
+  || gagal "git -C output separate log tidak ada riwayat B"
+# verify hasil separate tanpa flag lolos
+"$BIN" --verify "$TMP/hasil-separate" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out47v.json" || gagal "verify hasil separate tanpa flag harusnya lolos"
+grep -q '"ok":true' "$TMP/out47v.json" || gagal "verify separate ok bukan true"
+"$BIN" --verify "$TMP/hasil-separate" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify separate teks harusnya lolos"
+# ringkasan teks menyebut git-dir terpisah
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-teks" \
+  --separate-git-dir="$TMP/hasil-separate-teks.git" \
+  > "$TMP/out47teks.txt" || gagal "gabung separate bentuk = gagal"
+grep -q "git-dir terpisah di $TMP/hasil-separate-teks.git" "$TMP/out47teks.txt" \
+  || gagal "ringkasan separate tidak menyebut git-dir terpisah"
+# path relatif dari direktori kerja pemanggil, json apa adanya
+cd "$TMP" && "$BIN" --output hasil-separate-rel repo-a repo-b \
+  --separate-git-dir gitdir-rel.git --json > "$TMP/out47rel.json" \
+  || gagal "gabung separate path relatif gagal"
+grep -q '"separate_git_dir":"gitdir-rel.git"' "$TMP/out47rel.json" \
+  || gagal "json separate relatif bukan path apa adanya"
+[ "$(cat "$TMP/hasil-separate-rel/.git")" = "gitdir: $TMP/gitdir-rel.git" ] \
+  || gagal "penunjuk separate relatif bukan path absolut ternormalisasi"
+# folder git-dir kosong yang sudah ada diterima, path
+# spasi/unicode diterima
+mkdir -p "$TMP/git dir é.git"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil sep é" \
+  --separate-git-dir="$TMP/git dir é.git" > /dev/null \
+  || gagal "gabung separate folder kosong ada + spasi/unicode gagal"
+[ "$(cat "$TMP/hasil sep é/.git")" = "gitdir: $TMP/git dir é.git" ] \
+  || gagal "penunjuk separate spasi/unicode salah"
+git -C "$TMP/hasil sep é" log --oneline | grep -q "commit repo-a" \
+  || gagal "log separate spasi/unicode gagal"
+# pendamping jalan di git-dir sebenarnya: template,
+# description eksplisit menang template, config, origin,
+# remote, tag
+"$BIN" --output "$TMP/hasil-separate-lengkap" "$TMP/repo-a" "$TMP/repo-b" \
+  --separate-git-dir "$TMP/hasil-separate-lengkap.git" \
+  --template "$TMP/template-tim" \
+  --description "Deskripsi separate eksplisit" \
+  --origin https://contoh.id/gabungan.git \
+  --remote upstream=https://contoh.id/upstream.git \
+  --config user.name="Nama Separate" --tag gabungan-47 --json \
+  > "$TMP/out47b.json" || gagal "gabung separate lengkap gagal"
+[ -x "$TMP/hasil-separate-lengkap.git/hooks/pre-commit" ] \
+  || gagal "hook template separate tidak di git-dir sebenarnya"
+[ "$(cat "$TMP/hasil-separate-lengkap.git/description")" = "Deskripsi separate eksplisit" ] \
+  || gagal "description separate tidak di git-dir sebenarnya atau kalah template"
+[ "$(git -C "$TMP/hasil-separate-lengkap" config remote.origin.url)" = "https://contoh.id/gabungan.git" ] \
+  || gagal "origin separate tidak tercatat"
+[ "$(git -C "$TMP/hasil-separate-lengkap" config remote.upstream.url)" = "https://contoh.id/upstream.git" ] \
+  || gagal "remote upstream separate tidak tercatat"
+[ "$(git -C "$TMP/hasil-separate-lengkap" config user.name)" = "Nama Separate" ] \
+  || gagal "config separate tidak terpasang"
+[ "$(git -C "$TMP/hasil-separate-lengkap" rev-parse 'gabungan-47^{commit}')" = "$(git -C "$TMP/hasil-separate-lengkap" rev-parse HEAD)" ] \
+  || gagal "tag separate tidak menunjuk commit gabungan"
+"$BIN" --verify "$TMP/hasil-separate-lengkap" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify separate lengkap harusnya lolos"
+# dry-run json+teks tidak menulis dua-duanya, tanpa flag null
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-dry" \
+  --separate-git-dir "$TMP/hasil-separate-dry.git" --dry-run --json \
+  > "$TMP/out47c.json" || gagal "dry-run separate gagal"
+grep -q "\"separate_git_dir\":\"$TMP/hasil-separate-dry.git\"" "$TMP/out47c.json" \
+  || gagal "dry-run json separate_git_dir bukan path apa adanya"
+[ ! -e "$TMP/hasil-separate-dry" ] && [ ! -e "$TMP/hasil-separate-dry.git" ] \
+  || gagal "dry-run separate menulis output/git-dir"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-dry" \
+  --separate-git-dir "$TMP/hasil-separate-dry.git" --dry-run \
+  > "$TMP/out47d.txt" || gagal "dry-run separate teks gagal"
+grep -q "separate git dir: $TMP/hasil-separate-dry.git" "$TMP/out47d.txt" \
+  || gagal "dry-run teks tidak menyebut git-dir terpisah"
+grep -q "git-dir terpisah" "$TMP/out47d.txt" \
+  || gagal "dry-run teks tidak ada kata git-dir terpisah"
+[ ! -e "$TMP/hasil-separate-dry" ] && [ ! -e "$TMP/hasil-separate-dry.git" ] \
+  || gagal "dry-run separate teks menulis output/git-dir"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-separate" --json \
+  > "$TMP/out47e.json" || gagal "gabung tanpa separate json gagal"
+grep -q '"separate_git_dir":null' "$TMP/out47e.json" \
+  || gagal "gabung tanpa separate json separate_git_dir bukan null"
+[ -d "$TMP/hasil-tanpa-separate/.git" ] \
+  || gagal "tanpa separate .git harusnya folder seperti lama"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-dry" \
+  --dry-run --json > "$TMP/out47f.json" || gagal "dry-run tanpa separate gagal"
+grep -q '"separate_git_dir":null' "$TMP/out47f.json" \
+  || gagal "dry-run tanpa separate json separate_git_dir bukan null"
+# ditolak sebelum menulis: bareng bare/verify, berulang, kosong
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-buruk" \
+  --bare --separate-git-dir "$TMP/separate-buruk.git" --json \
+  > "$TMP/out47g.json" 2>/dev/null \
+  && gagal "--separate-git-dir bareng --bare harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47g.json" \
+  || gagal "separate bareng bare tidak berkode invalid_separate_git_dir"
+[ ! -e "$TMP/hasil-separate-buruk" ] && [ ! -e "$TMP/separate-buruk.git" ] \
+  || gagal "separate bareng bare menulis output/git-dir"
+"$BIN" --verify "$TMP/hasil-separate" "$TMP/repo-a" "$TMP/repo-b" \
+  --separate-git-dir "$TMP/separate-buruk.git" --json \
+  > "$TMP/out47h.json" 2>/dev/null \
+  && gagal "--separate-git-dir bareng --verify harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47h.json" \
+  || gagal "separate bareng verify tidak berkode invalid_separate_git_dir"
+[ ! -e "$TMP/separate-buruk.git" ] || gagal "separate bareng verify menulis git-dir"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-buruk" \
+  --separate-git-dir "$TMP/separate-buruk.git" \
+  --separate-git-dir "$TMP/separate-buruk2.git" --json \
+  > "$TMP/out47i.json" 2>/dev/null \
+  && gagal "--separate-git-dir berulang harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47i.json" \
+  || gagal "separate berulang tidak berkode invalid_separate_git_dir"
+[ ! -e "$TMP/hasil-separate-buruk" ] && [ ! -e "$TMP/separate-buruk.git" ] \
+  && [ ! -e "$TMP/separate-buruk2.git" ] \
+  || gagal "separate berulang menulis output/git-dir"
+for kosong47 in "" "   "; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-buruk" \
+    --separate-git-dir="$kosong47" --json > "$TMP/out47j.json" 2>/dev/null \
+    && gagal "--separate-git-dir kosong harusnya gagal"
+  grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47j.json" \
+    || gagal "separate kosong tidak berkode invalid_separate_git_dir"
+  [ ! -e "$TMP/hasil-separate-buruk" ] || gagal "separate kosong menulis output"
+done
+# ditolak: sama output, di dalam output, output di dalam git-dir,
+# sama sumber, di dalam sumber
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/sama-separate" \
+  --separate-git-dir "$TMP/sama-separate" --json \
+  > "$TMP/out47k.json" 2>/dev/null \
+  && gagal "separate sama output harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47k.json" \
+  || gagal "separate sama output tidak berkode invalid_separate_git_dir"
+[ ! -e "$TMP/sama-separate" ] || gagal "separate sama output menulis"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-buruk" \
+  --separate-git-dir "$TMP/hasil-separate-buruk/gitdir" --json \
+  > "$TMP/out47l.json" 2>/dev/null \
+  && gagal "separate di dalam output harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47l.json" \
+  || gagal "separate di dalam output tidak berkode invalid_separate_git_dir"
+[ ! -e "$TMP/hasil-separate-buruk" ] \
+  || gagal "separate di dalam output menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/separate-induk/hasil" \
+  --separate-git-dir "$TMP/separate-induk" --json \
+  > "$TMP/out47m.json" 2>/dev/null \
+  && gagal "output di dalam git-dir harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47m.json" \
+  || gagal "output di dalam git-dir tidak berkode invalid_separate_git_dir"
+[ ! -e "$TMP/separate-induk" ] || gagal "output di dalam git-dir menulis"
+for sumber47 in "$TMP/repo-a" "$TMP/repo-a/gitdir-separate"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-buruk" \
+    --separate-git-dir "$sumber47" --json > "$TMP/out47n.json" 2>/dev/null \
+    && gagal "separate $sumber47 harusnya gagal"
+  grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47n.json" \
+    || gagal "separate $sumber47 tidak berkode invalid_separate_git_dir"
+  [ ! -e "$TMP/hasil-separate-buruk" ] \
+    || gagal "separate $sumber47 menulis output"
+done
+[ ! -e "$TMP/repo-a/gitdir-separate" ] \
+  || gagal "separate di dalam sumber menulis ke sumber"
+# ditolak: sudah ada tidak kosong (isi utuh), berkas, induk tidak ada
+mkdir -p "$TMP/separate-penuh.git" && echo "jangan hilang" > "$TMP/separate-penuh.git/lama.txt"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-buruk" \
+  --separate-git-dir "$TMP/separate-penuh.git" --json \
+  > "$TMP/out47o.json" 2>/dev/null \
+  && gagal "separate sudah berisi harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47o.json" \
+  || gagal "separate sudah berisi tidak berkode invalid_separate_git_dir"
+[ "$(cat "$TMP/separate-penuh.git/lama.txt")" = "jangan hilang" ] \
+  || gagal "isi lama git-dir berubah"
+[ ! -e "$TMP/hasil-separate-buruk" ] || gagal "separate sudah berisi menulis output"
+echo "berkas" > "$TMP/separate-berkas"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-buruk" \
+  --separate-git-dir "$TMP/separate-berkas" --json \
+  > "$TMP/out47p.json" 2>/dev/null \
+  && gagal "separate berkas harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47p.json" \
+  || gagal "separate berkas tidak berkode invalid_separate_git_dir"
+[ "$(cat "$TMP/separate-berkas")" = "berkas" ] \
+  || gagal "berkas git-dir berubah"
+[ ! -e "$TMP/hasil-separate-buruk" ] || gagal "separate berkas menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-buruk" \
+  --separate-git-dir "$TMP/induk-tidak-ada/gitdir.git" --json \
+  > "$TMP/out47q.json" 2>/dev/null \
+  && gagal "separate induk tidak ada harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47q.json" \
+  || gagal "separate induk tidak ada tidak berkode invalid_separate_git_dir"
+[ ! -e "$TMP/hasil-separate-buruk" ] && [ ! -e "$TMP/induk-tidak-ada" ] \
+  || gagal "separate induk tidak ada menulis output/induk"
+# symlink yang resolusi nyatanya masuk output/sumber ditolak,
+# termasuk symlink menggantung ke output yang belum ada
+ln -s "$TMP/hasil-separate-buruk" "$TMP/tautan-ke-output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-buruk" \
+  --separate-git-dir "$TMP/tautan-ke-output" --json \
+  > "$TMP/out47r.json" 2>/dev/null \
+  && gagal "separate symlink ke output harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47r.json" \
+  || gagal "separate symlink ke output tidak berkode invalid_separate_git_dir"
+[ ! -e "$TMP/hasil-separate-buruk" ] \
+  || gagal "separate symlink ke output menulis output"
+ln -s "$TMP/repo-a/gitdir-tautan" "$TMP/tautan-ke-sumber"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-buruk" \
+  --separate-git-dir "$TMP/tautan-ke-sumber" --json \
+  > "$TMP/out47s.json" 2>/dev/null \
+  && gagal "separate symlink ke dalam sumber harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' "$TMP/out47s.json" \
+  || gagal "separate symlink ke sumber tidak berkode invalid_separate_git_dir"
+[ ! -e "$TMP/hasil-separate-buruk" ] && [ ! -e "$TMP/repo-a/gitdir-tautan" ] \
+  || gagal "separate symlink ke sumber menulis"
+# gagal di tengah: output dan git-dir buatan run ini bersih
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-gagal" \
+  --separate-git-dir "$TMP/hasil-separate-gagal.git" \
+  --branch-b tidak-ada > /dev/null 2>&1 \
+  && gagal "separate branch tidak ada harusnya gagal"
+[ ! -e "$TMP/hasil-separate-gagal" ] \
+  || gagal "output separate gagal tengah tidak dibersihkan"
+[ ! -e "$TMP/hasil-separate-gagal.git" ] \
+  || gagal "git-dir separate gagal tengah tidak dibersihkan"
+# gagal tengah dengan git-dir kosong sudah ada: foldernya
+# tetap, isinya bersih; output buatan run ini hilang
+mkdir -p "$TMP/separate-gagal-ada.git"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-separate-gagal2" \
+  --separate-git-dir "$TMP/separate-gagal-ada.git" \
+  --branch-b tidak-ada > /dev/null 2>&1 \
+  && gagal "separate git-dir ada branch tidak ada harusnya gagal"
+[ ! -e "$TMP/hasil-separate-gagal2" ] \
+  || gagal "output separate gagal tengah 2 tidak dibersihkan"
+[ -d "$TMP/separate-gagal-ada.git" ] \
+  || gagal "folder git-dir kosong yang sudah ada ikut terhapus"
+[ -z "$(ls -A "$TMP/separate-gagal-ada.git")" ] \
+  || gagal "isi git-dir gagal tengah tidak dibersihkan"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes separate"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes separate"
+grep -q -- "--separate-git-dir" "$TMP/help.txt" \
+  || gagal "help tidak menyebut --separate-git-dir"
 
 echo "SEMUA TES LULUS"
