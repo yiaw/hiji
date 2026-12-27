@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.19.0" ] || gagal "version bukan hiji 0.19.0"
+[ "$("$BIN" --version)" = "hiji 0.20.0" ] || gagal "version bukan hiji 0.20.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -861,5 +861,56 @@ grep -q '"code":"invalid_origin"' "$TMP/out32f.json" \
   && gagal "--origin bareng --verify harusnya gagal"
 grep -q '"code":"invalid_origin"' "$TMP/out32g.json" \
   || gagal "--origin bareng verify tidak berkode invalid_origin"
+
+# 33. --signing-format: tanda tangan ssh commit gabungan,
+# format saja tidak menyalakan, kunci ssh wajib berkas ada,
+# format rusak/verify invalid_signing_format (Sol/Hephaestus/Osiris)
+ssh-keygen -t ed25519 -N '' -f "$TMP/kunci-ssh-tes" -q || gagal "buat kunci ssh tes gagal"
+"$BIN" --output "$TMP/hasil-ssh" "$TMP/repo-a" "$TMP/repo-b" \
+  --gpg-sign="$TMP/kunci-ssh-tes" --signing-format ssh --json > "$TMP/out33.json" \
+  || gagal "gabung tanda tangan ssh harusnya lolos"
+grep -q '"signing_format":"ssh"' "$TMP/out33.json" || gagal "signing_format ssh tidak tampil di JSON"
+git -C "$TMP/hasil-ssh" cat-file commit HEAD | grep -q 'BEGIN SSH SIGNATURE' \
+  || gagal "commit gabungan tidak bertanda tangan ssh"
+printf 'tes@contoh.id %s\n' "$(cat "$TMP/kunci-ssh-tes.pub")" > "$TMP/allowed-signers"
+git -C "$TMP/hasil-ssh" -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$TMP/allowed-signers" \
+  log -1 --format='%G?' | grep -q '^G$' || gagal "tanda tangan ssh tidak terverifikasi baik"
+"$BIN" --verify "$TMP/hasil-ssh" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out33b.json" \
+  || gagal "verify hasil tanda tangan ssh harusnya lolos"
+# format saja tanpa --gpg-sign: tidak menandatangani
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-format-saja" \
+  --signing-format ssh --json > "$TMP/out33c.json" \
+  || gagal "gabung --signing-format saja harusnya lolos"
+grep -q '"gpg_sign":null,"signing_format":"ssh"' "$TMP/out33c.json" \
+  || gagal "json format saja salah"
+git -C "$TMP/hasil-format-saja" cat-file commit HEAD | grep -q '^gpgsig ' \
+  && gagal "--signing-format saja tidak boleh menyalakan tanda tangan"
+# kunci ssh tidak ada / tanpa kunci: invalid_gpg_key sebelum menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ssh-buruk" --json \
+  --gpg-sign="$TMP/tidak-ada-kunci" --signing-format ssh > "$TMP/out33d.json" 2>/dev/null \
+  && gagal "kunci ssh tidak ada harusnya gagal"
+grep -q '"code":"invalid_gpg_key"' "$TMP/out33d.json" || gagal "kunci ssh tidak ada tidak berkode invalid_gpg_key"
+[ ! -e "$TMP/hasil-ssh-buruk" ] || gagal "kunci ssh tidak ada menulis output"
+GIT_CONFIG_GLOBAL=/dev/null "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ssh-buruk" --json \
+  --gpg-sign --signing-format ssh > "$TMP/out33e.json" 2>/dev/null \
+  && gagal "ssh tanpa kunci harusnya gagal"
+grep -q '"code":"invalid_gpg_key"' "$TMP/out33e.json" || gagal "ssh tanpa kunci tidak berkode invalid_gpg_key"
+# format rusak dan bareng verify
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-format-buruk" --json \
+  --signing-format pgp > "$TMP/out33f.json" 2>/dev/null \
+  && gagal "format pgp harusnya gagal"
+grep -q '"code":"invalid_signing_format"' "$TMP/out33f.json" || gagal "format rusak tidak berkode invalid_signing_format"
+[ ! -e "$TMP/hasil-format-buruk" ] || gagal "format rusak menulis output"
+"$BIN" --verify "$TMP/hasil-ssh" "$TMP/repo-a" "$TMP/repo-b" \
+  --signing-format ssh --json > "$TMP/out33g.json" 2>/dev/null \
+  && gagal "--signing-format bareng --verify harusnya gagal"
+grep -q '"code":"invalid_signing_format"' "$TMP/out33g.json" || gagal "format bareng verify tidak berkode invalid_signing_format"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-format-buruk" \
+  --signing-format ssh --signing-format openpgp > /dev/null 2>&1 \
+  && gagal "--signing-format berulang harusnya ditolak"
+# tanpa flag signing_format null
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-format" --dry-run --json > "$TMP/out33h.json" \
+  || gagal "dry-run tanpa format harusnya lolos"
+grep -q '"signing_format":null' "$TMP/out33h.json" || gagal "tanpa flag signing_format bukan null"
 
 echo "SEMUA TES LULUS"

@@ -275,6 +275,23 @@ signed merge works as usual and the `Hiji-Source:` trailers are
 unchanged. The submodule and Git LFS limits under Limitations apply
 unchanged.
 
+Pass `--signing-format openpgp`, `ssh`, or `x509` to choose the
+signature format, like git config `gpg.format`; the flag wins over
+your config. The format alone does not turn signing on: signing
+still needs `--gpg-sign` or `commit.gpgsign=true`. For SSH,
+`--gpg-sign=<path>` names the key file (or set `user.signingkey`):
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --gpg-sign=~/.ssh/id_ed25519 --signing-format ssh --json
+git -C ./merged log --show-signature -1
+```
+
+An unknown format, or `--signing-format` with `--verify`, is refused
+before anything is written with failure code `invalid_signing_format`;
+an SSH key file that does not exist is refused with `invalid_gpg_key`.
+In `--json` output, `signing_format` sits next to `gpg_sign`: `null`
+without the flag, otherwise the format string.
+
 ## Name the output branch
 
 By default the merged result lands on a branch named `main`. Pass

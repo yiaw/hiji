@@ -44,6 +44,11 @@ struct Args {
     /// disimpan sebagai gpg_sign_off. Flag terakhir yang menang.
     gpg_sign: Option<Option<String>>,
     gpg_sign_off: bool,
+    /// Format tanda tangan (--signing-format openpgp|ssh|x509);
+    /// None berarti ikut config gpg.format. Format saja tidak
+    /// menyalakan tanda tangan (Sol): yang menyalakan tetap
+    /// --gpg-sign atau config commit.gpgsign.
+    signing_format: Option<String>,
     /// Nama branch hasil gabungan (--output-branch); None
     /// berarti bawaan main. Flag berulang ditolak parse.
     output_branch: Option<String>,
@@ -54,7 +59,7 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -64,6 +69,7 @@ fn usage() -> &'static str {
   --trailer <key=value>  Custom merge commit trailer, repeatable, written before the Hiji-Source trailers (Hiji- keys are reserved; not with --verify)
   -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one. Without a value it uses the committer identity in effect (--committer, else GIT_COMMITTER_NAME/EMAIL, else git config user.name/user.email); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
   --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
+  --signing-format <openpgp|ssh|x509>  Signature format for the merge commit, like git config gpg.format; the flag wins over config. It only chooses the format: signing itself still needs --gpg-sign or commit.gpgsign. For ssh, --gpg-sign=<path> names the key file (not with --verify)
   --output-branch <branch>  Name of the branch that receives the merged result (default: main; not with --verify)
   --origin <url>         Record this URL as the merged repository's origin remote, without fetching or pushing (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
@@ -89,6 +95,7 @@ fn parse_args() -> Result<Args, String> {
     let mut signoffs: Vec<Option<String>> = Vec::new();
     let mut gpg_sign: Option<Option<String>> = None;
     let mut gpg_sign_off = false;
+    let mut signing_format: Option<String> = None;
     let mut output_branch: Option<String> = None;
     let mut origin: Option<String> = None;
     let mut dry_run = false;
@@ -198,6 +205,20 @@ fn parse_args() -> Result<Args, String> {
             s if s.starts_with("-S") && s.len() > 2 => {
                 gpg_sign = Some(Some(s[2..].to_string()));
                 gpg_sign_off = false;
+            }
+            "--signing-format" => {
+                if signing_format.is_some() {
+                    return Err("waduh, --signing-format cuma boleh disebut sekali".to_string());
+                }
+                signing_format = Some(
+                    it.next().ok_or("waduh, --signing-format butuh openpgp, ssh, atau x509")?,
+                );
+            }
+            s if s.starts_with("--signing-format=") => {
+                if signing_format.is_some() {
+                    return Err("waduh, --signing-format cuma boleh disebut sekali".to_string());
+                }
+                signing_format = Some(s["--signing-format=".len()..].to_string());
             }
             "--output-branch" => {
                 if output_branch.is_some() {
@@ -313,6 +334,7 @@ fn parse_args() -> Result<Args, String> {
         signoffs,
         gpg_sign,
         gpg_sign_off,
+        signing_format,
         output_branch,
         origin,
     })
@@ -329,6 +351,15 @@ fn gpg_sign_json(args: &Args) -> String {
         None => "null".to_string(),
         Some(None) => "true".to_string(),
         Some(Some(key)) => json_str(key),
+    }
+}
+
+/// signing_format JSON: null tanpa flag (pilihan eksplisit
+/// saja, bukan tebakan config, Sol), string formatnya dengan flag.
+fn signing_format_json(args: &Args) -> String {
+    match &args.signing_format {
+        None => "null".to_string(),
+        Some(f) => json_str(f),
     }
 }
 
@@ -433,34 +464,85 @@ fn validasi_output_branch(nama: &str) -> Result<(), String> {
 /// hanya memvalidasi, tidak menandatangani dan tidak memicu
 /// prompt passphrase.
 fn validasi_gpg_sign(args: &Args) -> Result<(), String> {
+    // Format efektif: flag menang lawan config gpg.format
+    // (Hephaestus), tanpa flag config yang menentukan, bawaan
+    // git openpgp.
+    let format = match &args.signing_format {
+        Some(f) => f.clone(),
+        None => git(&["config", "--get", "gpg.format"], None)
+            .ok()
+            .map(|v| v.trim().to_lowercase())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "openpgp".to_string()),
+    };
     let Some(key_opt) = &args.gpg_sign else { return Ok(()) };
     let key = match key_opt {
-        Some(k) => {
-            let k = k.trim();
-            if k.is_empty()
-                || k.len() > 128
-                || !k.chars().all(|c| c.is_ascii_alphanumeric() || "._@+-".contains(c))
-            {
-                return Err(format!(
-                    "waduh, keyid --gpg-sign '{k}' bentuknya tidak aman, pakai keyid atau sidik jari kunci gpg kamu"
-                ));
-            }
-            Some(k.to_string())
-        }
+        Some(k) => Some(k.trim().to_string()),
         None => git(&["config", "--get", "user.signingkey"], None)
             .ok()
-            .filter(|v| !v.trim().is_empty()),
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty()),
     };
-    if let Some(key) = key {
-        let ada = Command::new("gpg")
-            .args(["--batch", "--list-secret-keys", "--with-colons", &key])
-            .output()
-            .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).contains("sec:"))
-            .unwrap_or(false);
-        if !ada {
-            return Err(format!(
-                "waduh, kunci rahasia gpg '{key}' tidak ketemu, periksa keyid-nya atau buat kuncinya dulu; belum ada yang kutulis"
-            ));
+    match format.as_str() {
+        "ssh" => {
+            // Kunci ssh adalah berkas: --gpg-sign=<path> atau
+            // user.signingkey. Tanpa keduanya tanda tangan pasti
+            // gagal di tengah, jadi ditolak sebelum menulis.
+            let Some(path) = key else {
+                return Err("waduh, tanda tangan ssh butuh berkas kunci: pakai --gpg-sign=<path kunci ssh> atau pasang user.signingkey; belum ada yang kutulis".to_string());
+            };
+            let expanded = if let Some(rest) = path.strip_prefix("~/") {
+                match std::env::var_os("HOME") {
+                    Some(home) => Path::new(&home).join(rest),
+                    None => PathBuf::from(&path),
+                }
+            } else {
+                PathBuf::from(&path)
+            };
+            if !expanded.is_file() {
+                return Err(format!(
+                    "waduh, berkas kunci ssh '{path}' tidak ketemu, periksa path-nya; belum ada yang kutulis"
+                ));
+            }
+        }
+        "x509" => {
+            let Some(key) = key else {
+                return Err("waduh, tanda tangan x509 butuh kunci: pakai --gpg-sign=<keyid> atau pasang user.signingkey; belum ada yang kutulis".to_string());
+            };
+            let ada = Command::new("gpgsm")
+                .args(["--batch", "--list-secret-keys", &key])
+                .output()
+                .map(|o| o.status.success() && !o.stdout.is_empty())
+                .unwrap_or(false);
+            if !ada {
+                return Err(format!(
+                    "waduh, kunci rahasia x509 '{key}' tidak ketemu lewat gpgsm, periksa keyid-nya; belum ada yang kutulis"
+                ));
+            }
+        }
+        _ => {
+            // openpgp (dan format config asing diteruskan ke git
+            // apa adanya seperti perilaku lama).
+            if let Some(key) = key {
+                if key.is_empty()
+                    || key.len() > 128
+                    || !key.chars().all(|c| c.is_ascii_alphanumeric() || "._@+-".contains(c))
+                {
+                    return Err(format!(
+                        "waduh, keyid --gpg-sign '{key}' bentuknya tidak aman, pakai keyid atau sidik jari kunci gpg kamu"
+                    ));
+                }
+                let ada = Command::new("gpg")
+                    .args(["--batch", "--list-secret-keys", "--with-colons", &key])
+                    .output()
+                    .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).contains("sec:"))
+                    .unwrap_or(false);
+                if !ada {
+                    return Err(format!(
+                        "waduh, kunci rahasia gpg '{key}' tidak ketemu, periksa keyid-nya atau buat kuncinya dulu; belum ada yang kutulis"
+                    ));
+                }
+            }
         }
     }
     Ok(())
@@ -1048,7 +1130,17 @@ fn kerjakan(
     footer.extend(signoffs.iter().map(|v| format!("Signed-off-by: {v}")));
     footer.extend(trailer);
     let pesan = format!("{}\n\n{}\n\n{}", judul, daftar.join("\n"), footer.join("\n"));
-    let mut cmd: Vec<&str> = vec!["commit-tree", &tree];
+    // Format eksplisit diteruskan ke git supaya config
+    // gpg.format lokal tidak menyusup (Hephaestus).
+    let format_arg;
+    let mut cmd: Vec<&str> = Vec::new();
+    if let Some(f) = &args.signing_format {
+        format_arg = format!("gpg.format={f}");
+        cmd.push("-c");
+        cmd.push(&format_arg);
+    }
+    cmd.push("commit-tree");
+    cmd.push(&tree);
     for h in &hasil {
         cmd.push("-p");
         cmd.push(&h.commit);
@@ -1127,7 +1219,7 @@ fn kerjakan(
         Ok(c) => c,
         Err(e) if args.gpg_sign.is_some() => {
             return Err(format!(
-                "waduh, tanda tangan gpg commit gabungan gagal, output setengah jadi dibersihkan: {e}"
+                "waduh, tanda tangan gpg commit gabungan gagal, output setengah jadi dibersihkan, aman diulang: {e}"
             ));
         }
         Err(e) => return Err(e),
@@ -1163,7 +1255,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -1195,6 +1287,7 @@ fn kerjakan(
             trailers_json(trailers),
             signoffs_json(signoffs),
             gpg_sign_json(args),
+            signing_format_json(args),
             sumber_json.join(",")
         ));
     }
@@ -1480,7 +1573,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -1511,6 +1604,7 @@ fn dry_run_json(
         trailers_json(trailers),
         signoffs_json(signoffs),
         gpg_sign_json(args),
+        signing_format_json(args),
         sumber_json.join(","),
         args.sources.len()
     ))
@@ -2050,6 +2144,19 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    // --signing-format cuma openpgp/ssh/x509, cuma buat
+    // gabung/dry-run; nilai lain invalid_signing_format
+    // sebelum apa pun disentuh (Sol/Hephaestus).
+    if let Some(f) = &args.signing_format {
+        if args.verify || !matches!(f.as_str(), "openpgp" | "ssh" | "x509") {
+            return Err(gagal_awal(
+                &args,
+                "invalid_signing_format",
+                format!("waduh, --signing-format '{f}' tidak sah, pakai openpgp, ssh, atau x509, dan cuma buat gabung atau --dry-run, bukan --verify"),
+            ));
+        }
+    }
+
     // --gpg-sign/--no-gpg-sign cuma buat gabung/dry-run; bareng
     // --verify ditolak invalid_gpg_sign sebelum memeriksa apa pun
     // (Aegir), keyid yang tidak ada invalid_gpg_key sebelum menulis.
@@ -2215,6 +2322,10 @@ fn real_main() -> Result<String, String> {
                 None => String::new(),
             }
         };
+        let format_baris = match &args.signing_format {
+            Some(f) => format!("\n  signing format: {f}"),
+            None => String::new(),
+        };
         let branch_baris = format!("\n  output branch: {}", output_branch_efektif(&args));
         let origin_baris = match &args.origin {
             Some(o) => format!("\n  origin: {o} (dicatat saja, tanpa fetch/push)"),
@@ -2233,7 +2344,7 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -2243,6 +2354,7 @@ fn real_main() -> Result<String, String> {
             author_date_baris,
             committer_date_baris,
             gpg_baris,
+            format_baris,
             branch_baris,
             origin_baris,
         ));
