@@ -15,6 +15,10 @@ struct Args {
     output: PathBuf,
     dry_run: bool,
     verify: bool,
+    /// --strict cuma bareng --verify: folder berubah dan
+    /// sumber bergerak dari trailer jadi gagal (kontrak
+    /// Aegir), sumber kosong tetap sah.
+    strict: bool,
     json: bool,
     message: Option<String>,
     author: Option<String>,
@@ -47,7 +51,7 @@ struct Args {
 
 fn usage() -> &'static str {
     "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
@@ -58,7 +62,7 @@ fn usage() -> &'static str {
   --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
   --output-branch <branch>  Name of the branch that receives the merged result (default: main; not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
-  --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
+  --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -83,6 +87,7 @@ fn parse_args() -> Result<Args, String> {
     let mut output_branch: Option<String> = None;
     let mut dry_run = false;
     let mut verify = false;
+    let mut strict = false;
     let mut json = false;
 
     let mut it = env::args().skip(1).peekable();
@@ -204,6 +209,7 @@ fn parse_args() -> Result<Args, String> {
             }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
+            "--strict" => strict = true,
             "--json" => json = true,
             s if s.starts_with("--") => return Err(format!("waduh, opsi {s} tidak dikenal\n{}", usage())),
             _ => pos.push(arg),
@@ -277,6 +283,7 @@ fn parse_args() -> Result<Args, String> {
         output,
         dry_run,
         verify,
+        strict,
         json,
         message,
         author,
@@ -1212,9 +1219,10 @@ fn trailers_json(trailers: &[(String, String)]) -> String {
 
 /// Satu objek JSON buat kegagalan sebelum verify sempat jalan,
 /// supaya stdout tetap JSON murni buat script/CI.
-fn json_gagal_awal(output: &Path, kode: &str, pesan: &str) -> String {
+fn json_gagal_awal_strict(output: &Path, kode: &str, pesan: &str, strict: bool) -> String {
     format!(
-        "{{\"ok\":false,\"output\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"strict\":{},\"output\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        strict,
         json_str(&output.display().to_string()),
         json_str(kode),
         json_str(pesan)
@@ -1248,7 +1256,7 @@ fn gagal_awal(args: &Args, kode: &str, pesan: String) -> String {
     if args.json && args.dry_run {
         json_gagal_dry(&args.output, kode, &pesan)
     } else if args.json && args.verify {
-        json_gagal_awal(&args.output, kode, &pesan)
+        json_gagal_awal_strict(&args.output, kode, &pesan, args.strict)
     } else if args.json {
         json_gagal_gabung(&args.output, kode, &pesan)
     } else {
@@ -1431,7 +1439,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             output.display()
         );
         return Err(if args.json {
-            json_gagal_awal(output, "output_missing", &pesan)
+            json_gagal_awal_strict(output, "output_missing", &pesan, args.strict)
         } else {
             pesan
         });
@@ -1439,7 +1447,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     if git(&["rev-parse", "--git-dir"], Some(output)).is_err() {
         let pesan = format!("waduh, {} bukan repo git", output.display());
         return Err(if args.json {
-            json_gagal_awal(output, "output_not_repo", &pesan)
+            json_gagal_awal_strict(output, "output_not_repo", &pesan, args.strict)
         } else {
             pesan
         });
@@ -1449,7 +1457,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         Err(_) => {
             let pesan = format!("waduh, {} belum punya commit", output.display());
             return Err(if args.json {
-                json_gagal_awal(output, "output_no_commits", &pesan)
+                json_gagal_awal_strict(output, "output_no_commits", &pesan, args.strict)
             } else {
                 pesan
             });
@@ -1500,6 +1508,14 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         }
     }
     let pakai_trailer = commit_gabung.is_some();
+    // Strict mewajibkan trailer (Heimdall): tanpa trailer acuan
+    // cuma head sekarang, sumber bergerak tidak bisa dibuktikan.
+    if args.strict && !pakai_trailer {
+        gagal.push((
+            "trailer_missing",
+            "strict butuh trailer Hiji-Source di commit gabungan, hasil lama tanpa trailer tidak bisa dibuktikan tidak bergerak".to_string(),
+        ));
+    }
     if pakai_trailer {
         baris.push(
             "- acuan: trailer Hiji-Source di commit gabungan (head sumber saat digabung)"
@@ -1566,6 +1582,22 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
                 ("folder TIDAK ADA".to_string(), "missing")
             }
         };
+        if args.strict && folder_status == "changed" {
+            gagal.push((
+                "folder_changed",
+                format!("folder {}/ berubah sesudah gabung (strict)", nama[i]),
+            ));
+        }
+        if args.strict && pakai_trailer && h.commit != sha {
+            gagal.push((
+                "source_moved",
+                format!(
+                    "sumber {} bergerak sejak gabung, head sekarang {} (strict)",
+                    src.repo,
+                    &h.commit[..8.min(h.commit.len())]
+                ),
+            ));
+        }
         if !terjangkau {
             gagal.push((
                 "history_unreachable",
@@ -1604,6 +1636,10 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             pakai_trailer && h.commit != sha,
             json_str(if folder_status == "empty" {
                 "empty"
+            } else if args.strict
+                && (folder_status == "changed" || (pakai_trailer && h.commit != sha))
+            {
+                "failed"
             } else if terjangkau && folder_status != "missing" {
                 "ok"
             } else {
@@ -1692,8 +1728,9 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             })
             .collect();
         let objek = format!(
-            "{{\"ok\":{},\"output\":{},\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},\"sources\":[{}],\"failures\":[{}]}}",
+            "{{\"ok\":{},\"strict\":{},\"output\":{},\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},\"sources\":[{}],\"failures\":[{}]}}",
             gagal.is_empty(),
+            args.strict,
             json_str(&output.display().to_string()),
             json_str(if pakai_trailer { "trailer" } else { "current_heads" }),
             merge_sha.as_deref().map(json_str).unwrap_or_else(|| "null".to_string()),
@@ -1705,14 +1742,16 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     }
     if gagal.is_empty() {
         Ok(format!(
-            "verify lolos, {} utuh terhadap {} sumber\n{}",
+            "verify{} lolos, {} utuh terhadap {} sumber\n{}",
+            if args.strict { " strict" } else { "" },
             output.display(),
             args.sources.len(),
             baris.join("\n")
         ))
     } else {
         Err(format!(
-            "verify GAGAL buat {}\n{}\nyang gagal:\n{}",
+            "verify{} GAGAL buat {}\n{}\nyang gagal:\n{}",
+            if args.strict { " strict" } else { "" },
             output.display(),
             baris.join("\n"),
             gagal
@@ -1742,6 +1781,17 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
 
+    // --strict cuma bareng --verify (kontrak Aegir); tanpa
+    // verify ditolak invalid_strict sebelum apa pun disentuh.
+    if args.strict && !args.verify {
+        let pesan = "waduh, --strict cuma bareng --verify".to_string();
+        return Err(if args.json {
+            json_gagal_awal_strict(&args.output, "invalid_strict", &pesan, true)
+        } else {
+            pesan
+        });
+    }
+
     // --trailer cuma buat gabung/dry-run; bareng --verify ditolak
     // invalid_trailer sebelum memeriksa apa pun (output/sumber
     // belum disentuh), dan semua pelanggaran format juga gagal
@@ -1751,7 +1801,7 @@ fn real_main() -> Result<String, String> {
         let pesan =
             "waduh, --trailer cuma buat gabung atau --dry-run, bukan --verify".to_string();
         return Err(if args.json {
-            json_gagal_awal(&args.output, "invalid_trailer", &pesan)
+            json_gagal_awal_strict(&args.output, "invalid_trailer", &pesan, args.strict)
         } else {
             pesan
         });
@@ -1769,7 +1819,7 @@ fn real_main() -> Result<String, String> {
         let pesan =
             "waduh, --signoff cuma buat gabung atau --dry-run, bukan --verify".to_string();
         return Err(if args.json {
-            json_gagal_awal(&args.output, "invalid_signoff", &pesan)
+            json_gagal_awal_strict(&args.output, "invalid_signoff", &pesan, args.strict)
         } else {
             pesan
         });

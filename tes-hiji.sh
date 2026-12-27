@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.17.0" ] || gagal "version bukan hiji 0.16.0"
+[ "$("$BIN" --version)" = "hiji 0.18.0" ] || gagal "version bukan hiji 0.18.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -775,5 +775,40 @@ grep -q '"code":"invalid_committer_date"' "$TMP/out30f.json" \
   && gagal "--committer-date bareng --verify harusnya gagal"
 grep -q '"code":"invalid_committer_date"' "$TMP/out30g.json" \
   || gagal "--committer-date bareng verify tidak berkode invalid_committer_date"
+
+# 31. --verify --strict: folder berubah dan sumber bergerak jadi
+# gagal berkode, sumber kosong tetap lolos, tanpa --verify ditolak
+# (kontrak Aegir, kasus Heimdall/Thoth)
+"$BIN" --verify --strict --json "$TMP/hasil" "$TMP/repo-a" "$TMP/repo-b" \
+  --branch main --branch fitur > "$TMP/out31.json" \
+  || gagal "verify strict hasil benar harusnya lolos"
+grep -q '"strict":true' "$TMP/out31.json" || gagal "json verify strict tidak menyebut strict true"
+grep -q '"ok":true' "$TMP/out31.json" || gagal "json verify strict hasil benar ok bukan true"
+"$BIN" --verify --json "$TMP/hasil" "$TMP/repo-a" "$TMP/repo-b" \
+  --branch main --branch fitur > "$TMP/out31b.json" \
+  || gagal "verify biasa hasil benar harusnya lolos"
+grep -q '"strict":false' "$TMP/out31b.json" || gagal "json verify biasa strict bukan false"
+"$BIN" --verify --strict --json "$TMP/hasil-berubah" "$TMP/repo-a" "$TMP/repo-b" \
+  --branch main --branch fitur > "$TMP/out31c.json" 2>/dev/null \
+  && gagal "verify strict folder berubah harusnya gagal"
+grep -q '"code":"folder_changed"' "$TMP/out31c.json" \
+  || gagal "verify strict folder berubah tidak berkode folder_changed"
+"$BIN" --verify --strict --json "$TMP/hasil" "$TMP/repo-a-bergerak" "$TMP/repo-b" \
+  --nama repo-a --nama repo-b --branch main --branch fitur > "$TMP/out31d.json" 2>/dev/null \
+  && gagal "verify strict sumber bergerak harusnya gagal"
+grep -q '"code":"source_moved"' "$TMP/out31d.json" \
+  || gagal "verify strict sumber bergerak tidak berkode source_moved"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-strict-buruk" --strict --json \
+  > "$TMP/out31e.json" 2>/dev/null \
+  && gagal "--strict tanpa --verify harusnya ditolak"
+grep -q '"code":"invalid_strict"' "$TMP/out31e.json" \
+  || gagal "--strict tanpa verify tidak berkode invalid_strict"
+[ ! -e "$TMP/hasil-strict-buruk" ] || gagal "--strict tanpa verify menulis output"
+"$BIN" --verify --strict --json "$TMP/tidak-ada" "$TMP/repo-a" "$TMP/repo-b" \
+  > "$TMP/out31f.json" 2>/dev/null \
+  && gagal "verify strict output tidak ada harusnya gagal"
+grep -q '"strict":true' "$TMP/out31f.json" || gagal "kegagalan awal strict tidak menyebut strict true"
+grep -q '"code":"output_missing"' "$TMP/out31f.json" \
+  || gagal "kegagalan awal strict tidak berkode output_missing"
 
 echo "SEMUA TES LULUS"

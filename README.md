@@ -357,6 +357,24 @@ stays human text, unchanged.
 hiji --verify ./merged ./repo-a ./repo-b --json | jq -e '.ok == true'
 ```
 
+Add `--strict` to `--verify` when CI should fail on drift, not just
+report it: a folder that changed after the merge fails with
+`folder_changed`, a source that moved since the merge fails with
+`source_moved`, and a merge without `Hiji-Source:` trailers fails
+with `trailer_missing` because drift cannot be proven either way.
+An empty source still passes in strict mode (it is a legitimate
+state, reported as status `empty`), existing failure codes keep
+their meaning, and `--strict` without `--verify` is refused with
+`invalid_strict` before anything is checked. Verify JSON always
+carries a top-level `strict` boolean, `false` without the flag.
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --json > gabung.json
+jq -e '.ok == true' gabung.json > /dev/null
+hiji --verify --strict ./merged ./repo-a ./repo-b --json > verify.json
+jq -e '.ok == true and .strict == true' verify.json > /dev/null
+```
+
 The merge commit records where it came from: one
 `Hiji-Source: <folder> <branch> <head-sha>` trailer per source.
 Verify uses those trailers as its reference, so a source repository

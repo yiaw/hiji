@@ -1,6 +1,6 @@
 [package]
 name = "hiji"
-version = "0.17.0"
+version = "0.18.0"
 edition = "2021"
 description = "Merge repository A and repository B into one repository with both commit histories preserved."
 license = "MIT"
