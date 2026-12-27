@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.31.0" ] || gagal "version bukan hiji 0.31.0"
+[ "$("$BIN" --version)" = "hiji 0.32.0" ] || gagal "version bukan hiji 0.32.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -2164,5 +2164,151 @@ grep -q '"code":"invalid_object_format"' "$TMP/out44f.json" \
   && gagal "--object-format bareng --verify harusnya gagal"
 grep -q '"code":"invalid_object_format"' "$TMP/out44g.json" \
   || gagal "--object-format bareng verify tidak berkode invalid_object_format"
+
+
+# 45. --bare: repo bare hasil gabungan, pendamping, verify
+# gabung bare dasar: output adalah repo bare itu sendiri
+"$BIN" --output "$TMP/hasil-bare.git" "$TMP/repo-a" "$TMP/repo-b" --bare --json \
+  > "$TMP/out45.json" || gagal "gabung --bare gagal"
+grep -q '"bare":true' "$TMP/out45.json" || gagal "gabung bare json bare bukan true"
+[ "$(git -C "$TMP/hasil-bare.git" config core.bare)" = "true" ] \
+  || gagal "hasil bare core.bare bukan true"
+[ "$(git -C "$TMP/hasil-bare.git" symbolic-ref HEAD)" = "refs/heads/main" ] \
+  || gagal "HEAD bare bukan refs/heads/main"
+[ -f "$TMP/hasil-bare.git/HEAD" ] && [ -d "$TMP/hasil-bare.git/objects" ] \
+  && [ -d "$TMP/hasil-bare.git/refs" ] || gagal "akar bare tidak seperti repo bare"
+[ ! -e "$TMP/hasil-bare.git/.git" ] || gagal "bare masih punya folder .git"
+[ ! -e "$TMP/hasil-bare.git/repo-a" ] && [ ! -e "$TMP/hasil-bare.git/repo-b" ] \
+  || gagal "bare masih punya folder kerja/checkout"
+# clone dari bare isi utuh, riwayat kedua sumber terbawa
+git clone -q "$TMP/hasil-bare.git" "$TMP/clone-bare" \
+  || gagal "clone dari bare gagal"
+[ "$(cat "$TMP/clone-bare/repo-a/isi.txt")" = "isi A" ] || gagal "clone bare isi A salah"
+[ "$(cat "$TMP/clone-bare/repo-b/isi.txt")" = "isi B" ] || gagal "clone bare isi B salah"
+git -C "$TMP/clone-bare" log --oneline --all | grep -q "commit repo-a" \
+  || gagal "clone bare riwayat A tidak terbawa"
+git -C "$TMP/clone-bare" log --oneline --all | grep -q "commit repo-b" \
+  || gagal "clone bare riwayat B tidak terbawa"
+PARENT45="$(git -C "$TMP/hasil-bare.git" cat-file -p HEAD | grep -c '^parent ')"
+[ "$PARENT45" -eq 2 ] || gagal "commit gabungan bare parent-nya $PARENT45, harusnya 2"
+# ringkasan teks menyebut repo bare dan clone, bukan folder kerja
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-bare-teks.git" --bare \
+  > "$TMP/out45teks.txt" || gagal "gabung --bare teks gagal"
+grep -q "repo gabungan bare" "$TMP/out45teks.txt" \
+  || gagal "ringkasan bare tidak menyebut repo bare"
+grep -q "git clone" "$TMP/out45teks.txt" || gagal "petunjuk bare tidak menyuruh clone"
+grep -q "git status" "$TMP/out45teks.txt" \
+  && gagal "petunjuk bare menyuruh git status di folder kerja"
+# semua pendamping jalan di bare: branch hasil, description
+# di akar, origin/remote/config, tag menunjuk commit gabungan
+"$BIN" --output "$TMP/hasil-bare-lengkap.git" "$TMP/repo-a" "$TMP/repo-b" --bare \
+  --output-branch rilis --description "Deskripsi repo bare gabungan" \
+  --origin https://contoh.id/gabungan.git \
+  --remote upstream=https://contoh.id/upstream.git \
+  --config user.name="Nama Bare" --tag gabungan-45 --json \
+  > "$TMP/out45b.json" || gagal "gabung bare lengkap gagal"
+grep -q '"bare":true' "$TMP/out45b.json" || gagal "bare lengkap json bare bukan true"
+[ "$(git -C "$TMP/hasil-bare-lengkap.git" symbolic-ref HEAD)" = "refs/heads/rilis" ] \
+  || gagal "HEAD bare lengkap bukan refs/heads/rilis"
+[ "$(cat "$TMP/hasil-bare-lengkap.git/description")" = "Deskripsi repo bare gabungan" ] \
+  || gagal "description bare tidak di akar repo"
+[ ! -e "$TMP/hasil-bare-lengkap.git/.git/description" ] \
+  || gagal "description bare tertulis di .git/description"
+[ "$(git -C "$TMP/hasil-bare-lengkap.git" config remote.origin.url)" = "https://contoh.id/gabungan.git" ] \
+  || gagal "origin bare tidak tercatat"
+[ "$(git -C "$TMP/hasil-bare-lengkap.git" config remote.upstream.url)" = "https://contoh.id/upstream.git" ] \
+  || gagal "remote upstream bare tidak tercatat"
+[ "$(git -C "$TMP/hasil-bare-lengkap.git" config user.name)" = "Nama Bare" ] \
+  || gagal "config bare tidak terpasang"
+[ "$(git -C "$TMP/hasil-bare-lengkap.git" rev-parse 'gabungan-45^{commit}')" = "$(git -C "$TMP/hasil-bare-lengkap.git" rev-parse HEAD)" ] \
+  || gagal "tag bare tidak menunjuk commit gabungan"
+git clone -q "$TMP/hasil-bare-lengkap.git" "$TMP/clone-bare-lengkap" \
+  || gagal "clone bare lengkap gagal"
+[ "$(git -C "$TMP/clone-bare-lengkap" branch --show-current)" = "rilis" ] \
+  || gagal "clone bare lengkap branch-nya bukan rilis"
+# --config kunci perusak repo tetap ditolak di bare
+for kunci45 in "core.bare=false" "core.worktree=/tmp/kerja"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-bare-config-buruk.git" --bare \
+    --config "$kunci45" --json > "$TMP/out45c.json" 2>/dev/null \
+    && gagal "--config $kunci45 di bare harusnya gagal"
+  grep -q '"code":"invalid_config"' "$TMP/out45c.json" \
+    || gagal "--config $kunci45 tidak berkode invalid_config"
+  [ ! -e "$TMP/hasil-bare-config-buruk.git" ] \
+    || gagal "--config $kunci45 menulis output bare"
+done
+# verify atas hasil bare tanpa flag --bare tetap jalan
+"$BIN" --verify "$TMP/hasil-bare.git" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out45v.json" || gagal "verify hasil bare tanpa flag harusnya lolos"
+grep -q '"ok":true' "$TMP/out45v.json" || gagal "verify bare ok bukan true"
+"$BIN" --verify "$TMP/hasil-bare-lengkap.git" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify bare lengkap teks harusnya lolos"
+# --bare bareng --verify ditolak invalid_bare sebelum menulis
+"$BIN" --verify "$TMP/hasil-bare-belum-ada.git" "$TMP/repo-a" "$TMP/repo-b" \
+  --bare --json > "$TMP/out45d.json" 2>/dev/null \
+  && gagal "--bare bareng --verify harusnya gagal"
+grep -q '"code":"invalid_bare"' "$TMP/out45d.json" \
+  || gagal "--bare bareng verify tidak berkode invalid_bare"
+[ ! -e "$TMP/hasil-bare-belum-ada.git" ] || gagal "--bare bareng verify menulis output"
+"$BIN" --verify "$TMP/hasil-bare.git" "$TMP/repo-a" "$TMP/repo-b" \
+  --bare --json > "$TMP/out45d2.json" 2>/dev/null \
+  && gagal "--bare bareng --verify hasil bare harusnya gagal"
+grep -q '"code":"invalid_bare"' "$TMP/out45d2.json" \
+  || gagal "--bare bareng verify hasil bare tidak berkode invalid_bare"
+# --bare berulang dan --bare=<nilai> ditolak invalid_bare
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-bare-dobel.git" \
+  --bare --bare --json > "$TMP/out45e.json" 2>/dev/null \
+  && gagal "--bare berulang harusnya gagal"
+grep -q '"code":"invalid_bare"' "$TMP/out45e.json" \
+  || gagal "--bare berulang tidak berkode invalid_bare"
+[ ! -e "$TMP/hasil-bare-dobel.git" ] || gagal "--bare berulang menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-bare-dobel.git" \
+  --bare=ya --json > "$TMP/out45f.json" 2>/dev/null \
+  && gagal "--bare=ya harusnya gagal"
+grep -q '"code":"invalid_bare"' "$TMP/out45f.json" \
+  || gagal "--bare=ya tidak berkode invalid_bare"
+[ ! -e "$TMP/hasil-bare-dobel.git" ] || gagal "--bare=ya menulis output"
+# dry-run json bare true/false, teks bare: ya/tidak, gabung json false
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-bare-dry.git" \
+  --bare --dry-run --json > "$TMP/out45g.json" || gagal "dry-run bare gagal"
+grep -q '"bare":true' "$TMP/out45g.json" || gagal "dry-run bare json bare bukan true"
+[ ! -e "$TMP/hasil-bare-dry.git" ] || gagal "dry-run bare menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-bare-dry.git" \
+  --dry-run --json > "$TMP/out45h.json" || gagal "dry-run tanpa bare gagal"
+grep -q '"bare":false' "$TMP/out45h.json" || gagal "dry-run tanpa bare json bare bukan false"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-bare-dry.git" \
+  --bare --dry-run > "$TMP/out45i.txt" || gagal "dry-run bare teks gagal"
+grep -q "bare: ya" "$TMP/out45i.txt" || gagal "dry-run bare teks tidak ada bare: ya"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-bare-dry.git" \
+  --dry-run > "$TMP/out45j.txt" || gagal "dry-run tanpa bare teks gagal"
+grep -q "bare: tidak" "$TMP/out45j.txt" \
+  || gagal "dry-run tanpa bare teks tidak ada bare: tidak"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-bare" --json \
+  > "$TMP/out45k.json" || gagal "gabung tanpa bare json gagal"
+grep -q '"bare":false' "$TMP/out45k.json" || gagal "gabung tanpa bare json bare bukan false"
+# guard lama: output berisi ditolak, gagal tengah dibersihkan,
+# output di dalam/sama sumber ditolak, sumber tidak berubah
+mkdir -p "$TMP/penuh-bare" && echo "jangan hilang" > "$TMP/penuh-bare/lama.txt"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/penuh-bare" --bare > /dev/null 2>&1 \
+  && gagal "output bare berisi harusnya ditolak"
+[ "$(cat "$TMP/penuh-bare/lama.txt")" = "jangan hilang" ] \
+  || gagal "isi lama output bare berubah"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-bare-gagal.git" --bare \
+  --branch-b tidak-ada > /dev/null 2>&1 \
+  && gagal "bare branch tidak ada harusnya gagal"
+[ ! -e "$TMP/hasil-bare-gagal.git" ] \
+  || gagal "output bare gagal di tengah tidak dibersihkan"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/repo-a/hasil-bare.git" --bare --json \
+  > "$TMP/out45l.json" 2>/dev/null \
+  && gagal "output bare di dalam sumber harusnya ditolak"
+grep -q '"code":"output_inside_source"' "$TMP/out45l.json" \
+  || gagal "output di dalam sumber tidak berkode output_inside_source"
+[ ! -e "$TMP/repo-a/hasil-bare.git" ] || gagal "output di dalam sumber tertulis"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/repo-a" --bare > /dev/null 2>&1 \
+  && gagal "output bare sama sumber harusnya ditolak"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes bare"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes bare"
+grep -q -- "--bare" "$TMP/help.txt" || gagal "help tidak menyebut --bare"
 
 echo "SEMUA TES LULUS"

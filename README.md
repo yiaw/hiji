@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.31.0](https://img.shields.io/badge/version-0.31.0-blueviolet)
+![Version: 0.32.0](https://img.shields.io/badge/version-0.32.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -805,6 +805,45 @@ effective format (`"sha1"` or `"sha256"`). `--verify` needs no
 flag: it checks a merged repository in whichever format it was
 created.
 
+## Create a bare merged repository
+
+Pass `--bare` (once only, without a value) to make the merged
+result a bare repository: the output folder itself is the bare
+repository (`core.bare=true`), with no working tree or checkout,
+and `HEAD` pointing at the output branch (`--output-branch`,
+default `main`), ready to clone from or push to:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --bare
+git clone ./merged merged-work
+```
+
+Every companion flag keeps working in a bare result.
+`--description` writes the `description` file at the root of the
+bare repository (there is no `.git` folder inside it),
+`--origin`, `--remote`, and `--config` write its local config
+exactly as in a regular merge, and `--tag` still points at the
+merge commit. The `--config` refusals are unchanged, so keys
+that would break the repository — `core.bare` and
+`core.worktree` included — are still refused with
+`invalid_config`. The usual guards apply too: a non-empty
+output folder is refused, an output folder inside (or equal to)
+a local source repository is refused, a failure halfway cleans
+the output up, and the sources are not modified. The text
+summary says the result is a bare repository and points at
+`git clone` for working with it, instead of a working folder.
+
+In `--json` output the dry-run plan and the merge result always
+carry a top-level `bare` boolean, `true` with the flag and
+`false` without it; the text dry run prints a `bare: ya` or
+`bare: tidak` line. Combining `--bare` with `--verify`,
+repeating it, or giving it a value (`--bare=<anything>`) is
+refused with failure code `invalid_bare` before anything is
+written. Verify a bare result without the flag, as usual:
+`hiji --verify ./merged ./repo-a ./repo-b` checks the trailers,
+the merge-commit parents, and object integrity in the bare
+repository directly.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -909,6 +948,7 @@ output repository fails verification, because its history is cut.
 - Local config entries can be set in the merged repository with repeatable `--config key=value` (at most 32, written after the merge commit so explicit flags still win); keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused with `invalid_config`.
 - Extra named remotes can be recorded in the merged repository with repeatable `--remote <name=url>` (also `--remote=<name=url>`), config only and without fetching or pushing; duplicate names (case-insensitive, including `--remote origin=...` together with `--origin`) are refused with `duplicate_remote`, and bare paths, unsupported schemes, embedded credentials, and token/password query parameters are refused with `invalid_remote` before anything is written.
 - The merged repository's description can be set with `--description <text>` (also `--description=<text>`, once only), written to `.git/description` after the merge succeeds and kept out of the merge commit message and trailers; empty text, control characters other than newline and tab, text over 4096 characters, and lines starting with a trailer pattern (`Key: value`, including the `Hiji-` namespace) are refused with `invalid_description` before anything is written, and `--verify` does not check the description.
+- The merged result can be a bare repository with `--bare` (once only, no value): the output folder itself is the bare repository with no working tree, `HEAD` on the output branch, and every companion flag (`--description` at the repository root, `--origin`/`--remote`/`--config`, `--tag`) working as usual; combining it with `--verify`, repeating it, or giving it a value is refused with `invalid_bare`, and a bare result is verified without the flag.
 
 ## If a source is a shallow clone
 
@@ -950,6 +990,8 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 ```
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
+
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above.
 
 Example:
 
