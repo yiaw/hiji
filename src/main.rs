@@ -21,6 +21,10 @@ struct Args {
     strict: bool,
     json: bool,
     message: Option<String>,
+    /// Berkas pesan commit gabungan (--message-file/-F);
+    /// isinya dibaca dan divalidasi sebelum menulis lalu
+    /// menjadi message efektif, path-nya tampil di JSON.
+    message_file: Option<String>,
     author: Option<String>,
     committer: Option<String>,
     date: Option<String>,
@@ -59,9 +63,9 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
-  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
+  -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
   --author-date <rfc3339>  Merge commit author date only; wins over --date and GIT_AUTHOR_DATE for the author side (not with --verify)
@@ -86,6 +90,7 @@ fn parse_args() -> Result<Args, String> {
     let mut nama_list: Vec<String> = Vec::new();
     let mut branch_list: Vec<String> = Vec::new();
     let mut message: Option<String> = None;
+    let mut message_file: Option<String> = None;
     let mut author: Option<String> = None;
     let mut committer: Option<String> = None;
     let mut date: Option<String> = None;
@@ -121,6 +126,24 @@ fn parse_args() -> Result<Args, String> {
             "--branch" => branch_list.push(it.next().ok_or("waduh, --branch butuh nama branch")?),
             "--message" | "-m" => {
                 message = Some(it.next().ok_or("waduh, --message butuh teks pesan")?)
+            }
+            "--message-file" | "-F" => {
+                if message_file.is_some() {
+                    return Err("waduh, --message-file cuma boleh disebut sekali".to_string());
+                }
+                message_file = Some(it.next().ok_or("waduh, --message-file butuh path berkas pesan")?);
+            }
+            s if s.starts_with("--message-file=") => {
+                if message_file.is_some() {
+                    return Err("waduh, --message-file cuma boleh disebut sekali".to_string());
+                }
+                message_file = Some(s["--message-file=".len()..].to_string());
+            }
+            s if s.starts_with("-F") && s.len() > 2 => {
+                if message_file.is_some() {
+                    return Err("waduh, --message-file cuma boleh disebut sekali".to_string());
+                }
+                message_file = Some(s[2..].to_string());
             }
             "--author" => {
                 author = Some(it.next().ok_or("waduh, --author butuh bentuk \"Nama <email>\"")?)
@@ -325,6 +348,7 @@ fn parse_args() -> Result<Args, String> {
         strict,
         json,
         message,
+        message_file,
         author,
         committer,
         date,
@@ -376,6 +400,49 @@ fn origin_json(args: &Args) -> String {
         .as_deref()
         .map(json_str)
         .unwrap_or_else(|| "null".to_string())
+}
+
+/// message_file JSON: path persis seperti argumen (Mani),
+/// null tanpa flag; message tetap isi efektifnya.
+fn message_file_json(args: &Args) -> String {
+    args.message_file
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Baca berkas --message-file sebelum apa pun ditulis
+/// (Poseidon/Mani/Horus 27 Des 13.01): '-' stdin ditolak,
+/// bukan berkas biasa ditolak, maks 64 KiB, wajib UTF-8,
+/// CRLF dinormalkan, lalu validasi sama persis --message
+/// (kosong, >10.000 karakter, trailer Hiji-Source palsu).
+fn baca_message_file(path: &str) -> Result<String, String> {
+    if path == "-" {
+        return Err("waduh, --message-file - (stdin) tidak didukung, kasih path berkas pesan".to_string());
+    }
+    if path.is_empty() {
+        return Err("waduh, --message-file pathnya kosong".to_string());
+    }
+    let meta = fs::metadata(path)
+        .map_err(|_| format!("waduh, --message-file '{path}' tidak ketemu"))?;
+    if !meta.is_file() {
+        return Err(format!("waduh, --message-file '{path}' bukan berkas biasa"));
+    }
+    if meta.len() > 64 * 1024 {
+        return Err(format!(
+            "waduh, --message-file '{path}' kepanjangan ({} byte, maks 65536)",
+            meta.len()
+        ));
+    }
+    let isi = fs::read_to_string(path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::InvalidData {
+            format!("waduh, --message-file '{path}' bukan teks UTF-8 yang sah")
+        } else {
+            format!("waduh, --message-file '{path}' tidak bisa dibaca")
+        }
+    })?;
+    validasi_pesan(&isi.replace("\r\n", "\n"))
+        .map_err(|e| e.replace("--message", "--message-file"))
 }
 
 /// Validasi URL --origin (kontrak Aegir, kasus Kratos/Vor
@@ -1255,7 +1322,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -1264,6 +1331,7 @@ fn kerjakan(
                 .as_deref()
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
+            message_file_json(args),
             args.author
                 .as_deref()
                 .map(json_str)
@@ -1573,7 +1641,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -1581,6 +1649,7 @@ fn dry_run_json(
             .as_deref()
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
+        message_file_json(args),
         args.author
             .as_deref()
             .map(json_str)
@@ -2029,6 +2098,30 @@ fn real_main() -> Result<String, String> {
             Err(e) => return Err(gagal_awal(&args, "invalid_signoff", e)),
         }
     };
+
+    // --message-file dibaca sebelum apa pun ditulis; tidak
+    // boleh bareng --message (dua sumber pesan, tidak ada
+    // yang menang diam-diam, Poseidon) atau --verify.
+    if let Some(path) = args.message_file.clone() {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_message_file",
+                "waduh, --message-file cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if args.message.is_some() {
+            return Err(gagal_awal(
+                &args,
+                "invalid_message_file",
+                "waduh, --message dan --message-file tidak boleh dipakai bersamaan".to_string(),
+            ));
+        }
+        match baca_message_file(&path) {
+            Ok(bersih) => args.message = Some(bersih),
+            Err(e) => return Err(gagal_awal(&args, "invalid_message_file", e)),
+        }
+    }
 
     // --message cuma buat gabung/dry-run; pesannya divalidasi
     // sebelum apa pun ditulis, kegagalan JSON berkode

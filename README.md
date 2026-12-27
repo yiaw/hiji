@@ -77,6 +77,22 @@ hiji ./repo-a ./repo-b ./merged --message "Merge for the release" --json
 hiji --verify ./merged ./repo-a ./repo-b --json
 ```
 
+For a longer message, keep it in a file and pass `--message-file`
+(or `-F`), like `git commit -F`:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --message-file merge-message.txt --json
+```
+
+The file must be UTF-8 text of at most 64 KiB; CRLF line endings are
+normalized and surrounding blank lines are trimmed, then the same
+rules as `--message` apply. `--message-file` cannot be combined with
+`--message` or `--verify`, and `-` (stdin) is not supported; a missing
+file, a folder, invalid UTF-8, or an empty file is refused before
+anything is written (failure code `invalid_message_file` with
+`--json`). In `--json` output `message` holds the effective text and
+`message_file` the path exactly as given (`null` without the flag).
+
 ## Merge commit author
 
 By default the merge commit is authored and committed by

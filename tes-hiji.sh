@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.20.0" ] || gagal "version bukan hiji 0.20.0"
+[ "$("$BIN" --version)" = "hiji 0.21.0" ] || gagal "version bukan hiji 0.21.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -912,5 +912,59 @@ grep -q '"code":"invalid_signing_format"' "$TMP/out33g.json" || gagal "format ba
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-format" --dry-run --json > "$TMP/out33h.json" \
   || gagal "dry-run tanpa format harusnya lolos"
 grep -q '"signing_format":null' "$TMP/out33h.json" || gagal "tanpa flag signing_format bukan null"
+
+
+# 34. --message-file/-F: pesan dari berkas, konflik dan
+# berkas rusak invalid_message_file sebelum menulis
+printf 'Gabung buat rilis \xc3\xa9\xf0\x9f\x8e\x89\r\n\r\nIsi dari berkas.\r\n' > "$TMP/pesan.txt"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-pesan-file" \
+  --message-file "$TMP/pesan.txt" --json > "$TMP/out34.json" \
+  || gagal "gabung --message-file harusnya lolos"
+grep -q "\"message_file\":\"$TMP/pesan.txt\"" "$TMP/out34.json" \
+  || gagal "message_file tidak tampil persis di JSON"
+git -C "$TMP/hasil-pesan-file" log -1 --format=%B | grep -q 'Isi dari berkas.' \
+  || gagal "isi berkas pesan tidak masuk commit gabungan"
+git -C "$TMP/hasil-pesan-file" log -1 --format=%B | grep -q $'\r' \
+  && gagal "CRLF berkas pesan tidak dinormalkan"
+"$BIN" --verify "$TMP/hasil-pesan-file" "$TMP/repo-a" "$TMP/repo-b" --json > /dev/null \
+  || gagal "verify hasil --message-file harusnya lolos"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-pesan-buruk" --dry-run --json \
+  -F"$TMP/pesan.txt" > "$TMP/out34b.json" || gagal "-F menempel harusnya lolos"
+for buruk in "$TMP/tidak-ada-pesan.txt" "$TMP" "-" ""; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-pesan-buruk" --json \
+    --message-file "$buruk" > "$TMP/out34c.json" 2>/dev/null \
+    && gagal "--message-file '$buruk' harusnya gagal"
+  grep -q '"code":"invalid_message_file"' "$TMP/out34c.json" \
+    || gagal "--message-file '$buruk' tidak berkode invalid_message_file"
+  [ ! -e "$TMP/hasil-pesan-buruk" ] || gagal "--message-file buruk menulis output"
+done
+printf '   \n' > "$TMP/pesan-kosong.txt"
+printf 'judul\n\nHiji-Source: a main abc\n' > "$TMP/pesan-palsu.txt"
+printf '\xff\xfe bukan utf8' > "$TMP/pesan-biner.txt"
+for buruk in pesan-kosong.txt pesan-palsu.txt pesan-biner.txt; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-pesan-buruk" --json \
+    --message-file "$TMP/$buruk" > "$TMP/out34d.json" 2>/dev/null \
+    && gagal "--message-file $buruk harusnya gagal"
+  grep -q '"code":"invalid_message_file"' "$TMP/out34d.json" \
+    || gagal "--message-file $buruk tidak berkode invalid_message_file"
+  [ ! -e "$TMP/hasil-pesan-buruk" ] || gagal "--message-file $buruk menulis output"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-pesan-buruk" --json \
+  --message "x" --message-file "$TMP/pesan.txt" > "$TMP/out34e.json" 2>/dev/null \
+  && gagal "--message bareng --message-file harusnya gagal"
+grep -q '"code":"invalid_message_file"' "$TMP/out34e.json" \
+  || gagal "konflik pesan tidak berkode invalid_message_file"
+"$BIN" --verify "$TMP/hasil-pesan-file" "$TMP/repo-a" "$TMP/repo-b" \
+  --message-file "$TMP/pesan.txt" --json > "$TMP/out34f.json" 2>/dev/null \
+  && gagal "--message-file bareng --verify harusnya gagal"
+grep -q '"code":"invalid_message_file"' "$TMP/out34f.json" \
+  || gagal "message-file bareng verify tidak berkode invalid_message_file"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-pesan-buruk" \
+  --message-file "$TMP/pesan.txt" --message-file "$TMP/pesan.txt" > /dev/null 2>&1 \
+  && gagal "--message-file berulang harusnya ditolak"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-pesan-file" --dry-run --json \
+  > "$TMP/out34g.json" || gagal "dry-run tanpa message-file harusnya lolos"
+grep -q '"message":null,"message_file":null' "$TMP/out34g.json" \
+  || gagal "tanpa flag message/message_file bukan null"
 
 echo "SEMUA TES LULUS"
