@@ -484,6 +484,48 @@ works with `--dry-run` and the merge itself, not with `--verify`
 (refused with `invalid_encoding` before anything is checked);
 verifying a merge that carries an encoding header works as usual.
 
+## Clean up the merge commit message
+
+Pass `--cleanup <mode>` (or `--cleanup=<mode>`) to clean up the
+merge commit message the way `git commit --cleanup` does. The
+cleanup applies to the message from `--message`, `--message-file`,
+or the default message; the trailers hiji appends (custom
+`--trailer` lines, `Co-authored-by:`, `Signed-off-by:`, and
+`Hiji-Source:`) are added afterwards and are never removed:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --cleanup strip --message "Merge the two histories"
+hiji --output ./merged ./repo-a ./repo-b --cleanup strip --dry-run --json
+```
+
+The mode must be spelled exactly in lower case, one of `default`,
+`strip`, `whitespace`, `verbatim`, or `scissors`. The comment
+character is always `#`, whatever the local git configuration
+says, and a `#` in the middle of a line is not a comment.
+`default` behaves like `whitespace`, because hiji never opens an
+editor: trailing spaces and tabs are removed, runs of blank lines
+collapse to one, blank lines at the edges are dropped, the message
+ends with exactly one newline, and `#` comment lines are kept.
+`strip` does the same and also removes the comment lines.
+`verbatim` keeps the message exactly as given, only adding a
+final newline when one is missing so the block after it stays
+separate. `scissors` drops everything from the scissors line
+`# ------------------------ >8 ------------------------` down and
+strips what remains; in the other modes that line is an ordinary
+comment line. Without the flag the message handling is unchanged.
+
+A message that becomes empty after cleanup, such as a message of
+comment lines only under `strip`, is refused with failure code
+`invalid_message` before anything is written. An empty or unknown
+mode, a mode not in lower case, or giving the flag twice is
+refused with failure code `invalid_cleanup` in `--json` output
+before anything is written. In `--json` output the dry-run plan
+and the merge result carry a `cleanup` field with the exact mode,
+or `null` without the flag; a dry run creates no output.
+`--cleanup` works with `--dry-run` and the merge itself, not with
+`--verify` (refused with `invalid_cleanup` before anything is
+checked); verifying a merge made with `--cleanup` works as usual.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -581,6 +623,7 @@ output repository fails verification, because its history is cut.
 - Custom merge commit trailers can be added with repeatable `--trailer key=value` (duplicate keys allowed, `Hiji-` keys reserved); they are written before the `Hiji-Source:` block and ignored by `--verify`.
 - The merge commit can be marked with an annotated tag via `--tag <name>`; the tagger, tag date, and tag message follow the merge committer and subject.
 - The merge commit can carry an `encoding` header via `--encoding <name>` (known encoding names only, stored exactly as given, explicit `utf-8` included).
+- The merge commit message can be cleaned up with `--cleanup <mode>` (`default`, `strip`, `whitespace`, `verbatim`, or `scissors`, spelled exactly in lower case); appended trailers are never removed.
 
 ## If a source is a shallow clone
 

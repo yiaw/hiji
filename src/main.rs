@@ -84,10 +84,17 @@ struct Args {
     /// supaya ditolak invalid_encoding.
     encoding: Option<String>,
     encoding_dobel: bool,
+    /// Mode pembersihan pesan commit gabungan (--cleanup,
+    /// kontrak Aegir 27 Des 18.01): default, strip,
+    /// whitespace, verbatim, atau scissors, huruf kecil
+    /// persis. None tanpa flag (perilaku lama persis).
+    /// Berulang dicatat supaya ditolak invalid_cleanup.
+    cleanup: Option<String>,
+    cleanup_dobel: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -103,6 +110,7 @@ fn usage() -> &'static str {
   --tag <name>           Annotated tag pointing at the merge commit, tagger and date following the merge committer, message from the merge commit subject; also --tag=<name>, once only (not with --verify)
   --tag-message <text>   Custom annotated tag message, requires --tag; also --tag-message=<text>, once only, at most 4096 characters (not with --verify)
   --encoding <name>      Encoding header for the merge commit, like git config i18n.commitEncoding; also --encoding=<name>, once only, stored exactly as given. Known names only: utf-8, utf-16, utf-16le, utf-16be, utf-32, utf-32le, utf-32be, iso-8859-1 to iso-8859-15 (except 12), windows-1250 to windows-1258, shift_jis, euc-jp, iso-2022-jp, gb2312, gbk, gb18030, big5, euc-kr, koi8-r, koi8-u, ascii, us-ascii; case-insensitive and _ counts as - when checking (not with --verify)
+  --cleanup <mode>       Clean up the merge commit message, like git commit --cleanup; also --cleanup=<mode>, once only. Modes, exactly in lower case: default and whitespace keep # comment lines, strip removes them, verbatim keeps the message exactly as given, scissors cuts everything from the scissors line down and strips the rest. Trailing spaces and tabs, repeated blank lines, and blank lines at the edges are tidied except in verbatim; trailers hiji appends are never removed (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -137,6 +145,8 @@ fn parse_args() -> Result<Args, String> {
     let mut tag_message_dobel = false;
     let mut encoding: Option<String> = None;
     let mut encoding_dobel = false;
+    let mut cleanup: Option<String> = None;
+    let mut cleanup_dobel = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -337,6 +347,14 @@ fn parse_args() -> Result<Args, String> {
                 let v = s["--encoding=".len()..].to_string();
                 if encoding.is_some() { encoding_dobel = true; } else { encoding = Some(v); }
             }
+            "--cleanup" => {
+                let v = it.next().ok_or("waduh, --cleanup butuh mode: default, strip, whitespace, verbatim, atau scissors")?;
+                if cleanup.is_some() { cleanup_dobel = true; } else { cleanup = Some(v); }
+            }
+            s if s.starts_with("--cleanup=") => {
+                let v = s["--cleanup=".len()..].to_string();
+                if cleanup.is_some() { cleanup_dobel = true; } else { cleanup = Some(v); }
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -436,6 +454,8 @@ fn parse_args() -> Result<Args, String> {
         tag_message_dobel,
         encoding,
         encoding_dobel,
+        cleanup,
+        cleanup_dobel,
     })
 }
 
@@ -553,6 +573,94 @@ fn validasi_encoding(nama: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// cleanup JSON: mode persis seperti argumen, null
+/// tanpa flag, sama di dry-run dan gabung (Aegir).
+fn cleanup_json(args: &Args) -> String {
+    args.cleanup
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Mode --cleanup yang sah, huruf kecil persis seperti
+/// git commit --cleanup (kontrak Aegir). Mode karangan
+/// seperti always/on-success, huruf besar, dan kosong
+/// ditolak invalid_cleanup sebelum menulis apa pun.
+const CLEANUP_DIKENAL: &[&str] = &["default", "strip", "whitespace", "verbatim", "scissors"];
+
+fn validasi_cleanup(mode: &str) -> Result<(), String> {
+    if CLEANUP_DIKENAL.contains(&mode) {
+        Ok(())
+    } else {
+        Err("waduh, --cleanup tidak sah: pakai default, strip, whitespace, verbatim, atau scissors, huruf kecil persis".to_string())
+    }
+}
+
+/// Garis gunting persis seperti git: di mode scissors
+/// semua dari garis ini ke bawah dibuang, di mode lain
+/// garis ini baris komentar biasa.
+const GARIS_GUNTING: &str = "# ------------------------ >8 ------------------------";
+
+/// Bersihkan pesan commit gabungan menurut mode
+/// --cleanup (kontrak Aegir). Karakter komentar tetap #
+/// apa pun config git lokal; # di tengah baris bukan
+/// komentar. Hanya pesan yang disentuh: trailer yang
+/// ditempel hiji sesudahnya tidak pernah ikut terhapus.
+/// default sama dengan whitespace karena hiji tidak
+/// membuka editor. Hasil mode selain verbatim berakhir
+/// tepat satu newline, atau kosong kalau tidak ada isi
+/// yang tersisa (pemanggil menolaknya invalid_message).
+fn bersihkan_pesan(pesan: &str, mode: &str) -> String {
+    if mode == "verbatim" {
+        // Tidak diubah sama sekali, hanya newline akhir
+        // ditambah bila belum ada supaya blok sesudahnya
+        // terpisah.
+        if pesan.is_empty() || pesan.ends_with('\n') {
+            return pesan.to_string();
+        }
+        return format!("{pesan}\n");
+    }
+    let isi = if mode == "scissors" {
+        // Buang garis gunting dan semua di bawahnya,
+        // sisanya diperlakukan seperti strip.
+        let mut sisa: Vec<&str> = Vec::new();
+        for baris in pesan.lines() {
+            if baris == GARIS_GUNTING {
+                break;
+            }
+            sisa.push(baris);
+        }
+        sisa.join("\n")
+    } else {
+        pesan.to_string()
+    };
+    let buang_komentar = mode == "strip" || mode == "scissors";
+    let mut hasil: Vec<&str> = Vec::new();
+    for baris in isi.lines() {
+        if buang_komentar && baris.starts_with('#') {
+            continue;
+        }
+        let baris = baris.trim_end_matches([' ', '\t']);
+        if baris.is_empty() {
+            // Baris kosong berurutan dirapatkan jadi satu,
+            // baris kosong di awal dibuang.
+            if hasil.last().is_some_and(|b: &&str| !b.is_empty()) {
+                hasil.push("");
+            }
+        } else {
+            hasil.push(baris);
+        }
+    }
+    while hasil.last().is_some_and(|b| b.is_empty()) {
+        hasil.pop();
+    }
+    if hasil.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", hasil.join("\n"))
+    }
+}
+
 /// message_file JSON: path persis seperti argumen (Mani),
 /// null tanpa flag; message tetap isi efektifnya.
 fn message_file_json(args: &Args) -> String {
@@ -567,7 +675,12 @@ fn message_file_json(args: &Args) -> String {
 /// bukan berkas biasa ditolak, maks 64 KiB, wajib UTF-8,
 /// CRLF dinormalkan, lalu validasi sama persis --message
 /// (kosong, >10.000 karakter, trailer Hiji-Source palsu).
-fn baca_message_file(path: &str) -> Result<String, String> {
+/// Dengan --cleanup isi mentah dikembalikan apa adanya
+/// (sesudah CRLF dinormalkan) supaya mode seperti
+/// verbatim tidak kepotong trim lama, dan pesan yang
+/// jadi kosong sesudah cleanup ditolak invalid_message
+/// oleh pemanggil, bukan invalid_message_file.
+fn baca_message_file(path: &str, cleanup_ada: bool) -> Result<String, String> {
     if path == "-" {
         return Err("waduh, --message-file - (stdin) tidak didukung, kasih path berkas pesan".to_string());
     }
@@ -592,8 +705,15 @@ fn baca_message_file(path: &str) -> Result<String, String> {
             format!("waduh, --message-file '{path}' tidak bisa dibaca")
         }
     })?;
-    validasi_pesan(&isi.replace("\r\n", "\n"))
-        .map_err(|e| e.replace("--message", "--message-file"))
+    let isi = isi.replace("\r\n", "\n");
+    if cleanup_ada {
+        periksa_pesan(&isi, true)
+            .map_err(|e| e.replace("--message", "--message-file"))?;
+        Ok(isi)
+    } else {
+        validasi_pesan(&isi)
+            .map_err(|e| e.replace("--message", "--message-file"))
+    }
 }
 
 /// Validasi URL --origin (kontrak Aegir, kasus Kratos/Vor
@@ -809,8 +929,18 @@ fn validasi_gpg_sign(args: &Args) -> Result<(), String> {
 /// trailer asli ditempel hiji sendiri sesudah pesan, jadi baris
 /// palsu di pesan user cuma bikin acuan verify kabur.
 fn validasi_pesan(pesan: &str) -> Result<String, String> {
+    periksa_pesan(pesan, false)?;
+    Ok(pesan.trim().to_string())
+}
+
+/// Pemeriksaan pesan tanpa mengubah isinya. Dengan
+/// --cleanup kekosongan ditunda (tunda_kosong): pesan
+/// mentah dipertahankan buat dibersihkan menurut mode,
+/// dan yang jadi kosong sesudahnya ditolak
+/// invalid_message oleh pemanggil.
+fn periksa_pesan(pesan: &str, tunda_kosong: bool) -> Result<(), String> {
     let bersih = pesan.trim();
-    if bersih.is_empty() {
+    if bersih.is_empty() && !tunda_kosong {
         return Err("waduh, --message kosong, kasih teks pesan commit-nya".to_string());
     }
     if bersih.chars().count() > 10_000 {
@@ -827,7 +957,7 @@ fn validasi_pesan(pesan: &str) -> Result<String, String> {
                 .to_string(),
         );
     }
-    Ok(bersih.to_string())
+    Ok(())
 }
 
 /// Author commit gabungan dari --author "Nama <email>": nama dan
@@ -1507,7 +1637,21 @@ fn kerjakan(
     footer.extend(co_authors.iter().map(|v| format!("Co-authored-by: {v}")));
     footer.extend(signoffs.iter().map(|v| format!("Signed-off-by: {v}")));
     footer.extend(trailer);
-    let pesan = format!("{}\n\n{}\n\n{}", judul, daftar.join("\n"), footer.join("\n"));
+    // Dengan --cleanup pesan dibersihkan menurut mode
+    // (pesan kustom sudah dibersihkan di real_main,
+    // pengulangan di sini idempoten dan menutup pesan
+    // bawaan), lalu daftar sumber dan blok trailer
+    // ditempel sesudahnya utuh. Pemisah satu baris kosong
+    // kecuali verbatim yang sudah berakhir baris kosong
+    // dipertahankan persis. Tanpa flag format lama persis.
+    let pesan = match &args.cleanup {
+        Some(mode) => {
+            let judul = bersihkan_pesan(&judul, mode);
+            let pemisah = if judul.ends_with("\n\n") { "" } else { "\n" };
+            format!("{judul}{pemisah}{}\n\n{}", daftar.join("\n"), footer.join("\n"))
+        }
+        None => format!("{}\n\n{}\n\n{}", judul, daftar.join("\n"), footer.join("\n")),
+    };
     // Format eksplisit diteruskan ke git supaya config
     // gpg.format lokal tidak menyusup (Hephaestus).
     let format_arg;
@@ -1693,13 +1837,14 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
             tag_json(args),
                     tag_message_json(args),
                     encoding_json(args),
+                    cleanup_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -2023,13 +2168,14 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
         tag_json(args),
                     tag_message_json(args),
                     encoding_json(args),
+                    cleanup_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -2420,6 +2566,32 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
 
+    // --cleanup cuma buat gabung/dry-run; bareng --verify,
+    // berulang, dan mode tidak sah ditolak invalid_cleanup
+    // sebelum memeriksa apa pun, output dan sumber belum
+    // disentuh sama sekali (kontrak Aegir).
+    if args.cleanup.is_some() || args.cleanup_dobel {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_cleanup",
+                "waduh, --cleanup cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if args.cleanup_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_cleanup",
+                "waduh, --cleanup cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if let Some(mode) = &args.cleanup {
+            if let Err(e) = validasi_cleanup(mode) {
+                return Err(gagal_awal(&args, "invalid_cleanup", e));
+            }
+        }
+    }
+
     // --strict cuma bareng --verify (kontrak Aegir); tanpa
     // verify ditolak invalid_strict sebelum apa pun disentuh.
     if args.strict && !args.verify {
@@ -2520,7 +2692,7 @@ fn real_main() -> Result<String, String> {
                 "waduh, --message dan --message-file tidak boleh dipakai bersamaan".to_string(),
             ));
         }
-        match baca_message_file(&path) {
+        match baca_message_file(&path, args.cleanup.is_some()) {
             Ok(bersih) => args.message = Some(bersih),
             Err(e) => return Err(gagal_awal(&args, "invalid_message_file", e)),
         }
@@ -2537,10 +2709,36 @@ fn real_main() -> Result<String, String> {
                 "waduh, --message cuma buat gabung atau --dry-run, bukan --verify".to_string(),
             ));
         }
-        match validasi_pesan(m) {
-            Ok(bersih) => args.message = Some(bersih),
-            Err(e) => return Err(gagal_awal(&args, "invalid_message", e)),
+        if args.cleanup.is_some() {
+            // Pesan mentah dipertahankan buat --cleanup;
+            // trim lama tidak boleh memotong verbatim.
+            if let Err(e) = periksa_pesan(m, true) {
+                return Err(gagal_awal(&args, "invalid_message", e));
+            }
+        } else {
+            match validasi_pesan(m) {
+                Ok(bersih) => args.message = Some(bersih),
+                Err(e) => return Err(gagal_awal(&args, "invalid_message", e)),
+            }
         }
+    }
+
+    // Cleanup diterapkan ke pesan kustom sebelum apa pun
+    // ditulis, trailer ditempel sesudahnya di kerjakan
+    // dan tidak pernah ikut terhapus. Pesan yang jadi
+    // kosong sesudah cleanup gagal invalid_message,
+    // bukan invalid_cleanup (kontrak Aegir). Tanpa
+    // --message pesan bawaan dibersihkan di kerjakan.
+    if let (Some(mode), Some(m)) = (args.cleanup.clone(), args.message.clone()) {
+        let bersih = bersihkan_pesan(&m, &mode);
+        if bersih.trim().is_empty() {
+            return Err(gagal_awal(
+                &args,
+                "invalid_message",
+                format!("waduh, --message jadi kosong sesudah --cleanup {mode}, kasih teks pesan yang tersisa sesudah dibersihkan"),
+            ));
+        }
+        args.message = Some(bersih);
     }
 
     // --author sama seperti --message: cuma gabung/dry-run, divalidasi
@@ -2919,6 +3117,10 @@ fn real_main() -> Result<String, String> {
             Some(enc) => format!("\n  encoding: {enc}"),
             None => String::new(),
         };
+        let cleanup_baris = match &args.cleanup {
+            Some(mode) => format!("\n  cleanup: {mode}"),
+            None => String::new(),
+        };
         let origin_baris = match &args.origin {
             Some(o) => format!("\n  origin: {o} (dicatat saja, tanpa fetch/push)"),
             None => String::new(),
@@ -2936,7 +3138,7 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -2952,6 +3154,7 @@ fn real_main() -> Result<String, String> {
             tag_baris,
             tag_message_baris,
             encoding_baris,
+            cleanup_baris,
         ));
     }
 
@@ -3044,6 +3247,7 @@ mod tests {
         validasi_pesan, validasi_signoff,
         validasi_tanggal,
         validasi_encoding, validasi_origin, validasi_output_branch, validasi_tag, validasi_tag_message, validasi_trailer,
+        bersihkan_pesan, validasi_cleanup, GARIS_GUNTING,
     };
 
     #[test]
@@ -3154,6 +3358,60 @@ mod tests {
             assert!(validasi_encoding(rusak).is_err(), "{rusak:?}");
         }
         assert!(validasi_encoding(&"x".repeat(65)).is_err());
+    }
+
+    #[test]
+    fn cleanup_validasi() {
+        for sah in ["default", "strip", "whitespace", "verbatim", "scissors"] {
+            assert!(validasi_cleanup(sah).is_ok(), "{sah}");
+        }
+        for rusak in ["", "STRIP", "Strip", "always", "on-success", "strip ", " strip", "ngarang"] {
+            assert!(validasi_cleanup(rusak).is_err(), "{rusak:?}");
+        }
+    }
+
+    #[test]
+    fn cleanup_bersihkan_pesan() {
+        let mentah = "# komentar awal\njudul  \nperbaiki #123\n\n\n# komentar tengah\nisi\t \n\n\n";
+        // strip: komentar dibuang, # tengah baris utuh,
+        // spasi akhir dibuang, kosong dirapatkan/dibuang
+        // di tepi, berakhir tepat satu newline.
+        assert_eq!(
+            bersihkan_pesan(mentah, "strip"),
+            "judul\nperbaiki #123\n\nisi\n"
+        );
+        // whitespace dan default: komentar dipertahankan.
+        let harap_ws = "# komentar awal\njudul\nperbaiki #123\n\n# komentar tengah\nisi\n";
+        assert_eq!(bersihkan_pesan(mentah, "whitespace"), harap_ws);
+        assert_eq!(bersihkan_pesan(mentah, "default"), harap_ws);
+        // verbatim: persis, newline akhir ditambah bila belum ada.
+        assert_eq!(bersihkan_pesan(mentah, "verbatim"), mentah);
+        assert_eq!(bersihkan_pesan("judul  \n# komentar", "verbatim"), "judul  \n# komentar\n");
+        assert_eq!(bersihkan_pesan("\n\n  judul\n\n\n", "verbatim"), "\n\n  judul\n\n\n");
+        // scissors: dari garis gunting ke bawah dibuang,
+        // sisanya strip; beda dari strip yang hanya
+        // membuang baris komentarnya saja.
+        let gunting = format!("judul\n# catatan\n{GARIS_GUNTING}\ndiff yang dibuang\n# komentar bawah\n");
+        assert_eq!(bersihkan_pesan(&gunting, "scissors"), "judul\n");
+        assert_eq!(
+            bersihkan_pesan(&gunting, "strip"),
+            "judul\ndiff yang dibuang\n"
+        );
+        // Di mode lain garis gunting baris komentar biasa:
+        // whitespace mempertahankannya dan isi di bawahnya.
+        assert_eq!(
+            bersihkan_pesan(&gunting, "whitespace"),
+            format!("judul\n# catatan\n{GARIS_GUNTING}\ndiff yang dibuang\n# komentar bawah\n")
+        );
+        // Komentar semua di strip/scissors jadi kosong;
+        // whitespace mempertahankannya.
+        assert_eq!(bersihkan_pesan("# satu\n# dua\n", "strip"), "");
+        assert_eq!(bersihkan_pesan("# satu\n# dua\n", "whitespace"), "# satu\n# dua\n");
+        assert_eq!(bersihkan_pesan(&format!("{GARIS_GUNTING}\nisi\n"), "scissors"), "");
+        // Baris berisi spasi saja jadi baris kosong lalu dirapatkan.
+        assert_eq!(bersihkan_pesan("judul\n   \n\t\nisi\n", "strip"), "judul\n\nisi\n");
+        // # sesudah spasi awal bukan komentar.
+        assert_eq!(bersihkan_pesan("judul\n  # bukan komentar\n", "strip"), "judul\n  # bukan komentar\n");
     }
 
     #[test]

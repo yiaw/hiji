@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.25.0" ] || gagal "version bukan hiji 0.25.0"
+[ "$("$BIN" --version)" = "hiji 0.26.0" ] || gagal "version bukan hiji 0.26.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -1214,5 +1214,181 @@ grep -q '"code":"invalid_encoding"' "$TMP/out38g.json" \
   && gagal "--encoding bareng --verify harusnya gagal"
 grep -q '"code":"invalid_encoding"' "$TMP/out38h.json" \
   || gagal "encoding bareng verify tidak berkode invalid_encoding"
+
+# 39. --cleanup: mode default/strip/whitespace/verbatim/
+# scissors membersihkan pesan commit gabungan seperti
+# git commit --cleanup, trailer kustom/Co-authored-by/
+# Signed-off-by/Hiji-Source ditempel sesudahnya dan utuh,
+# JSON cleanup mode/null di dry-run dan gabung, mode
+# ngarang/kosong/huruf besar/berulang/bareng --verify
+# ditolak invalid_cleanup sebelum menulis, pesan jadi
+# kosong sesudah cleanup invalid_message.
+grep -q -- "--cleanup" "$TMP/help.txt" || gagal "help tidak menyebut --cleanup"
+GUNTING39='# ------------------------ >8 ------------------------'
+"$BIN" --output "$TMP/hasil-cleanup" "$TMP/repo-a" "$TMP/repo-b" --dry-run --json \
+  --cleanup strip --message "$(printf 'judul gabung\n# komentar\n\n\nisi  \n')" \
+  > "$TMP/out39.json" || gagal "dry-run --json --cleanup strip harusnya lolos"
+grep -q '"cleanup":"strip"' "$TMP/out39.json" \
+  || gagal "cleanup dry-run JSON salah"
+grep -qF '"message":"judul gabung\n\nisi\n"' "$TMP/out39.json" \
+  || gagal "pesan dry-run sesudah strip salah"
+[ ! -e "$TMP/hasil-cleanup" ] || gagal "dry-run --cleanup menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup" --json \
+  --cleanup=strip \
+  --message "$(printf '# komentar awal\njudul strip  \nperbaiki #123\n\n\n# komentar tengah\nisi strip\t\n')" \
+  --trailer "Rilis=0.26.0" --co-author "Kawan <kawan@contoh.id>" \
+  --signoff="Penanda <penanda@contoh.id>" \
+  > "$TMP/out39b.json" || gagal "gabung --cleanup strip harusnya lolos"
+grep -q '"cleanup":"strip"' "$TMP/out39b.json" \
+  || gagal "cleanup gabung JSON salah"
+git -C "$TMP/hasil-cleanup" cat-file commit HEAD > "$TMP/commit39.txt"
+python3 - "$TMP/commit39.txt" <<'PYEOF' || gagal "isi commit --cleanup strip salah"
+import sys
+body = open(sys.argv[1]).read().split("\n\n", 1)[1]
+assert body.startswith("judul strip\nperbaiki #123\n\nisi strip\n\nrepo-a: "), body
+assert "komentar" not in body, body
+for trailer in ["Rilis: 0.26.0", "Co-authored-by: Kawan <kawan@contoh.id>",
+                "Signed-off-by: Penanda <penanda@contoh.id>", "Hiji-Source: repo-a main "]:
+    assert trailer in body, (trailer, body)
+assert not any(line.endswith((" ", "\t")) for line in body.splitlines()), body
+PYEOF
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-ws" --json \
+  --cleanup whitespace \
+  --message "$(printf '# komentar awal\njudul whitespace  \n\n\nisi whitespace\n')" \
+  > "$TMP/out39c.json" || gagal "gabung --cleanup whitespace harusnya lolos"
+grep -q '"cleanup":"whitespace"' "$TMP/out39c.json" \
+  || gagal "cleanup whitespace JSON salah"
+git -C "$TMP/hasil-cleanup-ws" cat-file commit HEAD > "$TMP/commit39c.txt"
+python3 - "$TMP/commit39c.txt" <<'PYEOF' || gagal "isi commit --cleanup whitespace salah"
+import sys
+body = open(sys.argv[1]).read().split("\n\n", 1)[1]
+assert body.startswith("# komentar awal\njudul whitespace\n\nisi whitespace\n\nrepo-a: "), body
+assert "Hiji-Source: repo-a main " in body, body
+PYEOF
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-default" --json \
+  --cleanup default \
+  --message "$(printf '# komentar awal\njudul default  \n\n\nisi default\n')" \
+  > "$TMP/out39d.json" || gagal "gabung --cleanup default harusnya lolos"
+grep -q '"cleanup":"default"' "$TMP/out39d.json" \
+  || gagal "cleanup default JSON salah"
+git -C "$TMP/hasil-cleanup-default" log -1 --format=%B | grep -qx '# komentar awal' \
+  || gagal "cleanup default membuang komentar, harusnya sama whitespace"
+git -C "$TMP/hasil-cleanup-default" log -1 --format=%B | grep -qx 'judul default' \
+  || gagal "cleanup default tidak membuang spasi akhir"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-verbatim" --json \
+  --cleanup verbatim \
+  --message "$(printf '\n\njudul verbatim  \n# komentar verbatim\n\n\nisi verbatim')" \
+  > "$TMP/out39e.json" || gagal "gabung --cleanup verbatim harusnya lolos"
+grep -q '"cleanup":"verbatim"' "$TMP/out39e.json" \
+  || gagal "cleanup verbatim JSON salah"
+git -C "$TMP/hasil-cleanup-verbatim" cat-file commit HEAD > "$TMP/commit39e.txt"
+python3 - "$TMP/commit39e.txt" <<'PYEOF' || gagal "isi commit --cleanup verbatim tidak persis"
+import sys
+body = open(sys.argv[1]).read().split("\n\n", 1)[1]
+assert body.startswith("\n\njudul verbatim  \n# komentar verbatim\n\n\nisi verbatim\n\nrepo-a: "), repr(body)
+assert "Hiji-Source: repo-a main " in body, body
+PYEOF
+PESAN_GUNTING39="$(printf 'judul gunting\n# catatan\n%s\ndiff yang dibuang\n# komentar bawah\n' "$GUNTING39")"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-scissors" --json \
+  --cleanup scissors --message "$PESAN_GUNTING39" \
+  --trailer "Rilis=0.26.0" --co-author "Kawan <kawan@contoh.id>" \
+  --signoff="Penanda <penanda@contoh.id>" \
+  > "$TMP/out39f.json" || gagal "gabung --cleanup scissors harusnya lolos"
+grep -q '"cleanup":"scissors"' "$TMP/out39f.json" \
+  || gagal "cleanup scissors JSON salah"
+git -C "$TMP/hasil-cleanup-scissors" cat-file commit HEAD > "$TMP/commit39f.txt"
+python3 - "$TMP/commit39f.txt" <<'PYEOF' || gagal "isi commit --cleanup scissors salah"
+import sys
+body = open(sys.argv[1]).read().split("\n\n", 1)[1]
+assert body.startswith("judul gunting\n\nrepo-a: "), body
+assert "diff yang dibuang" not in body and "catatan" not in body, body
+for trailer in ["Rilis: 0.26.0", "Co-authored-by: Kawan <kawan@contoh.id>",
+                "Signed-off-by: Penanda <penanda@contoh.id>", "Hiji-Source: repo-a main "]:
+    assert trailer in body, (trailer, body)
+PYEOF
+# pesan yang sama di strip: isi di bawah garis gunting tetap ada
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-strip-gunting" --json \
+  --cleanup strip --message "$PESAN_GUNTING39" \
+  > "$TMP/out39g.json" || gagal "gabung strip pesan bergunting harusnya lolos"
+git -C "$TMP/hasil-cleanup-strip-gunting" log -1 --format=%B \
+  | grep -qx 'diff yang dibuang' \
+  || gagal "strip membuang isi di bawah garis gunting, harusnya cuma scissors"
+# pesan bawaan tanpa --message ikut dibersihkan, message tetap null
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-bawaan" --json \
+  --cleanup strip > "$TMP/out39h.json" \
+  || gagal "gabung --cleanup strip pesan bawaan harusnya lolos"
+grep -q '"cleanup":"strip"' "$TMP/out39h.json" \
+  || gagal "cleanup pesan bawaan JSON salah"
+grep -q '"message":null' "$TMP/out39h.json" \
+  || gagal "pesan bawaan message JSON bukan null"
+git -C "$TMP/hasil-cleanup-bawaan" log -1 --format=%s \
+  | grep -q '^Hiji: gabung repo ' || gagal "subjek bawaan berubah bareng --cleanup"
+# --message-file ikut dibersihkan
+printf '# komentar berkas\njudul berkas cleanup  \n' > "$TMP/pesan-cleanup.txt"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-berkas" --json \
+  --cleanup strip --message-file "$TMP/pesan-cleanup.txt" \
+  > "$TMP/out39i.json" || gagal "gabung --message-file --cleanup strip harusnya lolos"
+git -C "$TMP/hasil-cleanup-berkas" log -1 --format=%B | grep -qx 'judul berkas cleanup' \
+  || gagal "pesan berkas sesudah strip salah"
+git -C "$TMP/hasil-cleanup-berkas" log -1 --format=%B | grep -q 'komentar berkas' \
+  && gagal "komentar berkas tidak dibuang strip"
+# tanpa flag cleanup null di dry-run dan gabung
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-cleanup" --dry-run --json \
+  > "$TMP/out39j.json" || gagal "dry-run tanpa cleanup harusnya lolos"
+grep -q '"cleanup":null' "$TMP/out39j.json" \
+  || gagal "tanpa flag cleanup dry-run bukan null"
+[ ! -e "$TMP/hasil-tanpa-cleanup" ] || gagal "dry-run tanpa cleanup menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-cleanup" --json \
+  > "$TMP/out39k.json" || gagal "gabung tanpa cleanup harusnya lolos"
+grep -q '"cleanup":null' "$TMP/out39k.json" \
+  || gagal "tanpa flag cleanup gabung bukan null"
+# pesan jadi kosong sesudah cleanup: invalid_message, tidak menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-kosong" --json \
+  --cleanup strip --message "$(printf '# satu\n# dua\n')" \
+  > "$TMP/out39l.json" 2>/dev/null \
+  && gagal "pesan komentar semua di strip harusnya gagal"
+grep -q '"code":"invalid_message"' "$TMP/out39l.json" \
+  || gagal "pesan kosong sesudah strip tidak berkode invalid_message"
+[ ! -e "$TMP/hasil-cleanup-kosong" ] || gagal "pesan kosong sesudah strip menulis output"
+printf '# komentar saja\n' > "$TMP/pesan-komentar.txt"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-kosong" --json \
+  --cleanup strip --message-file "$TMP/pesan-komentar.txt" \
+  > "$TMP/out39m.json" 2>/dev/null \
+  && gagal "berkas pesan komentar semua di strip harusnya gagal"
+grep -q '"code":"invalid_message"' "$TMP/out39m.json" \
+  || gagal "berkas pesan kosong sesudah strip tidak berkode invalid_message"
+[ ! -e "$TMP/hasil-cleanup-kosong" ] || gagal "berkas pesan kosong sesudah strip menulis output"
+# mode tidak sah: invalid_cleanup, output tidak tercipta/berubah
+mkdir -p "$TMP/hasil-cleanup-buruk" && echo "jangan hilang" > "$TMP/hasil-cleanup-buruk/lama.txt"
+for buruk39 in "" "STRIP" "Strip" "always" "on-success" "ngarang"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-buruk" --json \
+    --cleanup="$buruk39" > "$TMP/out39n.json" 2>/dev/null \
+    && gagal "--cleanup '$buruk39' harusnya gagal"
+  grep -q '"code":"invalid_cleanup"' "$TMP/out39n.json" \
+    || gagal "--cleanup '$buruk39' tidak berkode invalid_cleanup"
+  [ "$(cat "$TMP/hasil-cleanup-buruk/lama.txt")" = "jangan hilang" ] \
+    || gagal "--cleanup '$buruk39' mengubah output lama"
+  [ ! -e "$TMP/hasil-cleanup-buruk/.git" ] \
+    || gagal "--cleanup '$buruk39' menulis repo ke output lama"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-cleanup-buruk2" --json \
+  --cleanup strip --cleanup=verbatim > "$TMP/out39o.json" 2>/dev/null \
+  && gagal "--cleanup berulang harusnya gagal"
+grep -q '"code":"invalid_cleanup"' "$TMP/out39o.json" \
+  || gagal "--cleanup berulang tidak berkode invalid_cleanup"
+[ ! -e "$TMP/hasil-cleanup-buruk2" ] || gagal "--cleanup berulang menulis output"
+"$BIN" --verify "$TMP/hasil-cleanup" "$TMP/repo-a" "$TMP/repo-b" \
+  --cleanup strip --json > "$TMP/out39p.json" 2>/dev/null \
+  && gagal "--cleanup bareng --verify harusnya gagal"
+grep -q '"code":"invalid_cleanup"' "$TMP/out39p.json" \
+  || gagal "cleanup bareng verify tidak berkode invalid_cleanup"
+"$BIN" --verify "$TMP/hasil-tidak-ada39" "$TMP/repo-a" "$TMP/repo-b" \
+  --cleanup strip --json > "$TMP/out39q.json" 2>/dev/null \
+  && gagal "--cleanup bareng --verify output hilang harusnya gagal invalid_cleanup"
+grep -q '"code":"invalid_cleanup"' "$TMP/out39q.json" \
+  || gagal "cleanup bareng verify tidak ditolak sebelum memeriksa output"
+# verify hasil ber-cleanup lolos seperti biasa
+"$BIN" --verify "$TMP/hasil-cleanup" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out39r.json" || gagal "verify hasil ber-cleanup harusnya lolos"
 
 echo "SEMUA TES LULUS"
