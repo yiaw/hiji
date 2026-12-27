@@ -154,10 +154,22 @@ struct Args {
     bare: bool,
     bare_dobel: bool,
     bare_nilai: bool,
+    /// Folder template (--template, run 28 Des 01.01):
+    /// isi folder disalin rekursif ke direktori git
+    /// hasil sesudah gabungan, seperti git init
+    /// --template. Sekali saja; berulang dicatat
+    /// supaya ditolak invalid_template. Entri terlarang
+    /// (config, HEAD, objects, refs, dst), symlink,
+    /// berkas khusus, dan lewat batas ditolak sebelum
+    /// menulis. Flag eksplisit --description/--config/
+    /// --origin/--remote tetap menang karena ditulis
+    /// sesudah template disalin.
+    template: Option<String>,
+    template_dobel: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -178,6 +190,7 @@ fn usage() -> &'static str {
   --log[=<n>]            Add a Hiji-Log block to the merge commit message body: the newest <n> commits of each source, newest first, in source order (default 20, from 1 to 100). Only --log and --log=<n> are supported; a separate number after --log is read as a repository. An empty source is recorded as empty instead of failing. The block replaces the source list and sits before the trailers (not with --verify)
   --config <key=value>   Set a local git config entry in the merged repository after the merge commit is created, repeatable, also --config=<key=value>; at most 32 entries, values at most 1024 characters. Section and key names are case-insensitive (shown lower-cased in JSON), subsections keep their case, and a repeated key keeps the last value. Keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused (for example alias.*, core.hookspath, core.fsmonitor, core.pager, core.sshcommand, core.gitproxy, credential.helper and credential.*.helper, include.path, includeif.*.path, protocol.allow and protocol.*.allow, diff.*.command, diff.*.textconv, merge.*.driver, filter.*.clean, filter.*.smudge, filter.*.process, remote.*.url, url.*.insteadof, extensions.*); the full list is in the README. Explicit hiji flags still win for the merge commit itself, because the config is written after it; a bare --signoff may take its identity from --config user.name/user.email when neither --committer nor the environment provides one (not with --verify)
   --description <text>   Description of the merged repository, written to .git/description after the merge succeeds; also --description=<text>, once only. At most 4096 characters, may span multiple lines, must not be empty or whitespace only, no control characters except newline and tab, and no line may start with a trailer pattern (key: value, including the Hiji- namespace). Text starting with a dash uses the --description=<text> form. It is not part of the merge commit message or trailers, --verify does not check it, and without the flag the default .git/description is left untouched (not with --verify)\n  --object-format <sha1|sha256>  Object format of the merged repository, like git init --object-format; also --object-format=<sha1|sha256>, once only. Without the flag the format follows the local sources when they all agree; mixing sha1 and sha256 sources, or a flag that disagrees with a known local source, is refused before anything is written. A remote source format is not known before fetching, so without the flag sha1 is used and a mismatched remote fails at fetch time (not with --verify)\n  --bare                 Create the merged repository as a bare repository: the output folder itself is the bare repository (core.bare=true), with no working tree or checkout, HEAD pointing at the output branch (--output-branch, default main), ready to clone from. All companion flags still work: --description writes the description file at the root of the bare repository, --origin/--remote/--config write its local config, and --tag points at the merge commit. Once only and without a value; --bare=<anything>, repeating --bare, and combining it with --verify are refused with invalid_bare before anything is written. Verify a bare result without this flag, as usual (not with --verify)
+  --template <folder>    Copy a template folder into the merged repository's git directory after the merge succeeds, like git init --template; also --template=<folder>, once only. The contents land in .git/ (or the root of a bare repository), so hooks/, info/, and description from the template apply to the result; file permissions are kept where the platform allows. Top-level entries named config, HEAD, objects, refs, packed-refs, index, shallow, commondir, gitdir, worktrees, or modules are refused, as are symlinks, special files, an empty or missing folder, more than 1000 files, a file over 4 MiB, over 16 MiB in total, nesting deeper than 16, and case-insensitive name collisions, all with invalid_template before anything is written. Explicit --description, --config, --origin, and --remote flags still win over template files because they are written afterwards; --verify does not check the template (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -226,6 +239,8 @@ fn parse_args() -> Result<Args, String> {
     let mut bare = false;
     let mut bare_dobel = false;
     let mut bare_nilai = false;
+    let mut template: Option<String> = None;
+    let mut template_dobel = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -488,6 +503,14 @@ fn parse_args() -> Result<Args, String> {
                 bare = true;
                 bare_nilai = true;
             }
+            "--template" => {
+                let v = it.next().ok_or("waduh, --template butuh folder template")?;
+                if template.is_some() { template_dobel = true; } else { template = Some(v); }
+            }
+            s if s.starts_with("--template=") => {
+                let v = s["--template=".len()..].to_string();
+                if template.is_some() { template_dobel = true; } else { template = Some(v); }
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -602,6 +625,8 @@ fn parse_args() -> Result<Args, String> {
         bare,
         bare_dobel,
         bare_nilai,
+        template,
+        template_dobel,
     })
 }
 
@@ -979,6 +1004,182 @@ fn description_json(args: &Args) -> String {
         .as_deref()
         .map(json_str)
         .unwrap_or_else(|| "null".to_string())
+}
+
+/// template JSON: path persis seperti argumen, null
+/// tanpa flag, sama di dry-run dan gabung (preseden
+/// description; skema rumit usul Gna ditolak).
+fn template_json(args: &Args) -> String {
+    args.template
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Entri tingkat atas template yang tidak boleh ada:
+/// template tidak boleh menimpa config, HEAD, objek,
+/// ref, atau penanda struktur repo hasil (Poseidon).
+const TEMPLATE_TERLARANG: &[&str] = &[
+    "config", "head", "objects", "refs", "packed-refs", "index",
+    "shallow", "commondir", "gitdir", "worktrees", "modules",
+];
+
+/// Jalan folder template rekursif sambil memvalidasi:
+/// kumpulkan (path relatif, path sumber, ukuran)
+/// berkas reguler dan daftar folder relatif. Symlink,
+/// berkas khusus, nama bertabrakan case-insensitive
+/// dalam satu folder, kedalaman >16, berkas >4 MiB,
+/// total >16 MiB, dan >1000 berkas ditolak. Dipakai
+/// validasi sebelum menulis dan penyalinan sesudah
+/// gabungan, jadi yang disalin persis yang divalidasi.
+fn kumpulkan_template(
+    akar: &Path,
+) -> Result<(Vec<PathBuf>, Vec<(PathBuf, PathBuf, u64)>), String> {
+    fn jalan(
+        akar: &Path,
+        rel: &Path,
+        dalam: usize,
+        folders: &mut Vec<PathBuf>,
+        berkas: &mut Vec<(PathBuf, PathBuf, u64)>,
+        total: &mut u64,
+    ) -> Result<(), String> {
+        if dalam > 16 {
+            return Err("waduh, --template bersarang lebih dari 16 tingkat".to_string());
+        }
+        let mut terlihat: Vec<String> = Vec::new();
+        let mut entri: Vec<_> = fs::read_dir(akar.join(rel))
+            .map_err(|e| format!("waduh, folder --template tidak bisa dibaca: {e}"))?
+            .collect::<Result<_, _>>()
+            .map_err(|e| format!("waduh, folder --template tidak bisa dibaca: {e}"))?;
+        entri.sort_by_key(|e| e.file_name());
+        for e in entri {
+            let nama = e.file_name();
+            let nama_str = nama.to_string_lossy().to_string();
+            let kunci = nama_str.to_ascii_lowercase();
+            if terlihat.contains(&kunci) {
+                return Err(format!(
+                    "waduh, --template punya nama bertabrakan '{nama_str}' dalam satu folder (tidak peka kapitalisasi)"
+                ));
+            }
+            terlihat.push(kunci);
+            if rel.as_os_str().is_empty()
+                && TEMPLATE_TERLARANG.contains(&nama_str.to_ascii_lowercase().as_str())
+            {
+                return Err(format!(
+                    "waduh, --template tidak boleh memuat '{nama_str}' di tingkat atas, itu bagian repo hasil yang tidak boleh ditimpa template"
+                ));
+            }
+            let rel_baru = rel.join(&nama);
+            let meta = fs::symlink_metadata(e.path())
+                .map_err(|err| format!("waduh, isi --template tidak bisa dibaca: {err}"))?;
+            let jenis = meta.file_type();
+            if jenis.is_symlink() {
+                return Err(format!(
+                    "waduh, --template tidak boleh memuat symlink '{}'",
+                    rel_baru.display()
+                ));
+            }
+            if jenis.is_dir() {
+                folders.push(rel_baru.clone());
+                jalan(akar, &rel_baru, dalam + 1, folders, berkas, total)?;
+            } else if jenis.is_file() {
+                let ukuran = meta.len();
+                if ukuran > 4 * 1024 * 1024 {
+                    return Err(format!(
+                        "waduh, berkas --template '{}' lebih dari 4 MiB",
+                        rel_baru.display()
+                    ));
+                }
+                *total += ukuran;
+                if *total > 16 * 1024 * 1024 {
+                    return Err("waduh, isi --template total lebih dari 16 MiB".to_string());
+                }
+                berkas.push((rel_baru, e.path(), ukuran));
+                if berkas.len() > 1000 {
+                    return Err("waduh, --template memuat lebih dari 1000 berkas".to_string());
+                }
+            } else {
+                return Err(format!(
+                    "waduh, --template tidak boleh memuat berkas khusus '{}'",
+                    rel_baru.display()
+                ));
+            }
+        }
+        Ok(())
+    }
+    let mut folders = Vec::new();
+    let mut berkas = Vec::new();
+    let mut total = 0u64;
+    jalan(akar, Path::new(""), 0, &mut folders, &mut berkas, &mut total)?;
+    if berkas.is_empty() {
+        return Err("waduh, folder --template kosong, tidak ada berkas buat disalin".to_string());
+    }
+    Ok((folders, berkas))
+}
+
+/// Validasi --template sebelum menulis: folder harus
+/// ada dan folder (bukan symlink), isinya lolos
+/// kumpulkan_template, dan template tidak boleh di
+/// dalam folder output atau sebaliknya.
+fn validasi_template(template: &str, output: &Path) -> Result<(), String> {
+    if template.trim().is_empty() {
+        return Err("waduh, --template butuh folder template".to_string());
+    }
+    let akar = Path::new(template);
+    let meta = fs::symlink_metadata(akar).map_err(|_| {
+        format!("waduh, folder --template '{template}' tidak ditemukan")
+    })?;
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Err(format!(
+            "waduh, --template '{template}' bukan folder"
+        ));
+    }
+    // Bandingkan path absolut yang dinormalkan sebisa
+    // ada: output mungkin belum ada, template pasti ada.
+    let akar_abs = fs::canonicalize(akar).unwrap_or_else(|_| akar.to_path_buf());
+    let output_abs = fs::canonicalize(output).unwrap_or_else(|_| {
+        let mut p = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        p.push(output);
+        p
+    });
+    if akar_abs.starts_with(&output_abs) || output_abs.starts_with(&akar_abs) {
+        return Err(
+            "waduh, folder --template dan folder output tidak boleh saling di dalam".to_string(),
+        );
+    }
+    kumpulkan_template(akar)?;
+    Ok(())
+}
+
+/// Salin isi template ke direktori git hasil. Isi
+/// dikumpulkan dan divalidasi ulang di sini, jadi
+/// template yang berubah sesudah validasi awal tetap
+/// tidak bisa menyelipkan symlink/entri terlarang.
+/// Berkas non-terlarang yang sudah ada (mis.
+/// hooks/*.sample, description bawaan) ditimpa
+/// template seperti git init; flag eksplisit ditulis
+/// sesudah ini dan tetap menang.
+fn salin_template(template: &str, git_dir: &Path) -> Result<(), String> {
+    let akar = Path::new(template);
+    let (folders, berkas) = kumpulkan_template(akar)
+        .map_err(|e| format!("waduh, template gabungan gagal disalin, output setengah jadi dibersihkan, aman diulang: {e}"))?;
+    for rel in &folders {
+        fs::create_dir_all(git_dir.join(rel)).map_err(|e| {
+            format!("waduh, template gabungan gagal disalin, output setengah jadi dibersihkan, aman diulang: {e}")
+        })?;
+    }
+    for (rel, sumber, _) in &berkas {
+        let tujuan = git_dir.join(rel);
+        if let Some(induk) = tujuan.parent() {
+            fs::create_dir_all(induk).map_err(|e| {
+                format!("waduh, template gabungan gagal disalin, output setengah jadi dibersihkan, aman diulang: {e}")
+            })?;
+        }
+        fs::copy(sumber, &tujuan).map_err(|e| {
+            format!("waduh, template gabungan gagal disalin, output setengah jadi dibersihkan, aman diulang: {e}")
+        })?;
+    }
+    Ok(())
 }
 
 /// object_format JSON: format efektif yang benar-benar
@@ -2693,6 +2894,21 @@ fn kerjakan(
     if !args.bare {
         git(&["reset", "--quiet", "--hard", "HEAD"], Some(output))?;
     }
+    // --template disalin sesudah commit gabungan dan
+    // checkout jadi, sebelum origin/remote/tag/config/
+    // description: hooks template tidak ikut jalan
+    // selama gabungan, dan flag eksplisit yang ditulis
+    // sesudahnya tetap menang atas berkas template.
+    // Gagal di sini = template_failed dan output
+    // dibersihkan pemanggil, aman diulang.
+    if let Some(template) = &args.template {
+        let git_dir = if args.bare {
+            output.to_path_buf()
+        } else {
+            output.join(".git")
+        };
+        salin_template(template, &git_dir)?;
+    }
     // --origin hanya mencatat remote di config: tidak fetch,
     // tidak push, tidak menyentuh jaringan sama sekali, jadi
     // URL yang belum terjangkau tetap lolos gabung (Aegir).
@@ -2832,7 +3048,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -2846,6 +3062,7 @@ fn kerjakan(
                     description_json(args),
                     object_format_json(args),
                     args.bare,
+                    template_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -2975,6 +3192,13 @@ fn kerjakan(
             .collect();
         format!("\n- remote terpasang: {}", isi.join(", "))
     };
+    let template_baris = match &args.template {
+        Some(t) => format!(
+            "\n- template {t} tersalin ke {}",
+            if args.bare { "akar repo bare" } else { ".git/" }
+        ),
+        None => String::new(),
+    };
     let description_baris = match &args.description {
         Some(teks) => format!(
             "\n- description terpasang di {}: {}",
@@ -2986,7 +3210,7 @@ fn kerjakan(
         None => String::new(),
     };
     Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{description_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}\n\nprogram ini tidak push. {petunjuk}",
         if args.bare { " bare" } else { "" },
         output.display(),
         baris.join("\n"),
@@ -3126,6 +3350,8 @@ fn kode_gagal_gabung(pesan: &str) -> &'static str {
         "remote_failed"
     } else if pesan.contains("config gabungan gagal") {
         "config_failed"
+    } else if pesan.contains("template gabungan gagal") {
+        "template_failed"
     } else if pesan.contains("description gabungan gagal") {
         "description_failed"
     } else if pesan.contains("tag gabungan gagal") {
@@ -3264,7 +3490,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -3278,6 +3504,7 @@ fn dry_run_json(
                     description_json(args),
                     object_format_json(args),
                     args.bare,
+                    template_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -3776,6 +4003,32 @@ fn real_main() -> Result<String, String> {
                 "invalid_bare",
                 "waduh, --bare tanpa nilai, pakai --bare saja".to_string(),
             ));
+        }
+    }
+
+    // --template cuma buat gabung/dry-run; bareng
+    // --verify, berulang, dan isi tidak sah semuanya
+    // ditolak invalid_template sebelum menulis.
+    // --verify tidak memeriksa template hasil gabungan.
+    if args.template.is_some() || args.template_dobel {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_template",
+                "waduh, --template cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if args.template_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_template",
+                "waduh, --template cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if let Some(template) = &args.template {
+            if let Err(e) = validasi_template(template, &args.output) {
+                return Err(gagal_awal(&args, "invalid_template", e));
+            }
         }
     }
 
@@ -4571,12 +4824,19 @@ fn real_main() -> Result<String, String> {
         };
         // Baris bare selalu tampil di dry-run teks:
         // ya dengan --bare, tidak tanpanya.
+        let template_baris = match &args.template {
+            Some(t) => format!(
+                "\n  template: {t} (disalin ke {} sesudah gabungan, dry-run tidak menulis)",
+                if args.bare { "akar repo bare" } else { ".git/" }
+            ),
+            None => String::new(),
+        };
         let bare_baris = format!(
             "\n  bare: {}",
             if args.bare { "ya" } else { "tidak" }
         );
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
@@ -4598,6 +4858,7 @@ fn real_main() -> Result<String, String> {
             log_baris,
             config_baris,
             description_baris,
+            template_baris,
             bare_baris,
         ));
     }

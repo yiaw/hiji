@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.32.0" ] || gagal "version bukan hiji 0.32.0"
+[ "$("$BIN" --version)" = "hiji 0.33.0" ] || gagal "version bukan hiji 0.33.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -2310,5 +2310,98 @@ grep -q '"code":"output_inside_source"' "$TMP/out45l.json" \
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo B berubah sesudah tes bare"
 grep -q -- "--bare" "$TMP/help.txt" || gagal "help tidak menyebut --bare"
+
+# 46. --template: isi folder template disalin ke .git hasil
+# (hooks/info/description), flag eksplisit menang, entri
+# terlarang/symlink/kosong/tidak ada/berulang/bareng verify
+# ditolak invalid_template sebelum menulis, bare jalan,
+# json template string/null, dry-run tidak menulis.
+mkdir -p "$TMP/template-tim/hooks" "$TMP/template-tim/info"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/template-tim/hooks/pre-commit"
+chmod +x "$TMP/template-tim/hooks/pre-commit"
+echo "info tim" > "$TMP/template-tim/info/attributes"
+echo "deskripsi dari template" > "$TMP/template-tim/description"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template" \
+  --template "$TMP/template-tim" --json > "$TMP/out46.json" \
+  || gagal "gabung --template gagal"
+grep -q "\"template\":\"$TMP/template-tim\"" "$TMP/out46.json" \
+  || gagal "json template bukan path apa adanya"
+[ -x "$TMP/hasil-template/.git/hooks/pre-commit" ] \
+  || gagal "hook template tidak tersalin atau tidak bisa dieksekusi"
+[ "$(cat "$TMP/hasil-template/.git/info/attributes")" = "info tim" ] \
+  || gagal "info template tidak tersalin"
+[ "$(cat "$TMP/hasil-template/.git/description")" = "deskripsi dari template" ] \
+  || gagal "description template tidak tersalin"
+# --description eksplisit menang atas description template
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template-desc" \
+  --template="$TMP/template-tim" --description "Deskripsi eksplisit" \
+  > /dev/null || gagal "gabung template+description gagal"
+[ "$(cat "$TMP/hasil-template-desc/.git/description")" = "Deskripsi eksplisit" ] \
+  || gagal "--description eksplisit kalah dari template"
+# bare: template ke akar repo bare
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template.git" \
+  --bare --template "$TMP/template-tim" --json > "$TMP/out46b.json" \
+  || gagal "gabung bare+template gagal"
+[ -x "$TMP/hasil-template.git/hooks/pre-commit" ] \
+  || gagal "hook template bare tidak di akar repo"
+"$BIN" --verify "$TMP/hasil-template.git" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify hasil bare+template harusnya lolos"
+# dry-run json+teks, tidak menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template-dry" \
+  --template "$TMP/template-tim" --dry-run --json > "$TMP/out46c.json" \
+  || gagal "dry-run template gagal"
+grep -q "\"template\":\"$TMP/template-tim\"" "$TMP/out46c.json" \
+  || gagal "dry-run json template bukan path apa adanya"
+[ ! -e "$TMP/hasil-template-dry" ] || gagal "dry-run template menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template-dry" \
+  --template "$TMP/template-tim" --dry-run > "$TMP/out46d.txt" \
+  || gagal "dry-run template teks gagal"
+grep -q "template: $TMP/template-tim" "$TMP/out46d.txt" \
+  || gagal "dry-run teks tidak ada baris template"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-template" --json \
+  > "$TMP/out46e.json" || gagal "gabung tanpa template json gagal"
+grep -q '"template":null' "$TMP/out46e.json" \
+  || gagal "gabung tanpa template json template bukan null"
+# entri terlarang tingkat atas ditolak tanpa menulis
+for terlarang46 in config HEAD objects refs index; do
+  mkdir -p "$TMP/template-buruk-$terlarang46"
+  echo "jahat" > "$TMP/template-buruk-$terlarang46/$terlarang46"
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template-buruk" \
+    --template "$TMP/template-buruk-$terlarang46" --json \
+    > "$TMP/out46f.json" 2>/dev/null \
+    && gagal "template berisi $terlarang46 harusnya gagal"
+  grep -q '"code":"invalid_template"' "$TMP/out46f.json" \
+    || gagal "template $terlarang46 tidak berkode invalid_template"
+  [ ! -e "$TMP/hasil-template-buruk" ] \
+    || gagal "template $terlarang46 menulis output"
+done
+# symlink, kosong, tidak ada, bukan folder ditolak
+mkdir -p "$TMP/template-symlink"
+ln -s /etc/hostname "$TMP/template-symlink/tautan"
+mkdir -p "$TMP/template-kosong"
+for buruk46 in "$TMP/template-symlink" "$TMP/template-kosong" \
+    "$TMP/template-tidak-ada" "$TMP/template-tim/description"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template-buruk" \
+    --template "$buruk46" --json > "$TMP/out46g.json" 2>/dev/null \
+    && gagal "template $buruk46 harusnya gagal"
+  grep -q '"code":"invalid_template"' "$TMP/out46g.json" \
+    || gagal "template $buruk46 tidak berkode invalid_template"
+  [ ! -e "$TMP/hasil-template-buruk" ] \
+    || gagal "template $buruk46 menulis output"
+done
+# berulang dan bareng --verify ditolak
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template-buruk" \
+  --template "$TMP/template-tim" --template "$TMP/template-tim" \
+  --json > "$TMP/out46h.json" 2>/dev/null \
+  && gagal "--template berulang harusnya gagal"
+grep -q '"code":"invalid_template"' "$TMP/out46h.json" \
+  || gagal "--template berulang tidak berkode invalid_template"
+[ ! -e "$TMP/hasil-template-buruk" ] || gagal "--template berulang menulis output"
+"$BIN" --verify "$TMP/hasil-template" "$TMP/repo-a" "$TMP/repo-b" \
+  --template "$TMP/template-tim" --json > "$TMP/out46i.json" 2>/dev/null \
+  && gagal "--template bareng --verify harusnya gagal"
+grep -q '"code":"invalid_template"' "$TMP/out46i.json" \
+  || gagal "--template bareng verify tidak berkode invalid_template"
+grep -q -- "--template" "$TMP/help.txt" || gagal "help tidak menyebut --template"
 
 echo "SEMUA TES LULUS"

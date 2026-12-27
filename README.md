@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.32.0](https://img.shields.io/badge/version-0.32.0-blueviolet)
+![Version: 0.33.0](https://img.shields.io/badge/version-0.33.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -843,6 +843,47 @@ written. Verify a bare result without the flag, as usual:
 `hiji --verify ./merged ./repo-a ./repo-b` checks the trailers,
 the merge-commit parents, and object integrity in the bare
 repository directly.
+
+## Template for the merged repository
+
+Pass `--template <folder>` (also `--template=<folder>`, once only)
+to copy a template folder into the merged repository's git
+directory after the merge succeeds, like `git init --template`.
+The contents land in `.git/` — or at the root of a bare
+repository with `--bare` — so a team template's `hooks/`, `info/`,
+and `description` apply to the result without copying them by
+hand afterwards. File permissions are kept where the platform
+allows, so an executable hook stays executable:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --template ./team-template --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
+The template is copied after the merge commit and checkout, so
+template hooks never run during the merge itself, and explicit
+flags still win over template files: `--description`, `--config`,
+`--origin`, and `--remote` are written afterwards. A template
+file that already exists in the git directory (a `hooks/*.sample`
+file or the default `description`, for example) is replaced by
+the template, as with `git init`.
+
+A template may not take over the repository itself. Top-level
+entries named `config`, `HEAD`, `objects`, `refs`, `packed-refs`,
+`index`, `shallow`, `commondir`, `gitdir`, `worktrees`, or
+`modules` are refused, as are symlinks, special files, an empty
+or missing folder, more than 1000 files, a file over 4 MiB, over
+16 MiB in total, nesting deeper than 16, case-insensitive name
+collisions in one folder, and a template folder inside the
+output folder or the other way round. All of these fail with
+failure code `invalid_template` before anything is written;
+repeating `--template` or combining it with `--verify` fails the
+same way, and `--verify` does not check the template. In `--json`
+output the dry-run plan and the merge result carry a top-level
+`template` field with the path exactly as given, or `null`
+without the flag; the text dry run prints a `template:` line
+when the flag is given. The dry run validates the whole template
+without writing anything.
 
 ## Verify a merge
 
