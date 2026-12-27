@@ -5819,24 +5819,33 @@ mod tests {
         // Guard --bare/gabung: output sama dengan atau
         // di dalam sumber lokal kena, saudara kandung
         // dan sumber remote/tidak ada lolos guard.
+        // Folder sementara sistem, bukan "/tmp" harfiah:
+        // di Windows path itu bukan folder dan guard
+        // melewatinya, tes rilis Windows gagal (01.01).
+        let tmp = std::env::temp_dir();
         let sumber = vec![Source {
-            repo: "/tmp".to_string(),
+            repo: tmp.display().to_string(),
             nama: None,
             branch: None,
         }];
-        assert!(output_di_dalam_sumber(Path::new("/tmp"), &sumber).is_some());
+        assert!(output_di_dalam_sumber(&tmp, &sumber).is_some());
         assert!(
-            output_di_dalam_sumber(Path::new("/tmp/hiji-hasil-bare-tes"), &sumber).is_some()
+            output_di_dalam_sumber(&tmp.join("hiji-hasil-bare-tes"), &sumber).is_some()
         );
         assert!(
-            output_di_dalam_sumber(Path::new("/tmp/../tmp/hiji-hasil-bare-tes"), &sumber)
-                .is_some()
+            output_di_dalam_sumber(
+                &tmp.join("..").join(tmp.file_name().unwrap()).join("hiji-hasil-bare-tes"),
+                &sumber
+            )
+            .is_some()
         );
         let jauh = vec![Source {
             repo: "https://contoh.id/repo.git".to_string(),
             nama: None,
             branch: None,
         }];
-        assert!(output_di_dalam_sumber(Path::new("/tmp/hiji-hasil-bare-tes"), &jauh).is_none());
+        assert!(
+            output_di_dalam_sumber(&tmp.join("hiji-hasil-bare-tes"), &jauh).is_none()
+        );
     }
 }
