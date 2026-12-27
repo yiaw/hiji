@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.30.0" ] || gagal "version bukan hiji 0.30.0"
+[ "$("$BIN" --version)" = "hiji 0.31.0" ] || gagal "version bukan hiji 0.31.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -2100,5 +2100,69 @@ echo "diubah manual sesudah gabung" > "$TMP/hasil-description/.git/description"
   > "$TMP/out43o.json" || gagal "verify sesudah description diubah harusnya tetap lolos"
 grep -q '"ok":true' "$TMP/out43o.json" \
   || gagal "verify ikut memeriksa description, ok bukan true"
+
+# 44. --object-format: gabung repo sha256, campuran ditolak
+buat_repo256() { # nama isi
+  mkdir -p "$TMP/$1" && cd "$TMP/$1" && git init -q -b main --object-format=sha256
+  echo "$2" > isi.txt && git add . && git commit -qm "commit $1"
+}
+buat_repo256 repo-256a "isi 256A"
+buat_repo256 repo-256b "isi 256B"
+# tanpa flag format mengikuti sumber lokal sha256
+"$BIN" "$TMP/repo-256a" "$TMP/repo-256b" "$TMP/hasil-256" --json \
+  > "$TMP/out44.json" || gagal "gabung sha256 tanpa flag gagal"
+grep -q '"object_format":"sha256"' "$TMP/out44.json" \
+  || gagal "gabung sha256 object_format bukan sha256"
+[ "$(git -C "$TMP/hasil-256" rev-parse --show-object-format)" = "sha256" ] \
+  || gagal "hasil gabung sha256 formatnya bukan sha256"
+[ "$(cat "$TMP/hasil-256/repo-256a/isi.txt")" = "isi 256A" ] \
+  || gagal "isi folder sha256 A salah"
+"$BIN" --verify "$TMP/hasil-256" "$TMP/repo-256a" "$TMP/repo-256b" --json \
+  > "$TMP/out44v.json" || gagal "verify hasil sha256 harusnya lolos"
+grep -q '"ok":true' "$TMP/out44v.json" || gagal "verify sha256 ok bukan true"
+# flag eksplisit bentuk = dan dry-run json
+"$BIN" --output "$TMP/hasil-256-dry" "$TMP/repo-256a" "$TMP/repo-256b" \
+  --object-format=sha256 --dry-run --json > "$TMP/out44d.json" \
+  || gagal "dry-run sha256 gagal"
+grep -q '"object_format":"sha256"' "$TMP/out44d.json" \
+  || gagal "dry-run sha256 object_format bukan sha256"
+[ ! -e "$TMP/hasil-256-dry" ] || gagal "dry-run sha256 menulis output"
+# sha1 lama: object_format sha1 tampil
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-256-sha1" --dry-run --json \
+  > "$TMP/out44s.json" || gagal "dry-run sha1 gagal"
+grep -q '"object_format":"sha1"' "$TMP/out44s.json" \
+  || gagal "dry-run sha1 object_format bukan sha1"
+# campuran sha1+sha256 ditolak sebelum menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-256a" "$TMP/hasil-campur" --json \
+  > "$TMP/out44c.json" 2>/dev/null \
+  && gagal "campuran sha1+sha256 harusnya gagal"
+grep -q '"code":"invalid_object_format"' "$TMP/out44c.json" \
+  || gagal "campuran tidak berkode invalid_object_format"
+[ ! -e "$TMP/hasil-campur" ] || gagal "campuran menulis output"
+# flag beda dari sumber lokal ditolak sebelum menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-beda-format" \
+  --object-format sha256 --json > "$TMP/out44b.json" 2>/dev/null \
+  && gagal "--object-format beda sumber harusnya gagal"
+grep -q '"code":"invalid_object_format"' "$TMP/out44b.json" \
+  || gagal "flag beda sumber tidak berkode invalid_object_format"
+[ ! -e "$TMP/hasil-beda-format" ] || gagal "flag beda sumber menulis output"
+# nilai ngarang, berulang, bareng verify ditolak
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-format-buruk" \
+  --object-format md5 --json > "$TMP/out44e.json" 2>/dev/null \
+  && gagal "--object-format md5 harusnya gagal"
+grep -q '"code":"invalid_object_format"' "$TMP/out44e.json" \
+  || gagal "--object-format md5 tidak berkode invalid_object_format"
+[ ! -e "$TMP/hasil-format-buruk" ] || gagal "--object-format md5 menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-format-buruk" \
+  --object-format sha1 --object-format=sha1 --json \
+  > "$TMP/out44f.json" 2>/dev/null \
+  && gagal "--object-format berulang harusnya gagal"
+grep -q '"code":"invalid_object_format"' "$TMP/out44f.json" \
+  || gagal "--object-format berulang tidak berkode invalid_object_format"
+"$BIN" --verify "$TMP/hasil-256" "$TMP/repo-256a" "$TMP/repo-256b" \
+  --object-format sha256 --json > "$TMP/out44g.json" 2>/dev/null \
+  && gagal "--object-format bareng --verify harusnya gagal"
+grep -q '"code":"invalid_object_format"' "$TMP/out44g.json" \
+  || gagal "--object-format bareng verify tidak berkode invalid_object_format"
 
 echo "SEMUA TES LULUS"

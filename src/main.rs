@@ -129,10 +129,22 @@ struct Args {
     description: Option<String>,
     description_dobel: bool,
     description_strip_spasi: bool,
+    /// Format objek repo hasil (--object-format
+    /// sha1|sha256, run 27 Des 23.01): None tanpa flag,
+    /// format efektif mengikuti sumber lokal bila semua
+    /// sama, campuran ditolak invalid_object_format
+    /// sebelum menulis. Berulang dicatat supaya ditolak
+    /// invalid_object_format, bukan error parse polos.
+    object_format: Option<String>,
+    object_format_dobel: bool,
+    /// Format efektif hasil penyelesaian di real_main;
+    /// bawaan sha1 perilaku lama, diisi sebelum
+    /// dry-run/gabung supaya JSON dan git init sama.
+    object_format_efektif: String,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -152,7 +164,7 @@ fn usage() -> &'static str {
   --cleanup <mode>       Clean up the merge commit message, like git commit --cleanup; also --cleanup=<mode>, once only. Modes, exactly in lower case: default and whitespace keep # comment lines, strip removes them, verbatim keeps the message exactly as given, scissors cuts everything from the scissors line down and strips the rest. Trailing spaces and tabs, repeated blank lines, and blank lines at the edges are tidied except in verbatim; trailers hiji appends are never removed (not with --verify)
   --log[=<n>]            Add a Hiji-Log block to the merge commit message body: the newest <n> commits of each source, newest first, in source order (default 20, from 1 to 100). Only --log and --log=<n> are supported; a separate number after --log is read as a repository. An empty source is recorded as empty instead of failing. The block replaces the source list and sits before the trailers (not with --verify)
   --config <key=value>   Set a local git config entry in the merged repository after the merge commit is created, repeatable, also --config=<key=value>; at most 32 entries, values at most 1024 characters. Section and key names are case-insensitive (shown lower-cased in JSON), subsections keep their case, and a repeated key keeps the last value. Keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused (for example alias.*, core.hookspath, core.fsmonitor, core.pager, core.sshcommand, core.gitproxy, credential.helper and credential.*.helper, include.path, includeif.*.path, protocol.allow and protocol.*.allow, diff.*.command, diff.*.textconv, merge.*.driver, filter.*.clean, filter.*.smudge, filter.*.process, remote.*.url, url.*.insteadof, extensions.*); the full list is in the README. Explicit hiji flags still win for the merge commit itself, because the config is written after it; a bare --signoff may take its identity from --config user.name/user.email when neither --committer nor the environment provides one (not with --verify)
-  --description <text>   Description of the merged repository, written to .git/description after the merge succeeds; also --description=<text>, once only. At most 4096 characters, may span multiple lines, must not be empty or whitespace only, no control characters except newline and tab, and no line may start with a trailer pattern (key: value, including the Hiji- namespace). Text starting with a dash uses the --description=<text> form. It is not part of the merge commit message or trailers, --verify does not check it, and without the flag the default .git/description is left untouched (not with --verify)\n  --dry-run              Print the merge plan and exit without writing anything
+  --description <text>   Description of the merged repository, written to .git/description after the merge succeeds; also --description=<text>, once only. At most 4096 characters, may span multiple lines, must not be empty or whitespace only, no control characters except newline and tab, and no line may start with a trailer pattern (key: value, including the Hiji- namespace). Text starting with a dash uses the --description=<text> form. It is not part of the merge commit message or trailers, --verify does not check it, and without the flag the default .git/description is left untouched (not with --verify)\n  --object-format <sha1|sha256>  Object format of the merged repository, like git init --object-format; also --object-format=<sha1|sha256>, once only. Without the flag the format follows the local sources when they all agree; mixing sha1 and sha256 sources, or a flag that disagrees with a known local source, is refused before anything is written. A remote source format is not known before fetching, so without the flag sha1 is used and a mismatched remote fails at fetch time (not with --verify)\n  --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
 
@@ -195,6 +207,8 @@ fn parse_args() -> Result<Args, String> {
     let mut description: Option<String> = None;
     let mut description_dobel = false;
     let mut description_strip_spasi = false;
+    let mut object_format: Option<String> = None;
+    let mut object_format_dobel = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -439,6 +453,14 @@ fn parse_args() -> Result<Args, String> {
                 let v = s["--description=".len()..].to_string();
                 if description.is_some() { description_dobel = true; } else { description = Some(v); }
             }
+            "--object-format" => {
+                let v = it.next().ok_or("waduh, --object-format butuh sha1 atau sha256")?;
+                if object_format.is_some() { object_format_dobel = true; } else { object_format = Some(v); }
+            }
+            s if s.starts_with("--object-format=") => {
+                let v = s["--object-format=".len()..].to_string();
+                if object_format.is_some() { object_format_dobel = true; } else { object_format = Some(v); }
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -547,6 +569,9 @@ fn parse_args() -> Result<Args, String> {
         description,
         description_dobel,
         description_strip_spasi,
+        object_format,
+        object_format_dobel,
+        object_format_efektif: "sha1".to_string(),
     })
 }
 
@@ -924,6 +949,27 @@ fn description_json(args: &Args) -> String {
         .as_deref()
         .map(json_str)
         .unwrap_or_else(|| "null".to_string())
+}
+
+/// object_format JSON: format efektif yang benar-benar
+/// dipakai git init, selalu string sha1/sha256, sama di
+/// dry-run dan gabung.
+fn object_format_json(args: &Args) -> String {
+    json_str(&args.object_format_efektif)
+}
+
+/// Format objek sumber lokal yang diketahui, None buat
+/// remote atau path yang bukan repo: git sendiri yang
+/// menjawab, tidak ditebak dari panjang sha.
+fn format_sumber_lokal(repo: &str) -> Option<String> {
+    let repo = normalkan_repo(repo);
+    if !Path::new(&repo).is_dir() {
+        return None;
+    }
+    git(&["rev-parse", "--show-object-format"], Some(Path::new(&repo)))
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| v == "sha1" || v == "sha256")
 }
 
 /// Baris yang diawali pola trailer "kunci: nilai"
@@ -2310,7 +2356,8 @@ fn kerjakan(
 ) -> Result<String, String> {
     let output = &args.output;
 
-    git(&["init", "--quiet", &output.to_string_lossy()], None)?;
+    let format_arg_init = format!("--object-format={}", args.object_format_efektif);
+    git(&["init", "--quiet", &format_arg_init, &output.to_string_lossy()], None)?;
     let branch_hasil = format!("refs/heads/{}", output_branch_efektif(args));
     git(&["symbolic-ref", "HEAD", &branch_hasil], Some(output))?;
 
@@ -2646,7 +2693,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -2658,6 +2705,7 @@ fn kerjakan(
                     log_json(args),
                     config_json(configs),
                     description_json(args),
+                    object_format_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -3042,7 +3090,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -3054,6 +3102,7 @@ fn dry_run_json(
                     log_json(args),
                     config_json(configs),
                     description_json(args),
+                    object_format_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -3557,6 +3606,72 @@ fn real_main() -> Result<String, String> {
                 return Err(gagal_awal(&args, "invalid_description", e));
             }
         }
+    }
+
+    // --object-format cuma buat gabung/dry-run; bareng
+    // --verify, berulang, nilai selain sha1/sha256,
+    // campuran format sumber lokal, dan flag yang beda
+    // dari sumber lokal yang diketahui semuanya ditolak
+    // invalid_object_format sebelum menulis. Tanpa flag
+    // format efektif mengikuti sumber lokal bila semua
+    // yang diketahui sama; sumber remote formatnya
+    // belum diketahui sebelum fetch, jadi tanpa sumber
+    // lokal yang diketahui bawaan sha1 perilaku lama
+    // dan remote beda format gagal jujur saat fetch.
+    if args.object_format.is_some() || args.object_format_dobel {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_object_format",
+                "waduh, --object-format cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if args.object_format_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_object_format",
+                "waduh, --object-format cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if let Some(f) = &args.object_format {
+            if f != "sha1" && f != "sha256" {
+                return Err(gagal_awal(
+                    &args,
+                    "invalid_object_format",
+                    "waduh, --object-format cuma sha1 atau sha256".to_string(),
+                ));
+            }
+        }
+    }
+    if !args.verify {
+        let diketahui: Vec<String> = args
+            .sources
+            .iter()
+            .filter_map(|src| format_sumber_lokal(&src.repo))
+            .collect();
+        if diketahui.iter().any(|f| f != &diketahui[0]) {
+            return Err(gagal_awal(
+                &args,
+                "invalid_object_format",
+                "waduh, repo sumber campur format objek sha1 dan sha256, riwayat beda format tidak bisa digabung jadi satu repo".to_string(),
+            ));
+        }
+        if let (Some(flag), Some(sumber)) = (&args.object_format, diketahui.first()) {
+            if flag != sumber {
+                return Err(gagal_awal(
+                    &args,
+                    "invalid_object_format",
+                    format!(
+                        "waduh, --object-format {flag} beda dari format repo sumber {sumber}, gabungan beda format tidak bisa dibuat"
+                    ),
+                ));
+            }
+        }
+        args.object_format_efektif = args
+            .object_format
+            .clone()
+            .or_else(|| diketahui.first().cloned())
+            .unwrap_or_else(|| "sha1".to_string());
     }
 
     // --config cuma buat gabung/dry-run; bareng --verify

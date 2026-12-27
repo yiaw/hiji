@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.30.0](https://img.shields.io/badge/version-0.30.0-blueviolet)
+![Version: 0.31.0](https://img.shields.io/badge/version-0.31.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -774,6 +774,36 @@ with `invalid_description` before anything is checked);
 removing `.git/description` afterwards does not affect
 verification, and verifying a merge made with `--description`
 works as usual.
+
+## Choose the object format
+
+Pass `--object-format <sha1|sha256>` (also
+`--object-format=<sha1|sha256>`, once only) to choose the object
+format of the merged repository, like `git init
+--object-format`. Repositories created with SHA-256 objects can
+be merged into a SHA-256 result:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --object-format sha256
+```
+
+Without the flag the format follows the local sources when they
+all agree, so merging two local SHA-256 repositories needs no
+flag at all. Mixing SHA-1 and SHA-256 sources is refused with
+failure code `invalid_object_format` in `--json` output before
+anything is written, because histories in different object
+formats cannot live in one repository; a flag that disagrees
+with a known local source is refused the same way, as are
+unknown values, giving the flag twice, and combining it with
+`--verify`. A remote source's format is not known before
+fetching, so without the flag and without a known local source
+SHA-1 is used as before, and a remote in the other format fails
+honestly at fetch time; pass `--object-format sha256` for
+remote SHA-256 sources. In `--json` output the dry-run plan and
+the merge result carry an `object_format` field with the
+effective format (`"sha1"` or `"sha256"`). `--verify` needs no
+flag: it checks a merged repository in whichever format it was
+created.
 
 ## Verify a merge
 
