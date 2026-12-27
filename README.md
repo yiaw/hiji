@@ -193,8 +193,9 @@ hiji --verify ./merged ./repo-a ./repo-b --json
 
 Each trailer is written as `Key: value` in the merge commit footer,
 before the `Hiji-Source:` block, so the internal source trailers
-stay last. Order is preserved and duplicate keys are allowed, so
-repeated `Co-authored-by=...` trailers work as usual. Keys start
+stay last. Order is preserved and duplicate keys are allowed. The
+`Co-authored-by` key is refused here; use `--co-author` below so the
+identity is validated. Keys start
 with an ASCII letter, then ASCII letters, digits, or `-`, at most
 64 characters;
 keys starting with `Hiji-` in any capitalization (including
@@ -214,6 +215,41 @@ merge result (`[]` when no `--trailer` was given); without
 trailers: merges with them and older merges without them verify
 exactly the same, and the submodule and Git LFS limits described
 under Limitations apply unchanged.
+
+## Credit co-authors on the merge commit
+
+Pass `--co-author "Name <email>"` (repeatable, also
+`--co-author="Name <email>"`) to credit co-authors on the merge
+commit, like a manual git merge:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b \
+  --co-author "Name <name@example.com>" \
+  --co-author "Other Name <other@example.com>" --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
+The lines are written as `Co-authored-by: Name <email>` after any
+custom `--trailer` lines and before any `Signed-off-by:` lines and
+the `Hiji-Source:` block, so the internal source trailers stay last
+and cannot be forged through a co-author name. Exact duplicates
+collapse to one line, first occurrence kept; the same email under a
+different name stays two lines, and a co-author equal to the author
+or committer is accepted as stated. Each value is at most 256
+characters, at most 16 co-authors after de-duplication, and the
+`Name <email>` format is validated exactly like `--author`; any
+violation is refused before anything is written, with failure code
+`invalid_co_author` in `--json` output. A value starting with `-`
+needs the `--co-author="..."` form. `--co-author` works with
+`--dry-run` and the merge itself, not with `--verify` (that
+combination is refused with `invalid_co_author` before anything is
+checked). In `--json` output the co-authors appear as a `co_authors`
+list of `"Name <email>"` strings, in flag order after
+de-duplication, on both the dry-run plan and the merge result (`[]`
+when no `--co-author` was given); without `--json` the text output is
+unchanged. `--verify` ignores co-author lines: merges with them and
+older merges without them verify exactly the same, and the submodule
+and Git LFS limits described under Limitations apply unchanged.
 
 ## Sign off the merge commit
 

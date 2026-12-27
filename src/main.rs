@@ -42,6 +42,9 @@ struct Args {
     /// Divalidasi, diuraikan, dan didedupe di real_main
     /// sebelum apa pun ditulis.
     signoffs: Vec<Option<String>>,
+    /// Nilai mentah --co-author berulang "Nama <email>";
+    /// divalidasi dan didedupe di real_main sebelum menulis.
+    co_authors: Vec<String>,
     /// Tanda tangan commit gabungan: None tanpa flag (perilaku
     /// lama, config git yang menentukan), Some(None) --gpg-sign,
     /// Some(Some(keyid)) --gpg-sign=<keyid>; --no-gpg-sign
@@ -63,7 +66,7 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -71,7 +74,7 @@ fn usage() -> &'static str {
   --author-date <rfc3339>  Merge commit author date only; wins over --date and GIT_AUTHOR_DATE for the author side (not with --verify)
   --committer-date <rfc3339>  Merge commit committer date only; wins over --date and GIT_COMMITTER_DATE for the committer side (not with --verify)
   --trailer <key=value>  Custom merge commit trailer, repeatable, written before the Hiji-Source trailers (Hiji- keys are reserved; not with --verify)
-  -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one. Without a value it uses the committer identity in effect (--committer, else GIT_COMMITTER_NAME/EMAIL, else git config user.name/user.email); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
+  -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one. Without a value it uses the committer identity in effect (--committer, else GIT_COMMITTER_NAME/EMAIL, else git config user.name/user.email); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --co-author <name-email>  Co-authored-by line for the merge commit, repeatable, written after custom trailers and before Signed-off-by and Hiji-Source trailers; exact duplicates collapse to one; also --co-author=\"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
   --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
   --signing-format <openpgp|ssh|x509>  Signature format for the merge commit, like git config gpg.format; the flag wins over config. It only chooses the format: signing itself still needs --gpg-sign or commit.gpgsign. For ssh, --gpg-sign=<path> names the key file (not with --verify)
   --output-branch <branch>  Name of the branch that receives the merged result (default: main; not with --verify)
@@ -98,6 +101,7 @@ fn parse_args() -> Result<Args, String> {
     let mut committer_date: Option<String> = None;
     let mut trailers: Vec<String> = Vec::new();
     let mut signoffs: Vec<Option<String>> = Vec::new();
+    let mut co_authors: Vec<String> = Vec::new();
     let mut gpg_sign: Option<Option<String>> = None;
     let mut gpg_sign_off = false;
     let mut signing_format: Option<String> = None;
@@ -218,6 +222,16 @@ fn parse_args() -> Result<Args, String> {
                     "waduh, -s tidak menerima nilai menempel; pakai -s saja buat identitas yang berlaku, atau --signoff=\"Nama <email>\""
                         .to_string(),
                 );
+            }
+            "--co-author" => {
+                let v = it.next().ok_or("waduh, --co-author butuh bentuk \"Nama <email>\"")?;
+                if v.starts_with('-') {
+                    return Err("waduh, nilai --co-author diawali strip pakai bentuk --co-author=\"Nama <email>\"".to_string());
+                }
+                co_authors.push(v);
+            }
+            s if s.starts_with("--co-author=") => {
+                co_authors.push(s["--co-author=".len()..].to_string());
             }
             "--gpg-sign" | "-S" => { gpg_sign = Some(None); gpg_sign_off = false; }
             "--no-gpg-sign" => { gpg_sign = None; gpg_sign_off = true; }
@@ -356,6 +370,7 @@ fn parse_args() -> Result<Args, String> {
         committer_date,
         trailers,
         signoffs,
+        co_authors,
         gpg_sign,
         gpg_sign_off,
         signing_format,
@@ -794,6 +809,12 @@ fn validasi_trailer(mentah: &[String]) -> Result<Vec<(String, String)>, String> 
                     .to_string(),
             );
         };
+        if kunci.eq_ignore_ascii_case("co-authored-by") {
+            return Err(
+                "waduh, trailer Co-authored-by pakai --co-author \"Nama <email>\" supaya identitasnya tervalidasi"
+                    .to_string(),
+            );
+        }
         if kunci.to_ascii_lowercase().starts_with("hiji-") {
             return Err(
                 "waduh, kunci --trailer berawalan Hiji- dicadangkan buat trailer internal hiji"
@@ -935,6 +956,42 @@ fn validasi_signoff(
 /// seperti flag sesudah dedupe, [] tanpa flag (kontrak Aegir).
 fn signoffs_json(signoffs: &[String]) -> String {
     let isi: Vec<String> = signoffs.iter().map(|v| json_str(v)).collect();
+    format!("[{}]", isi.join(","))
+}
+
+/// Baris Co-authored-by dari --co-author berulang (kontrak
+/// Zeus/Aegir): format identitas sama author, maks 16 sesudah
+/// dedupe dan 256 karakter per nilai, nama mengandung
+/// Hiji-Source: ditolak, duplikat persis jadi satu urutan
+/// pertama dipertahankan. Semua ditolak sebelum menulis.
+fn validasi_co_author(mentah: &[String]) -> Result<Vec<String>, String> {
+    let mut hasil: Vec<String> = Vec::new();
+    for t in mentah {
+        if t.chars().count() > 256 {
+            return Err("waduh, --co-author maks 256 karakter per co-author".to_string());
+        }
+        let (nama, email) = validasi_identitas("--co-author", t)?;
+        if nama.to_ascii_lowercase().contains("hiji-source:") {
+            return Err(
+                "waduh, nama --co-author tidak boleh mengandung Hiji-Source:, trailer itu ditempel hiji otomatis"
+                    .to_string(),
+            );
+        }
+        let baris = format!("{nama} <{email}>");
+        if !hasil.contains(&baris) {
+            hasil.push(baris);
+        }
+    }
+    if hasil.len() > 16 {
+        return Err("waduh, --co-author maks 16 co-author".to_string());
+    }
+    Ok(hasil)
+}
+
+/// Field "co_authors" JSON dry-run dan gabung: array string
+/// sesudah dedupe, [] tanpa flag (kontrak Aegir/Jord).
+fn co_authors_json(co_authors: &[String]) -> String {
+    let isi: Vec<String> = co_authors.iter().map(|v| json_str(v)).collect();
     format!("[{}]", isi.join(","))
 }
 
@@ -1138,6 +1195,7 @@ fn kerjakan(
     nama: &[String],
     trailers: &[(String, String)],
     signoffs: &[String],
+    co_authors: &[String],
 ) -> Result<String, String> {
     let output = &args.output;
 
@@ -1192,8 +1250,9 @@ fn kerjakan(
         .iter()
         .map(|(kunci, nilai)| format!("{kunci}: {nilai}"))
         .collect();
-    // Signed-off-by sesudah trailer kustom, sebelum blok
-    // Hiji-Source yang selalu penutup (kontrak Aegir).
+    // Co-authored-by sesudah trailer kustom, sebelum
+    // Signed-off-by; Hiji-Source selalu penutup (Zeus/Aegir).
+    footer.extend(co_authors.iter().map(|v| format!("Co-authored-by: {v}")));
     footer.extend(signoffs.iter().map(|v| format!("Signed-off-by: {v}")));
     footer.extend(trailer);
     let pesan = format!("{}\n\n{}\n\n{}", judul, daftar.join("\n"), footer.join("\n"));
@@ -1322,7 +1381,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -1354,6 +1413,7 @@ fn kerjakan(
                 .unwrap_or_else(|| "null".to_string()),
             trailers_json(trailers),
             signoffs_json(signoffs),
+            co_authors_json(co_authors),
             gpg_sign_json(args),
             signing_format_json(args),
             sumber_json.join(",")
@@ -1541,6 +1601,7 @@ fn dry_run_json(
     nama: &[String],
     trailers: &[(String, String)],
     signoffs: &[String],
+    co_authors: &[String],
 ) -> Result<String, String> {
     let output = &args.output;
     if output.exists() && !output.is_dir() {
@@ -1641,7 +1702,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -1672,6 +1733,7 @@ fn dry_run_json(
             .unwrap_or_else(|| "null".to_string()),
         trailers_json(trailers),
         signoffs_json(signoffs),
+        co_authors_json(co_authors),
         gpg_sign_json(args),
         signing_format_json(args),
         sumber_json.join(","),
@@ -2099,6 +2161,23 @@ fn real_main() -> Result<String, String> {
         }
     };
 
+    // --co-author cuma buat gabung/dry-run; bareng --verify
+    // ditolak invalid_co_author sebelum memeriksa apa pun.
+    let co_authors = if args.verify && !args.co_authors.is_empty() {
+        let pesan =
+            "waduh, --co-author cuma buat gabung atau --dry-run, bukan --verify".to_string();
+        return Err(if args.json {
+            json_gagal_awal_strict(&args.output, "invalid_co_author", &pesan, args.strict)
+        } else {
+            pesan
+        });
+    } else {
+        match validasi_co_author(&args.co_authors) {
+            Ok(v) => v,
+            Err(e) => return Err(gagal_awal(&args, "invalid_co_author", e)),
+        }
+    };
+
     // --message-file dibaca sebelum apa pun ditulis; tidak
     // boleh bareng --message (dua sumber pesan, tidak ada
     // yang menang diam-diam, Poseidon) atau --verify.
@@ -2377,7 +2456,7 @@ fn real_main() -> Result<String, String> {
 
     if args.dry_run {
         if args.json {
-            return dry_run_json(&args, &nama, &trailers, &signoffs);
+            return dry_run_json(&args, &nama, &trailers, &signoffs, &co_authors);
         }
         let baris: Vec<String> = args
             .sources
@@ -2496,7 +2575,7 @@ fn real_main() -> Result<String, String> {
         true
     };
 
-    match kerjakan(&args, &nama, &trailers, &signoffs) {
+    match kerjakan(&args, &nama, &trailers, &signoffs, &co_authors) {
         Ok(ringkasan) => Ok(ringkasan),
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
@@ -2538,7 +2617,8 @@ fn main() -> ExitCode {
 mod tests {
     use super::{
         baca_trailer, json_escape, nama_default, signoffs_json, trailers_json,
-        identitas_berlaku, validasi_identitas, validasi_pesan, validasi_signoff,
+        co_authors_json, identitas_berlaku, validasi_co_author, validasi_identitas,
+        validasi_pesan, validasi_signoff,
         validasi_tanggal,
         validasi_origin, validasi_output_branch, validasi_trailer,
     };
@@ -2693,19 +2773,19 @@ mod tests {
         assert_eq!(
             validasi_trailer(&mentah(&[
                 "Rilis=0.12.0",
-                "Co-authored-by=Sinta <sinta@example.com>",
-                "Co-authored-by=Bima <bima@example.com>",
+                "Peninjau=Sinta <sinta@example.com>",
+                "Peninjau=Bima <bima@example.com>",
                 "Catatan=a=b",
             ]))
             .unwrap(),
             vec![
                 ("Rilis".to_string(), "0.12.0".to_string()),
                 (
-                    "Co-authored-by".to_string(),
+                    "Peninjau".to_string(),
                     "Sinta <sinta@example.com>".to_string()
                 ),
                 (
-                    "Co-authored-by".to_string(),
+                    "Peninjau".to_string(),
                     "Bima <bima@example.com>".to_string()
                 ),
                 ("Catatan".to_string(), "a=b".to_string()),
@@ -2835,6 +2915,39 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn co_author_validasi() {
+        assert_eq!(
+            validasi_co_author(&[
+                "Siti Nura\u{ef}ni <siti@example.com>".to_string(),
+                "Bima <bima@example.com>".to_string(),
+                "Siti Nura\u{ef}ni <siti@example.com>".to_string(),
+            ])
+            .unwrap(),
+            vec![
+                "Siti Nura\u{ef}ni <siti@example.com>".to_string(),
+                "Bima <bima@example.com>".to_string(),
+            ]
+        );
+        assert_eq!(validasi_co_author(&[]).unwrap(), Vec::<String>::new());
+        assert_eq!(co_authors_json(&[]), "[]");
+        for buruk in [
+            "",
+            "Nama saja",
+            "Nama <>",
+            "<email@example.com>",
+            "Nama\nCo-authored-by: Palsu <p@example.com>",
+            "Hiji-Source: a main abc <x@example.com>",
+        ] {
+            assert!(validasi_co_author(&[buruk.to_string()]).is_err(), "{buruk}");
+        }
+        let banyak: Vec<String> = (0..17)
+            .map(|i| format!("Orang {i} <orang{i}@example.com>"))
+            .collect();
+        assert!(validasi_co_author(&banyak).is_err());
+        assert!(validasi_trailer(&["Co-authored-by=Sinta <sinta@example.com>".to_string()]).is_err());
+    }
+
     fn signoff_telanjang_identitas_berlaku() {
         let tanpa_config = |_: &str| None;
         // flag committer menang lawan environment dan config

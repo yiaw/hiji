@@ -383,12 +383,12 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.21.0" ] || gagal "version bukan hiji 0.21.0"
+[ "$("$BIN" --version)" = "hiji 0.22.0" ] || gagal "version bukan hiji 0.22.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
-  --trailer "Co-authored-by=Sinta <sinta@example.com>" \
-  --trailer "Co-authored-by=Bima <bima@example.com>" \
+  --trailer "Peninjau=Sinta <sinta@example.com>" \
+  --trailer "Peninjau=Bima <bima@example.com>" \
   --trailer "Catatan=a=b" > "$TMP/out25.json" \
   || gagal "dry-run --json --trailer harusnya lolos"
 python3 - "$TMP/out25.json" <<'PYEOF4' || gagal "json dry-run --trailer isinya salah"
@@ -397,23 +397,23 @@ d = json.load(open(sys.argv[1]))
 assert d["ok"] is True and d["dry_run"] is True, d
 assert d["trailers"] == [
     {"key": "Rilis", "value": "0.12.0"},
-    {"key": "Co-authored-by", "value": "Sinta <sinta@example.com>"},
-    {"key": "Co-authored-by", "value": "Bima <bima@example.com>"},
+    {"key": "Peninjau", "value": "Sinta <sinta@example.com>"},
+    {"key": "Peninjau", "value": "Bima <bima@example.com>"},
     {"key": "Catatan", "value": "a=b"},
 ], d
 PYEOF4
 [ ! -e "$TMP/hasil-trailer" ] || gagal "dry-run --trailer menulis folder output"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --json \
   --trailer "Rilis=0.12.0" \
-  --trailer "Co-authored-by=Sinta <sinta@example.com>" \
-  --trailer "Co-authored-by=Bima <bima@example.com>" \
+  --trailer "Peninjau=Sinta <sinta@example.com>" \
+  --trailer "Peninjau=Bima <bima@example.com>" \
   --trailer "Catatan=a=b" > "$TMP/out25b.json" \
   || gagal "gabung --json --trailer harusnya lolos"
 python3 - "$TMP/out25b.json" <<'PYEOF4' || gagal "json gabung --trailer isinya salah"
 import json, sys
 d = json.load(open(sys.argv[1]))
 assert d["ok"] is True and len(d["merge_commit"]) == 40, d
-assert [t["key"] for t in d["trailers"]] == ["Rilis", "Co-authored-by", "Co-authored-by", "Catatan"], d
+assert [t["key"] for t in d["trailers"]] == ["Rilis", "Peninjau", "Peninjau", "Catatan"], d
 assert d["trailers"][0] == {"key": "Rilis", "value": "0.12.0"}, d
 PYEOF4
 git -C "$TMP/hasil-trailer" log -1 --format=%B > "$TMP/pesan-trailer.txt"
@@ -421,8 +421,8 @@ python3 - "$TMP/pesan-trailer.txt" <<'PYEOF4' || gagal "trailer kustom tidak uru
 import sys
 baris = [l for l in open(sys.argv[1]).read().splitlines() if l.strip()]
 kustom = ["Rilis: 0.12.0",
-          "Co-authored-by: Sinta <sinta@example.com>",
-          "Co-authored-by: Bima <bima@example.com>",
+          "Peninjau: Sinta <sinta@example.com>",
+          "Peninjau: Bima <bima@example.com>",
           "Catatan: a=b"]
 posisi = [baris.index(k) for k in kustom]
 assert posisi == sorted(posisi), baris
@@ -966,5 +966,61 @@ grep -q '"code":"invalid_message_file"' "$TMP/out34f.json" \
   > "$TMP/out34g.json" || gagal "dry-run tanpa message-file harusnya lolos"
 grep -q '"message":null,"message_file":null' "$TMP/out34g.json" \
   || gagal "tanpa flag message/message_file bukan null"
+
+
+# 35. --co-author: Co-authored-by berulang sesudah trailer kustom,
+# sebelum Signed-off-by dan Hiji-Source, duplikat persis jadi satu,
+# co_authors [] tanpa flag, bentuk rusak invalid_co_author sebelum
+# menulis, trailer mentah Co-authored-by ditolak, bareng --verify
+# ditolak, verify hasil ber-co-author lolos, unicode utuh.
+grep -q -- "--co-author" "$TMP/help.txt" || gagal "help tidak menyebut --co-author"
+"$BIN" --output "$TMP/hasil-coauthor" "$TMP/repo-a" "$TMP/repo-b" --dry-run --json \
+  --trailer "Rilis=0.22.0" \
+  --co-author "Siti Nuraïni <siti@example.com>" \
+  --co-author="Bima <bima@example.com>" \
+  --co-author "Siti Nuraïni <siti@example.com>" \
+  --signoff "Penulis <penulis@example.com>" > "$TMP/out35.json" \
+  || gagal "dry-run --json --co-author harusnya lolos"
+grep -q '"co_authors":\["Siti Nuraïni <siti@example.com>","Bima <bima@example.com>"\]' "$TMP/out35.json" \
+  || gagal "co_authors dry-run tidak dedupe/urutan salah"
+[ ! -e "$TMP/hasil-coauthor" ] || gagal "dry-run --co-author menulis output"
+"$BIN" --output "$TMP/hasil-coauthor" "$TMP/repo-a" "$TMP/repo-b" --json \
+  --trailer "Rilis=0.22.0" \
+  --co-author "Siti Nuraïni <siti@example.com>" \
+  --co-author "Bima <bima@example.com>" \
+  --signoff "Penulis <penulis@example.com>" > "$TMP/out35b.json" \
+  || gagal "gabung --co-author harusnya lolos"
+grep -q '"co_authors":\["Siti Nuraïni <siti@example.com>","Bima <bima@example.com>"\]' "$TMP/out35b.json" \
+  || gagal "co_authors gabung salah"
+PESAN35=$(git -C "$TMP/hasil-coauthor" log -1 --format=%B)
+URUT35=$(printf '%s\n' "$PESAN35" | grep -E '^(Rilis|Co-authored-by|Signed-off-by|Hiji-Source):' | cut -d: -f1 | tr '\n' '|')
+[ "$URUT35" = "Rilis|Co-authored-by|Co-authored-by|Signed-off-by|Hiji-Source|Hiji-Source|" ] \
+  || gagal "urutan trailer co-author salah: $URUT35"
+printf '%s\n' "$PESAN35" | grep -q '^Co-authored-by: Siti Nuraïni <siti@example.com>$' \
+  || gagal "nama unicode co-author tidak utuh"
+"$BIN" --verify "$TMP/hasil-coauthor" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out35c.json" || gagal "verify hasil ber-co-author harusnya lolos"
+for buruk in "" "Nama saja" "Nama <>" "<email@example.com>"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-coauthor-buruk" --json \
+    --co-author="$buruk" > "$TMP/out35d.json" 2>/dev/null \
+    && gagal "--co-author '$buruk' harusnya gagal"
+  grep -q '"code":"invalid_co_author"' "$TMP/out35d.json" \
+    || gagal "--co-author '$buruk' tidak berkode invalid_co_author"
+  [ ! -e "$TMP/hasil-coauthor-buruk" ] || gagal "--co-author buruk menulis output"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-coauthor-buruk" --json \
+  --trailer "Co-authored-by=Sinta <sinta@example.com>" > "$TMP/out35e.json" 2>/dev/null \
+  && gagal "trailer mentah Co-authored-by harusnya gagal"
+grep -q '"code":"invalid_trailer"' "$TMP/out35e.json" \
+  || gagal "trailer mentah Co-authored-by tidak berkode invalid_trailer"
+"$BIN" --verify "$TMP/hasil-coauthor" "$TMP/repo-a" "$TMP/repo-b" \
+  --co-author "Bima <bima@example.com>" --json > "$TMP/out35f.json" 2>/dev/null \
+  && gagal "--co-author bareng --verify harusnya gagal"
+grep -q '"code":"invalid_co_author"' "$TMP/out35f.json" \
+  || gagal "co-author bareng verify tidak berkode invalid_co_author"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-coauthor" --dry-run --json \
+  > "$TMP/out35g.json" || gagal "dry-run tanpa co-author harusnya lolos"
+grep -q '"co_authors":\[\]' "$TMP/out35g.json" \
+  || gagal "tanpa flag co_authors bukan []"
 
 echo "SEMUA TES LULUS"
