@@ -178,15 +178,30 @@ under Limitations apply unchanged.
 
 ## Sign off the merge commit
 
-Pass `--signoff "Name <email>"` (or `-s`), repeatable, to add
-`Signed-off-by:` lines to the merge commit, like a manual git merge:
+Pass `--signoff` (or `-s`) without a value to sign off with the
+committer identity in effect, like a manual git merge, or
+`--signoff "Name <email>"` for an explicit identity. Repeatable:
 
 ```bash
+git config user.name "Your Name"
+git config user.email "you@example.com"
+hiji --output ./merged ./repo-a ./repo-b --signoff --json
 hiji --output ./merged ./repo-a ./repo-b \
   --signoff "Author <author@example.com>" \
   --signoff "Reviewer <reviewer@example.com>" --json
 hiji --verify ./merged ./repo-a ./repo-b --json
 ```
+
+The identity in effect is resolved as one whole pair per level,
+never mixed field by field: the `--committer` flag first, then
+`GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, then git config
+`user.name` and `user.email`. A level that is only half set (for
+example the environment name without the email) is refused with
+`invalid_signoff` instead of silently falling through to the next
+level, and `--author` never determines the signoff. `--signoff=`
+with an empty value is refused; use bare `--signoff` for the
+identity in effect. A signoff line is a plain trailer, not a
+cryptographic signature, and source commits are never changed.
 
 The lines are written after any custom `--trailer` lines and before
 the `Hiji-Source:` block, so the internal source trailers stay last

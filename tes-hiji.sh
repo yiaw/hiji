@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.14.0" ] || gagal "version bukan hiji 0.14.0"
+[ "$("$BIN" --version)" = "hiji 0.15.0" ] || gagal "version bukan hiji 0.15.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -594,7 +594,10 @@ grep -q '"signoffs":\[\]' "$TMP/out20.json" || gagal "dry-run --json tanpa --sig
 for buruk in "" "   " "Penulis" "Penulis penulis@example.com" \
   "<penulis@example.com>" "Penulis <>" \
   "Hiji-Source: a <a@example.com>" $'Penulis\nBaru <penulis@example.com>'; do
-  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-buruk" --json --signoff "$buruk" > "$TMP/out27d.json" 2>/dev/null \
+  # "Penulis" polos sekarang terbaca repo sesudah --signoff
+  # telanjang; bentuk eksplisit rusaknya lewat --signoff=
+  if [ "$buruk" = "Penulis" ]; then ARGS_BURUK=(--signoff=Penulis); else ARGS_BURUK=(--signoff "$buruk"); fi
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-buruk" --json "${ARGS_BURUK[@]}" > "$TMP/out27d.json" 2>/dev/null \
     && gagal "--signoff rusak harusnya gagal: $buruk"
   grep -q '"code":"invalid_signoff"' "$TMP/out27d.json" || gagal "--signoff rusak tidak berkode invalid_signoff: $buruk"
   [ ! -e "$TMP/hasil-signoff-buruk" ] || gagal "--signoff rusak menulis folder output: $buruk"
@@ -609,5 +612,63 @@ grep -q '"code":"invalid_signoff"' "$TMP/out27e.json" || gagal "17 signoff tidak
   --signoff "Penulis <penulis@example.com>" --json > "$TMP/out27f.json" 2>/dev/null \
   && gagal "--signoff bareng --verify harusnya gagal"
 grep -q '"code":"invalid_signoff"' "$TMP/out27f.json" || gagal "--signoff bareng verify tidak berkode invalid_signoff"
+
+
+# 28. --signoff telanjang: identitas committer yang berlaku
+# (flag --committer > environment sepasang > config sepasang,
+# sebagian gagal tidak dicampur, kontrak Aegir/Poseidon/Sol)
+"$BIN" --output "$TMP/hasil-signoff-telanjang" "$TMP/repo-a" "$TMP/repo-b" \
+  --dry-run --json -s > "$TMP/out28.json" \
+  || gagal "dry-run -s telanjang harusnya lolos"
+grep -q '"signoffs":\["Tes <tes@contoh.id>"\]' "$TMP/out28.json" \
+  || gagal "-s telanjang tidak memakai environment committer"
+[ ! -e "$TMP/hasil-signoff-telanjang" ] || gagal "dry-run -s menulis folder output"
+"$BIN" -s "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-telanjang" --json \
+  --committer "Flag <flag@example.com>" \
+  --signoff "Flag <flag@example.com>" > "$TMP/out28b.json" \
+  || gagal "gabung -s telanjang di depan repo harusnya lolos"
+grep -q '"signoffs":\["Flag <flag@example.com>"\]' "$TMP/out28b.json" \
+  || gagal "--committer tidak menang atau dedupe campuran gagal"
+git -C "$TMP/hasil-signoff-telanjang" log -1 --format=%B \
+  | grep -qx "Signed-off-by: Flag <flag@example.com>" \
+  || gagal "Signed-off-by telanjang tidak ada di commit gabungan"
+mkdir -p "$TMP/home-config"
+printf '[user]\n\tname = Config\n\temail = config@example.com\n' > "$TMP/home-config/.gitconfig"
+env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+  GIT_CONFIG_GLOBAL="$TMP/home-config/.gitconfig" GIT_CONFIG_NOSYSTEM=1 \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-config" \
+  --dry-run --json --signoff > "$TMP/out28c.json" \
+  || gagal "--signoff telanjang dari config harusnya lolos"
+grep -q '"signoffs":\["Config <config@example.com>"\]' "$TMP/out28c.json" \
+  || gagal "--signoff telanjang tidak memakai config git"
+env -u GIT_COMMITTER_EMAIL GIT_CONFIG_GLOBAL="$TMP/home-config/.gitconfig" GIT_CONFIG_NOSYSTEM=1 \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-sebagian" \
+  --json -s > "$TMP/out28d.json" 2>/dev/null \
+  && gagal "environment committer sebagian harusnya gagal"
+grep -q '"code":"invalid_signoff"' "$TMP/out28d.json" \
+  || gagal "environment sebagian tidak berkode invalid_signoff"
+[ ! -e "$TMP/hasil-signoff-sebagian" ] || gagal "environment sebagian menulis output"
+mkdir -p "$TMP/home-kosong"
+env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+  GIT_CONFIG_GLOBAL="$TMP/home-kosong/.gitconfig" GIT_CONFIG_NOSYSTEM=1 \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-sebagian" \
+  --json --signoff > "$TMP/out28e.json" 2>/dev/null \
+  && gagal "--signoff telanjang tanpa identitas harusnya gagal"
+grep -q '"code":"invalid_signoff"' "$TMP/out28e.json" \
+  || gagal "tanpa identitas tidak berkode invalid_signoff"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-sebagian" \
+  --json --signoff= > "$TMP/out28f.json" 2>/dev/null \
+  && gagal "--signoff= kosong harusnya gagal"
+grep -q '"code":"invalid_signoff"' "$TMP/out28f.json" \
+  || gagal "--signoff= kosong tidak berkode invalid_signoff"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-sebagian" \
+  -sNama > /dev/null 2>&1 \
+  && gagal "-sNama harusnya ditolak"
+[ ! -e "$TMP/hasil-signoff-sebagian" ] || gagal "signoff telanjang rusak menulis output"
+"$BIN" --verify "$TMP/hasil-signoff-telanjang" "$TMP/repo-a" "$TMP/repo-b" \
+  -s --json > "$TMP/out28g.json" 2>/dev/null \
+  && gagal "-s bareng --verify harusnya gagal"
+grep -q '"code":"invalid_signoff"' "$TMP/out28g.json" \
+  || gagal "-s bareng verify tidak berkode invalid_signoff"
 
 echo "SEMUA TES LULUS"

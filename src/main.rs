@@ -23,9 +23,12 @@ struct Args {
     /// Nilai mentah --trailer "kunci=nilai" sesuai urutan flag;
     /// divalidasi di real_main sebelum apa pun diperiksa/ditulis.
     trailers: Vec<String>,
-    /// Nilai mentah --signoff "Nama <email>" berulang; divalidasi
-    /// dan didedupe di real_main sebelum apa pun ditulis.
-    signoffs: Vec<String>,
+    /// Nilai mentah --signoff berulang: Some("Nama <email>")
+    /// eksplisit, None telanjang (--signoff/-s tanpa nilai)
+    /// yang memakai identitas committer yang berlaku.
+    /// Divalidasi, diuraikan, dan didedupe di real_main
+    /// sebelum apa pun ditulis.
+    signoffs: Vec<Option<String>>,
     /// Tanda tangan commit gabungan: None tanpa flag (perilaku
     /// lama, config git yang menentukan), Some(None) --gpg-sign,
     /// Some(Some(keyid)) --gpg-sign=<keyid>; --no-gpg-sign
@@ -35,13 +38,13 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
   --trailer <key=value>  Custom merge commit trailer, repeatable, written before the Hiji-Source trailers (Hiji- keys are reserved; not with --verify)
-  -s, --signoff <name-email>  Signed-off-by line for the merge commit, as \"Name <email>\", repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
+  -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one. Without a value it uses the committer identity in effect (--committer, else GIT_COMMITTER_NAME/EMAIL, else git config user.name/user.email); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
   --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
@@ -61,14 +64,14 @@ fn parse_args() -> Result<Args, String> {
     let mut committer: Option<String> = None;
     let mut date: Option<String> = None;
     let mut trailers: Vec<String> = Vec::new();
-    let mut signoffs: Vec<String> = Vec::new();
+    let mut signoffs: Vec<Option<String>> = Vec::new();
     let mut gpg_sign: Option<Option<String>> = None;
     let mut gpg_sign_off = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut json = false;
 
-    let mut it = env::args().skip(1);
+    let mut it = env::args().skip(1).peekable();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--help" | "-h" => return Err(usage().to_string()),
@@ -100,7 +103,33 @@ fn parse_args() -> Result<Args, String> {
                 trailers.push(it.next().ok_or("waduh, --trailer butuh bentuk kunci=nilai")?)
             }
             "--signoff" | "-s" => {
-                signoffs.push(it.next().ok_or("waduh, --signoff butuh bentuk \"Nama <email>\"")?)
+                // Telanjang tidak menelan token berikutnya
+                // (Sol): -s --dry-run dan -s <repo> aman.
+                // Bentuk lama --signoff "Nama <email>" tetap
+                // sah: token berikutnya hanya ditelan kalau
+                // mirip percobaan identitas (mengandung <, @,
+                // spasi, atau kosong), bukan nama repo polos.
+                let eksplisit = match it.peek() {
+                    Some(n) if n.is_empty()
+                        || n.trim().is_empty()
+                        || n.contains('<')
+                        || n.contains('@')
+                        || n.contains(char::is_whitespace) =>
+                    {
+                        Some(it.next().unwrap())
+                    }
+                    _ => None,
+                };
+                signoffs.push(eksplisit);
+            }
+            s if s.starts_with("--signoff=") => {
+                signoffs.push(Some(s["--signoff=".len()..].to_string()));
+            }
+            s if s.starts_with("-s") && s.len() > 2 => {
+                return Err(
+                    "waduh, -s tidak menerima nilai menempel; pakai -s saja buat identitas yang berlaku, atau --signoff=\"Nama <email>\""
+                        .to_string(),
+                );
             }
             "--gpg-sign" | "-S" => { gpg_sign = Some(None); gpg_sign_off = false; }
             "--no-gpg-sign" => { gpg_sign = None; gpg_sign_off = true; }
@@ -463,18 +492,94 @@ fn validasi_trailer(mentah: &[String]) -> Result<Vec<(String, String)>, String> 
     Ok(hasil)
 }
 
+/// Identitas committer yang berlaku buat --signoff telanjang
+/// (kontrak Aegir/Poseidon): sepasang utuh per tingkat, tidak
+/// dicampur per field. Urutan: flag --committer, environment
+/// GIT_COMMITTER_NAME+EMAIL, config git user.name+user.email.
+/// Tingkat yang sebagian terisi gagal menyebut field yang
+/// kurang dan tidak turun ke tingkat bawahnya. --author tidak
+/// menentukan. Ok(None) = tidak ada identitas sama sekali.
+fn identitas_berlaku(
+    committer: Option<&str>,
+    env_nama: Option<String>,
+    env_email: Option<String>,
+    config: impl Fn(&str) -> Option<String>,
+) -> Result<Option<String>, String> {
+    if let Some(c) = committer {
+        let (nama, email) = validasi_identitas("--committer", c)?;
+        return Ok(Some(format!("{nama} <{email}>")));
+    }
+    let pasangan = |nama: Option<String>,
+                    email: Option<String>,
+                    label_nama: &str,
+                    label_email: &str|
+     -> Result<Option<String>, String> {
+        let nama = nama.filter(|v| !v.trim().is_empty());
+        let email = email.filter(|v| !v.trim().is_empty());
+        match (nama, email) {
+            (Some(n), Some(e)) => {
+                let (n, e) = validasi_identitas("--signoff", &format!("{n} <{e}>"))?;
+                Ok(Some(format!("{n} <{e}>")))
+            }
+            (Some(_), None) => Err(format!(
+                "waduh, identitas --signoff sebagian: {label_email} belum diatur, lengkapi pasangan {label_nama} dan {label_email} atau pakai --signoff=\"Nama <email>\""
+            )),
+            (None, Some(_)) => Err(format!(
+                "waduh, identitas --signoff sebagian: {label_nama} belum diatur, lengkapi pasangan {label_nama} dan {label_email} atau pakai --signoff=\"Nama <email>\""
+            )),
+            (None, None) => Ok(None),
+        }
+    };
+    if env_nama.is_some() || env_email.is_some() {
+        return pasangan(
+            env_nama,
+            env_email,
+            "GIT_COMMITTER_NAME",
+            "GIT_COMMITTER_EMAIL",
+        );
+    }
+    pasangan(
+        config("user.name"),
+        config("user.email"),
+        "git config user.name",
+        "git config user.email",
+    )
+}
+
+/// Baca satu nilai config git; None kalau tidak terpasang.
+fn config_git(kunci: &str) -> Option<String> {
+    let out = Command::new("git")
+        .args(["config", "--get", kunci])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let nilai = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if nilai.is_empty() { None } else { Some(nilai) }
+}
+
 /// Baris Signed-off-by commit gabungan dari --signoff berulang
 /// (kontrak kepala Aegir): format sama seperti author/committer,
 /// maks 16 signoff dan 256 karakter per signoff, nama mengandung
 /// Hiji-Source: ditolak supaya trailer internal tidak bisa
 /// dipalsukan, duplikat persis jadi satu baris urutan pertama
 /// dipertahankan. Semua pelanggaran ditolak sebelum menulis.
-fn validasi_signoff(mentah: &[String]) -> Result<Vec<String>, String> {
+fn validasi_signoff(
+    mentah: &[Option<String>],
+    identitas_berlaku: Option<&str>,
+) -> Result<Vec<String>, String> {
     if mentah.len() > 16 {
         return Err("waduh, --signoff maks 16 signoff".to_string());
     }
     let mut hasil: Vec<String> = Vec::new();
     for t in mentah {
+        let t = match t {
+            Some(t) => t.as_str(),
+            None => identitas_berlaku.ok_or(
+                "waduh, --signoff tanpa nilai butuh identitas yang berlaku: atur --committer, GIT_COMMITTER_NAME dan GIT_COMMITTER_EMAIL, atau git config user.name dan user.email; atau pakai --signoff=\"Nama <email>\"",
+            )?,
+        };
         if t.chars().count() > 256 {
             return Err("waduh, --signoff maks 256 karakter per signoff".to_string());
         }
@@ -1534,7 +1639,23 @@ fn real_main() -> Result<String, String> {
             pesan
         });
     } else {
-        match validasi_signoff(&args.signoffs) {
+        // Identitas berlaku hanya dicari kalau ada --signoff
+        // telanjang; tanpa itu perilaku lama persis dan config
+        // git yang rusak tidak ikut menggagalkan gabungan.
+        let berlaku = if args.signoffs.iter().any(|s| s.is_none()) {
+            match identitas_berlaku(
+                args.committer.as_deref(),
+                env::var("GIT_COMMITTER_NAME").ok(),
+                env::var("GIT_COMMITTER_EMAIL").ok(),
+                config_git,
+            ) {
+                Ok(v) => v,
+                Err(e) => return Err(gagal_awal(&args, "invalid_signoff", e)),
+            }
+        } else {
+            None
+        };
+        match validasi_signoff(&args.signoffs, berlaku.as_deref()) {
             Ok(v) => v,
             Err(e) => return Err(gagal_awal(&args, "invalid_signoff", e)),
         }
@@ -1821,7 +1942,8 @@ fn main() -> ExitCode {
 mod tests {
     use super::{
         baca_trailer, json_escape, nama_default, signoffs_json, trailers_json,
-        validasi_identitas, validasi_pesan, validasi_signoff, validasi_tanggal,
+        identitas_berlaku, validasi_identitas, validasi_pesan, validasi_signoff,
+        validasi_tanggal,
         validasi_trailer,
     };
 
@@ -2028,21 +2150,23 @@ mod tests {
 
     #[test]
     fn signoff_validasi() {
-        let mentah = |daftar: &[&str]| daftar.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mentah = |daftar: &[&str]| {
+            daftar.iter().map(|s| Some(s.to_string())).collect::<Vec<_>>()
+        };
         // urutan dipertahankan, duplikat persis jadi satu, trim tepi
         assert_eq!(
             validasi_signoff(&mentah(&[
                 "Penulis <penulis@example.com>",
                 " Peninjau <peninjau@example.com> ",
                 "Penulis <penulis@example.com>",
-            ]))
+            ]), None)
             .unwrap(),
             vec![
                 "Penulis <penulis@example.com>".to_string(),
                 "Peninjau <peninjau@example.com>".to_string(),
             ]
         );
-        assert_eq!(validasi_signoff(&[]).unwrap(), Vec::<String>::new());
+        assert_eq!(validasi_signoff(&[], None).unwrap(), Vec::<String>::new());
         assert_eq!(signoffs_json(&[]), "[]");
         assert_eq!(
             signoffs_json(&["Penulis <penulis@example.com>".to_string()]),
@@ -2059,14 +2183,85 @@ mod tests {
             "hiji-source: a <a@example.com>",
             "Penulis\nBaru <penulis@example.com>",
         ] {
-            assert!(validasi_signoff(&mentah(&[buruk])).is_err(), "{buruk}");
+            assert!(validasi_signoff(&mentah(&[buruk]), None).is_err(), "{buruk}");
         }
         // batas: 17 signoff dan satu signoff lewat 256 karakter
-        let banyak: Vec<String> = (0..17)
-            .map(|i| format!("Nama{i} <nama{i}@example.com>"))
+        let banyak: Vec<Option<String>> = (0..17)
+            .map(|i| Some(format!("Nama{i} <nama{i}@example.com>")))
             .collect();
-        assert!(validasi_signoff(&banyak).is_err());
+        assert!(validasi_signoff(&banyak, None).is_err());
         let panjang = format!("{} <a@example.com>", "N".repeat(250));
-        assert!(validasi_signoff(&[panjang]).is_err());
+        assert!(validasi_signoff(&[Some(panjang)], None).is_err());
+    }
+
+    #[test]
+    fn signoff_telanjang_identitas_berlaku() {
+        let tanpa_config = |_: &str| None;
+        // flag committer menang lawan environment dan config
+        assert_eq!(
+            identitas_berlaku(
+                Some("Flag <flag@example.com>"),
+                Some("Env".into()),
+                Some("env@example.com".into()),
+                |_| Some("Config".into()),
+            )
+            .unwrap(),
+            Some("Flag <flag@example.com>".to_string())
+        );
+        // environment sepasang menang lawan config
+        assert_eq!(
+            identitas_berlaku(
+                None,
+                Some("Env".into()),
+                Some("env@example.com".into()),
+                |k| Some(if k == "user.name" { "Config" } else { "config@example.com" }.into()),
+            )
+            .unwrap(),
+            Some("Env <env@example.com>".to_string())
+        );
+        // environment sebagian gagal, tidak dicampur config
+        assert!(identitas_berlaku(
+            None,
+            Some("Env".into()),
+            None,
+            |k| Some(if k == "user.name" { "Config" } else { "config@example.com" }.into()),
+        )
+        .is_err());
+        assert!(identitas_berlaku(None, None, Some("env@example.com".into()), tanpa_config).is_err());
+        // config sepasang dipakai, sebagian gagal, kosong None
+        assert_eq!(
+            identitas_berlaku(None, None, None, |k| {
+                Some(if k == "user.name" { "Config" } else { "config@example.com" }.into())
+            })
+            .unwrap(),
+            Some("Config <config@example.com>".to_string())
+        );
+        assert!(identitas_berlaku(None, None, None, |k| {
+            if k == "user.name" { Some("Config".into()) } else { None }
+        })
+        .is_err());
+        assert_eq!(
+            identitas_berlaku(None, None, None, tanpa_config).unwrap(),
+            None
+        );
+        // telanjang terurai di posisinya, duplikat dengan
+        // eksplisit yang sama jadi satu urutan pertama
+        assert_eq!(
+            validasi_signoff(
+                &[
+                    Some("Penulis <penulis@example.com>".into()),
+                    None,
+                    Some("Config <config@example.com>".into()),
+                ],
+                Some("Config <config@example.com>"),
+            )
+            .unwrap(),
+            vec![
+                "Penulis <penulis@example.com>".to_string(),
+                "Config <config@example.com>".to_string(),
+            ]
+        );
+        // telanjang tanpa identitas berlaku gagal
+        assert!(validasi_signoff(&[None], None).is_err());
     }
 }
