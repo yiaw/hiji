@@ -20,6 +20,11 @@ struct Args {
     author: Option<String>,
     committer: Option<String>,
     date: Option<String>,
+    /// Tanggal author/committer terpisah; di real_main
+    /// diselesaikan jadi nilai efektif per sisi: flag
+    /// spesifik > --date > GIT_AUTHOR_DATE/GIT_COMMITTER_DATE.
+    author_date: Option<String>,
+    committer_date: Option<String>,
     /// Nilai mentah --trailer "kunci=nilai" sesuai urutan flag;
     /// divalidasi di real_main sebelum apa pun diperiksa/ditulis.
     trailers: Vec<String>,
@@ -41,11 +46,13 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
+  --author-date <rfc3339>  Merge commit author date only; wins over --date and GIT_AUTHOR_DATE for the author side (not with --verify)
+  --committer-date <rfc3339>  Merge commit committer date only; wins over --date and GIT_COMMITTER_DATE for the committer side (not with --verify)
   --trailer <key=value>  Custom merge commit trailer, repeatable, written before the Hiji-Source trailers (Hiji- keys are reserved; not with --verify)
   -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one. Without a value it uses the committer identity in effect (--committer, else GIT_COMMITTER_NAME/EMAIL, else git config user.name/user.email); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
   --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
@@ -67,6 +74,8 @@ fn parse_args() -> Result<Args, String> {
     let mut author: Option<String> = None;
     let mut committer: Option<String> = None;
     let mut date: Option<String> = None;
+    let mut author_date: Option<String> = None;
+    let mut committer_date: Option<String> = None;
     let mut trailers: Vec<String> = Vec::new();
     let mut signoffs: Vec<Option<String>> = Vec::new();
     let mut gpg_sign: Option<Option<String>> = None;
@@ -102,7 +111,40 @@ fn parse_args() -> Result<Args, String> {
                 committer = Some(it.next().ok_or("waduh, --committer butuh bentuk \"Nama <email>\"")?)
             }
             "--date" => {
+                if date.is_some() {
+                    return Err("waduh, --date cuma boleh disebut sekali".to_string());
+                }
                 date = Some(it.next().ok_or("waduh, --date butuh tanggal ISO 8601 berzona waktu, mis. 2026-12-27T01:01:00+07:00")?)
+            }
+            s if s.starts_with("--date=") => {
+                if date.is_some() {
+                    return Err("waduh, --date cuma boleh disebut sekali".to_string());
+                }
+                date = Some(s["--date=".len()..].to_string());
+            }
+            "--author-date" => {
+                if author_date.is_some() {
+                    return Err("waduh, --author-date cuma boleh disebut sekali".to_string());
+                }
+                author_date = Some(it.next().ok_or("waduh, --author-date butuh tanggal ISO 8601 berzona waktu, mis. 2026-12-27T01:01:00+07:00")?)
+            }
+            s if s.starts_with("--author-date=") => {
+                if author_date.is_some() {
+                    return Err("waduh, --author-date cuma boleh disebut sekali".to_string());
+                }
+                author_date = Some(s["--author-date=".len()..].to_string());
+            }
+            "--committer-date" => {
+                if committer_date.is_some() {
+                    return Err("waduh, --committer-date cuma boleh disebut sekali".to_string());
+                }
+                committer_date = Some(it.next().ok_or("waduh, --committer-date butuh tanggal ISO 8601 berzona waktu, mis. 2026-12-27T01:01:00+07:00")?)
+            }
+            s if s.starts_with("--committer-date=") => {
+                if committer_date.is_some() {
+                    return Err("waduh, --committer-date cuma boleh disebut sekali".to_string());
+                }
+                committer_date = Some(s["--committer-date=".len()..].to_string());
             }
             "--trailer" => {
                 trailers.push(it.next().ok_or("waduh, --trailer butuh bentuk kunci=nilai")?)
@@ -240,6 +282,8 @@ fn parse_args() -> Result<Args, String> {
         author,
         committer,
         date,
+        author_date,
+        committer_date,
         trailers,
         signoffs,
         gpg_sign,
@@ -422,9 +466,9 @@ fn validasi_identitas(flag: &str, nilai: &str) -> Result<(String, String), Strin
 /// epoch juga ditolak sebelum menulis. Kembalikan (ternormalisasi,
 /// epoch detik, zona git +HHMM). Tanggal masa depan dibiarkan:
 /// git mengizinkan dan bisa disengaja buat tes.
-fn validasi_tanggal(tanggal: &str) -> Result<(String, i64, String), String> {
+fn validasi_tanggal(tanggal: &str, flag: &str) -> Result<(String, i64, String), String> {
     let gagal = || {
-        "waduh, --date bentuknya ISO 8601 berzona waktu, mis. 2026-12-27T01:01:00+07:00 atau 2026-12-26T18:01:00Z".to_string()
+        format!("waduh, {flag} bentuknya ISO 8601 berzona waktu, mis. 2026-12-27T01:01:00+07:00 atau 2026-12-26T18:01:00Z")
     };
     let t = tanggal.trim();
     let b = t.as_bytes();
@@ -483,7 +527,7 @@ fn validasi_tanggal(tanggal: &str) -> Result<(String, i64, String), String> {
     let epoch = hari_epoch * 86_400 + jam * 3600 + menit * 60 + detik
         - tanda * (zh * 3600 + zm * 60);
     if epoch < 0 {
-        return Err("waduh, --date sebelum 1970-01-01T00:00:00Z tidak diterima, timestamp negatif tidak aman lintas alat".to_string());
+        return Err(format!("waduh, {flag} sebelum 1970-01-01T00:00:00Z tidak diterima, timestamp negatif tidak aman lintas alat"));
     }
     let zona = format!("{}{:02}{:02}", if tanda < 0 { "-" } else { "+" }, zh, zm);
     let normal = format!(
@@ -955,11 +999,18 @@ fn kerjakan(
     // (putusan Aegir) supaya gabungan bisa diulang persis; format
     // internal git "@epoch zona" tidak ambigu. Flag eksplisit
     // menang lawan environment, sama seperti --author.
-    let tanggal_git = args.date.as_ref().map(|d| {
-        let (_, epoch, zona) =
-            validasi_tanggal(d).expect("tanggal sudah divalidasi sebelum menulis");
-        format!("@{epoch} {zona}")
-    });
+    // Tanggal efektif per sisi sudah diselesaikan di
+    // real_main (spesifik > --date > environment); di sini
+    // tinggal dipasang terpisah, tidak disalin antar sisi.
+    let tanggal_git = |d: &Option<String>| {
+        d.as_ref().map(|d| {
+            let (_, epoch, zona) =
+                validasi_tanggal(d, "--date").expect("tanggal sudah divalidasi sebelum menulis");
+            format!("@{epoch} {zona}")
+        })
+    };
+    let tanggal_author_git = tanggal_git(&args.author_date);
+    let tanggal_committer_git = tanggal_git(&args.committer_date);
     let (nama_author, email_author) = match &args.author {
         Some(author) => validasi_identitas("--author", author).expect("author sudah divalidasi sebelum menulis"),
         None => ("hiji".to_string(), "hiji@localhost".to_string()),
@@ -978,11 +1029,17 @@ fn kerjakan(
         ("GIT_COMMITTER_NAME", &nama_committer),
         ("GIT_COMMITTER_EMAIL", &email_committer),
     ];
-    if let Some(t) = &tanggal_git {
+    if let Some(t) = &tanggal_author_git {
         env_commit.push(("GIT_AUTHOR_DATE", t));
+    }
+    if let Some(t) = &tanggal_committer_git {
         env_commit.push(("GIT_COMMITTER_DATE", t));
     }
-    let hasil_commit = if args.author.is_some() || args.committer.is_some() || args.date.is_some() {
+    let hasil_commit = if args.author.is_some()
+        || args.committer.is_some()
+        || args.author_date.is_some()
+        || args.committer_date.is_some()
+    {
         git_env_force(&cmd, Some(output), &env_commit)
     } else {
         git_env(&cmd, Some(output), &env_commit)
@@ -1021,7 +1078,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             json_str(&commit_gabung),
@@ -1038,6 +1095,14 @@ fn kerjakan(
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
             args.date
+                .as_deref()
+                .map(json_str)
+                .unwrap_or_else(|| "null".to_string()),
+            args.author_date
+                .as_deref()
+                .map(json_str)
+                .unwrap_or_else(|| "null".to_string()),
+            args.committer_date
                 .as_deref()
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
@@ -1318,7 +1383,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         args.message
@@ -1334,6 +1399,14 @@ fn dry_run_json(
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
         args.date
+            .as_deref()
+            .map(json_str)
+            .unwrap_or_else(|| "null".to_string()),
+        args.author_date
+            .as_deref()
+            .map(json_str)
+            .unwrap_or_else(|| "null".to_string()),
+        args.committer_date
             .as_deref()
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
@@ -1784,9 +1857,56 @@ fn real_main() -> Result<String, String> {
                 "waduh, --date cuma buat gabung atau --dry-run, bukan --verify".to_string(),
             ));
         }
-        match validasi_tanggal(d) {
+        match validasi_tanggal(d, "--date") {
             Ok((normal, _, _)) => args.date = Some(normal),
             Err(e) => return Err(gagal_awal(&args, "invalid_date", e)),
+        }
+    }
+
+    // --author-date/--committer-date (kontrak Aegir, kasus
+    // Loki/Gefjun): per sisi flag spesifik menang lawan
+    // --date, --date menang lawan environment
+    // GIT_AUTHOR_DATE/GIT_COMMITTER_DATE, environment menang
+    // lawan waktu sekarang. Satu sisi saja tidak menyalin ke
+    // sisi lain. Environment yang terpasang tapi rusak
+    // (bukan ISO 8601 berzona) gagal kode sisi masing-masing
+    // sebelum menulis, bukan diam-diam diteruskan ke git.
+    // Bareng --verify ketiganya ditolak; verify tidak membaca
+    // environment tanggal sama sekali. Nilai efektif disimpan
+    // kembali ke args.author_date/committer_date supaya JSON
+    // dry-run dan gabung menampilkan nilai yang benar-benar
+    // dipakai, null bila tidak ada sumber tanggal sisi itu.
+    for (flag, kode, env_nama, slot) in [
+        ("--author-date", "invalid_author_date", "GIT_AUTHOR_DATE", 0usize),
+        ("--committer-date", "invalid_committer_date", "GIT_COMMITTER_DATE", 1usize),
+    ] {
+        let spesifik = if slot == 0 { args.author_date.clone() } else { args.committer_date.clone() };
+        if let Some(d) = &spesifik {
+            if args.verify {
+                return Err(gagal_awal(
+                    &args,
+                    kode,
+                    format!("waduh, {flag} cuma buat gabung atau --dry-run, bukan --verify"),
+                ));
+            }
+            match validasi_tanggal(d, flag) {
+                Ok((normal, _, _)) => {
+                    if slot == 0 { args.author_date = Some(normal) } else { args.committer_date = Some(normal) }
+                }
+                Err(e) => return Err(gagal_awal(&args, kode, e)),
+            }
+        } else if !args.verify {
+            if let Some(d) = &args.date {
+                let d = d.clone();
+                if slot == 0 { args.author_date = Some(d) } else { args.committer_date = Some(d) }
+            } else if let Ok(d) = env::var(env_nama) {
+                match validasi_tanggal(&d, env_nama) {
+                    Ok((normal, _, _)) => {
+                        if slot == 0 { args.author_date = Some(normal) } else { args.committer_date = Some(normal) }
+                    }
+                    Err(e) => return Err(gagal_awal(&args, kode, e)),
+                }
+            }
         }
     }
 
@@ -1925,14 +2045,24 @@ fn real_main() -> Result<String, String> {
             Some(d) => format!("\n  date   : {d}"),
             None => String::new(),
         };
+        let author_date_baris = match &args.author_date {
+            Some(d) => format!("\n  author date: {d}"),
+            None => String::new(),
+        };
+        let committer_date_baris = match &args.committer_date {
+            Some(d) => format!("\n  committer date: {d}"),
+            None => String::new(),
+        };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
             author_baris,
             committer_baris,
             date_baris,
+            author_date_baris,
+            committer_date_baris,
             gpg_baris,
             branch_baris,
         ));
@@ -2079,15 +2209,15 @@ mod tests {
     #[test]
     fn tanggal_validasi() {
         assert_eq!(
-            validasi_tanggal("1970-01-01T00:00:00Z").unwrap(),
+            validasi_tanggal("1970-01-01T00:00:00Z", "--date").unwrap(),
             ("1970-01-01T00:00:00+00:00".to_string(), 0, "+0000".to_string())
         );
         // 2026-12-27T01:01:00+07:00 = 2026-12-26T18:01:00Z
         assert_eq!(
-            validasi_tanggal("2026-12-27T01:01:00+07:00").unwrap().1,
-            validasi_tanggal("2026-12-26T18:01:00Z").unwrap().1
+            validasi_tanggal("2026-12-27T01:01:00+07:00", "--date").unwrap().1,
+            validasi_tanggal("2026-12-26T18:01:00Z", "--date").unwrap().1
         );
-        assert!(validasi_tanggal("2024-02-29T12:00:00Z").is_ok());
+        assert!(validasi_tanggal("2024-02-29T12:00:00Z", "--date").is_ok());
         for buruk in [
             "",
             "2026-12-27",
@@ -2106,7 +2236,7 @@ mod tests {
             "2026-12-27t01:01:00z",
             "2026-12-31T23:59:60+07:00",
         ] {
-            assert!(validasi_tanggal(buruk).is_err(), "{buruk}");
+            assert!(validasi_tanggal(buruk, "--date").is_err(), "{buruk}");
         }
     }
 

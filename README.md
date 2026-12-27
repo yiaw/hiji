@@ -142,6 +142,29 @@ histories keep their original dates untouched. `--date` works with
 output it appears as a `date` field (`null` when no `--date` was
 given).
 
+To set the two dates separately, like a manual git merge, pass
+`--author-date` and/or `--committer-date` with the same ISO 8601
+form:
+
+```bash
+hiji ./repo-a ./repo-b --output ./merged --author-date "2026-12-26T09:01:00+07:00" --committer-date "2026-12-27T10:01:00+07:00" --json
+hiji ./repo-a ./repo-b ./merged --date "2026-12-27T09:01:00+07:00" --author-date "2026-12-26T09:01:00+07:00" --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
+Precedence is per side: the specific flag wins over `--date`,
+`--date` fills the side the specific flag did not set and wins
+over the environment, and `GIT_AUTHOR_DATE` /
+`GIT_COMMITTER_DATE` (same ISO 8601 form) win over the current
+time. Setting one side never copies to the other. A malformed
+flag or environment value is refused before anything is written,
+with failure code `invalid_author_date` or
+`invalid_committer_date`; neither flag works with `--verify`. In
+`--json` output the effective values appear as `author_date` and
+`committer_date` fields on both the dry-run plan and the merge
+result (`null` when no flag, `--date`, or environment set that
+side), while `date` keeps echoing `--date` itself.
+
 ## Custom merge trailers
 
 Pass `--trailer key=value` (repeatable) to add your own trailers to

@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.16.0" ] || gagal "version bukan hiji 0.16.0"
+[ "$("$BIN" --version)" = "hiji 0.17.0" ] || gagal "version bukan hiji 0.16.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -713,5 +713,67 @@ done
   && gagal "--output-branch bareng --verify harusnya gagal"
 grep -q '"code":"invalid_output_branch"' "$TMP/out29f.json" \
   || gagal "--output-branch bareng verify tidak berkode invalid_output_branch"
+
+# 30. --author-date/--committer-date: tanggal terpisah per sisi
+# (kontrak Aegir, kasus Loki/Gefjun/Nuwa)
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanggal-pisah" \
+  --dry-run --json --author-date "2026-12-26T09:01:00+07:00" \
+  --committer-date "2026-12-27T10:01:00+07:00" > "$TMP/out30.json" \
+  || gagal "dry-run tanggal pisah harusnya lolos"
+grep -q '"author_date":"2026-12-26T09:01:00+07:00"' "$TMP/out30.json" \
+  || gagal "dry-run json author_date salah"
+grep -q '"committer_date":"2026-12-27T10:01:00+07:00"' "$TMP/out30.json" \
+  || gagal "dry-run json committer_date salah"
+grep -q '"date":null' "$TMP/out30.json" || gagal "date harusnya null tanpa --date"
+[ ! -e "$TMP/hasil-tanggal-pisah" ] || gagal "dry-run tanggal pisah menulis output"
+GIT_AUTHOR_DATE="2020-01-01T00:00:00Z" GIT_COMMITTER_DATE="2020-01-02T00:00:00Z" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanggal-pisah" --json \
+  --date "2026-12-27T09:01:00+07:00" \
+  --author-date "2026-12-26T09:01:00+07:00" > "$TMP/out30b.json" \
+  || gagal "gabung tanggal pisah harusnya lolos"
+grep -q '"author_date":"2026-12-26T09:01:00+07:00"' "$TMP/out30b.json" \
+  || gagal "flag spesifik harus menang lawan --date dan environment"
+grep -q '"committer_date":"2026-12-27T09:01:00+07:00"' "$TMP/out30b.json" \
+  || gagal "--date harus mengisi sisi committer dan menang lawan environment"
+[ "$(git -C "$TMP/hasil-tanggal-pisah" log -1 --format=%aI)" = "2026-12-26T09:01:00+07:00" ] \
+  || gagal "author date commit gabungan bukan --author-date"
+[ "$(git -C "$TMP/hasil-tanggal-pisah" log -1 --format=%cI)" = "2026-12-27T09:01:00+07:00" ] \
+  || gagal "committer date commit gabungan bukan --date"
+"$BIN" --verify "$TMP/hasil-tanggal-pisah" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out30c.json" || gagal "verify hasil tanggal pisah harusnya lolos"
+# environment saja: tampil di json dan dipakai, sisi lain null
+GIT_AUTHOR_DATE="2025-05-05T05:05:05Z" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanggal-env" \
+  --dry-run --json > "$TMP/out30d.json" \
+  || gagal "dry-run environment tanggal harusnya lolos"
+grep -q '"author_date":"2025-05-05T05:05:05+00:00"' "$TMP/out30d.json" \
+  || gagal "environment author date tidak tampil ternormalisasi"
+grep -q '"committer_date":null' "$TMP/out30d.json" \
+  || gagal "satu sisi tidak boleh menyalin ke sisi lain"
+for buruk in "2026-12-27" "2026-02-30T01:01:00Z" "2026-12-27T01:01:60Z" \
+  "2026-12-27T01:01:00+24:00" "1969-12-31T23:59:59Z" ""; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanggal-buruk" \
+    --json --author-date="$buruk" > "$TMP/out30e.json" 2>/dev/null \
+    && gagal "--author-date rusak harusnya gagal: $buruk"
+  grep -q '"code":"invalid_author_date"' "$TMP/out30e.json" \
+    || gagal "--author-date rusak tidak berkode invalid_author_date: $buruk"
+  [ ! -e "$TMP/hasil-tanggal-buruk" ] || gagal "--author-date rusak menulis output: $buruk"
+done
+GIT_COMMITTER_DATE="kemarin" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanggal-buruk" \
+  --json > "$TMP/out30f.json" 2>/dev/null \
+  && gagal "environment committer date rusak harusnya gagal"
+grep -q '"code":"invalid_committer_date"' "$TMP/out30f.json" \
+  || gagal "environment rusak tidak berkode invalid_committer_date"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanggal-buruk" \
+  --author-date "2026-12-27T09:01:00+07:00" \
+  --author-date "2026-12-27T10:01:00+07:00" > /dev/null 2>&1 \
+  && gagal "--author-date berulang harusnya ditolak"
+"$BIN" --verify "$TMP/hasil-tanggal-pisah" "$TMP/repo-a" "$TMP/repo-b" \
+  --committer-date "2026-12-27T10:01:00+07:00" --json \
+  > "$TMP/out30g.json" 2>/dev/null \
+  && gagal "--committer-date bareng --verify harusnya gagal"
+grep -q '"code":"invalid_committer_date"' "$TMP/out30g.json" \
+  || gagal "--committer-date bareng verify tidak berkode invalid_committer_date"
 
 echo "SEMUA TES LULUS"
