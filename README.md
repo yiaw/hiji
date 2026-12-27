@@ -252,6 +252,33 @@ signed merge works as usual and the `Hiji-Source:` trailers are
 unchanged. The submodule and Git LFS limits under Limitations apply
 unchanged.
 
+## Name the output branch
+
+By default the merged result lands on a branch named `main`. Pass
+`--output-branch` to name that branch instead, for example when the
+repository you will push to uses `develop` or `master`:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --dry-run --output-branch develop --json
+hiji ./repo-a ./repo-b ./merged --output-branch develop --json
+git -C ./merged branch --show-current
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
+This is the branch of the new merged repository, not a source
+branch: `--branch` still chooses which branch of each source is
+merged. The name is validated before anything is written, with the
+same rules git applies to branch names; an invalid name is refused
+with failure code `invalid_output_branch` in `--json` output and no
+output folder is created. Give the flag once. In `--json` output the
+dry-run plan and the merge result carry an `output_branch` field
+with the effective name (`"main"` when the flag is absent), and the
+push hint in the text output names that branch. `--output-branch`
+works with `--dry-run` and the merge itself, not with `--verify`
+(refused with `invalid_output_branch` before anything is checked);
+`--verify` does not require any particular branch name, so a merge
+that landed on `develop` verifies exactly like one on `main`.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and

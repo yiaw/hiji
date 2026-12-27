@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.15.0" ] || gagal "version bukan hiji 0.15.0"
+[ "$("$BIN" --version)" = "hiji 0.16.0" ] || gagal "version bukan hiji 0.16.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -670,5 +670,48 @@ grep -q '"code":"invalid_signoff"' "$TMP/out28f.json" \
   && gagal "-s bareng --verify harusnya gagal"
 grep -q '"code":"invalid_signoff"' "$TMP/out28g.json" \
   || gagal "-s bareng verify tidak berkode invalid_signoff"
+
+
+# 29. --output-branch: nama branch hasil (kontrak Aegir,
+# kasus Artemis/Mani/Tefnut)
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-branch" \
+  --dry-run --json --output-branch rilis/0.16 > "$TMP/out29.json" \
+  || gagal "dry-run --output-branch harusnya lolos"
+grep -q '"output_branch":"rilis/0.16"' "$TMP/out29.json" \
+  || gagal "dry-run json tidak menampilkan output_branch"
+[ ! -e "$TMP/hasil-branch" ] || gagal "dry-run --output-branch menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-branch" \
+  --json --output-branch=develop > "$TMP/out29b.json" \
+  || gagal "gabung --output-branch=develop harusnya lolos"
+grep -q '"output_branch":"develop"' "$TMP/out29b.json" \
+  || gagal "gabung json tidak menampilkan output_branch develop"
+[ "$(git -C "$TMP/hasil-branch" branch --show-current)" = "develop" ] \
+  || gagal "branch hasil bukan develop"
+"$BIN" --verify "$TMP/hasil-branch" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out29c.json" || gagal "verify hasil ber-branch develop harusnya lolos"
+grep -q '"ok":true' "$TMP/out29c.json" || gagal "verify develop tidak ok"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-branch-bawaan" \
+  --dry-run --json > "$TMP/out29d.json" \
+  || gagal "dry-run tanpa --output-branch harusnya lolos"
+grep -q '"output_branch":"main"' "$TMP/out29d.json" \
+  || gagal "tanpa flag output_branch bukan main"
+for buruk in "rilis 0.16" "rilis..baru" "/rilis" "rilis/" "rilis.lock" \
+  "HEAD" "head" "@" "-rilis" "refs/heads/main" ".rilis" "rilis."; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-branch-buruk" \
+    --json --output-branch "$buruk" > "$TMP/out29e.json" 2>/dev/null \
+    && gagal "--output-branch rusak harusnya gagal: $buruk"
+  grep -q '"code":"invalid_output_branch"' "$TMP/out29e.json" \
+    || gagal "--output-branch rusak tidak berkode invalid_output_branch: $buruk"
+  [ ! -e "$TMP/hasil-branch-buruk" ] || gagal "--output-branch rusak menulis output: $buruk"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-branch-buruk" \
+  --output-branch develop --output-branch main > /dev/null 2>&1 \
+  && gagal "--output-branch berulang harusnya ditolak"
+[ ! -e "$TMP/hasil-branch-buruk" ] || gagal "--output-branch berulang menulis output"
+"$BIN" --verify "$TMP/hasil-branch" "$TMP/repo-a" "$TMP/repo-b" \
+  --output-branch develop --json > "$TMP/out29f.json" 2>/dev/null \
+  && gagal "--output-branch bareng --verify harusnya gagal"
+grep -q '"code":"invalid_output_branch"' "$TMP/out29f.json" \
+  || gagal "--output-branch bareng verify tidak berkode invalid_output_branch"
 
 echo "SEMUA TES LULUS"

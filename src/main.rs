@@ -35,10 +35,13 @@ struct Args {
     /// disimpan sebagai gpg_sign_off. Flag terakhir yang menang.
     gpg_sign: Option<Option<String>>,
     gpg_sign_off: bool,
+    /// Nama branch hasil gabungan (--output-branch); None
+    /// berarti bawaan main. Flag berulang ditolak parse.
+    output_branch: Option<String>,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -46,6 +49,7 @@ fn usage() -> &'static str {
   --trailer <key=value>  Custom merge commit trailer, repeatable, written before the Hiji-Source trailers (Hiji- keys are reserved; not with --verify)
   -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one. Without a value it uses the committer identity in effect (--committer, else GIT_COMMITTER_NAME/EMAIL, else git config user.name/user.email); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
   --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
+  --output-branch <branch>  Name of the branch that receives the merged result (default: main; not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -67,6 +71,7 @@ fn parse_args() -> Result<Args, String> {
     let mut signoffs: Vec<Option<String>> = Vec::new();
     let mut gpg_sign: Option<Option<String>> = None;
     let mut gpg_sign_off = false;
+    let mut output_branch: Option<String> = None;
     let mut dry_run = false;
     let mut verify = false;
     let mut json = false;
@@ -140,6 +145,20 @@ fn parse_args() -> Result<Args, String> {
             s if s.starts_with("-S") && s.len() > 2 => {
                 gpg_sign = Some(Some(s[2..].to_string()));
                 gpg_sign_off = false;
+            }
+            "--output-branch" => {
+                if output_branch.is_some() {
+                    return Err("waduh, --output-branch cuma boleh disebut sekali".to_string());
+                }
+                output_branch = Some(
+                    it.next().ok_or("waduh, --output-branch butuh nama branch")?,
+                );
+            }
+            s if s.starts_with("--output-branch=") => {
+                if output_branch.is_some() {
+                    return Err("waduh, --output-branch cuma boleh disebut sekali".to_string());
+                }
+                output_branch = Some(s["--output-branch=".len()..].to_string());
             }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
@@ -225,6 +244,7 @@ fn parse_args() -> Result<Args, String> {
         signoffs,
         gpg_sign,
         gpg_sign_off,
+        output_branch,
     })
 }
 
@@ -240,6 +260,47 @@ fn gpg_sign_json(args: &Args) -> String {
         Some(None) => "true".to_string(),
         Some(Some(key)) => json_str(key),
     }
+}
+
+/// Branch hasil efektif: flag --output-branch atau bawaan
+/// main (kontrak Aegir: JSON dry-run/gabung selalu menampilkan
+/// nama efektif ini, bukan null).
+fn output_branch_efektif(args: &Args) -> &str {
+    args.output_branch.as_deref().unwrap_or("main")
+}
+
+/// Validasi nama branch hasil setara git check-ref-format
+/// refs/heads/<nama> (kontrak Aegir) plus dua penolakan
+/// bentuk kanonis: awalan refs/heads/ ditolak (Artemis, satu
+/// bentuk saja) dan awalan '-' ditolak supaya tidak terbaca
+/// flag. Semua pelanggaran gagal sebelum menulis.
+fn validasi_output_branch(nama: &str) -> Result<(), String> {
+    let rusak = nama.is_empty()
+        || nama.len() > 255
+        || nama.starts_with('-')
+        || nama.starts_with("refs/heads/")
+        || nama.eq_ignore_ascii_case("head")
+        || nama == "@"
+        || nama.contains("..")
+        || nama.contains("@{")
+        || nama.starts_with('/')
+        || nama.ends_with('/')
+        || nama.contains("//")
+        || nama.ends_with('.')
+        || nama.chars().any(|c| {
+            c.is_whitespace()
+                || c.is_control()
+                || matches!(c, '~' | '^' | ':' | '?' | '*' | '[' | '\\')
+        })
+        || nama
+            .split('/')
+            .any(|k| k.starts_with('.') || k.ends_with(".lock"));
+    if rusak {
+        return Err(format!(
+            "waduh, --output-branch '{nama}' bukan nama branch git yang sah, contoh sah: main, develop, rilis/0.16"
+        ));
+    }
+    Ok(())
 }
 
 /// Keyid --gpg-sign=<keyid> divalidasi sebelum menulis (kontrak
@@ -809,10 +870,8 @@ fn kerjakan(
     let output = &args.output;
 
     git(&["init", "--quiet", &output.to_string_lossy()], None)?;
-    git(
-        &["symbolic-ref", "HEAD", "refs/heads/main"],
-        Some(output),
-    )?;
+    let branch_hasil = format!("refs/heads/{}", output_branch_efektif(args));
+    git(&["symbolic-ref", "HEAD", &branch_hasil], Some(output))?;
 
     let mut hasil: Vec<HasilRepo> = Vec::new();
     for (i, src) in args.sources.iter().enumerate() {
@@ -962,8 +1021,9 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
+            json_str(output_branch_efektif(args)),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -1003,11 +1063,12 @@ fn kerjakan(
         })
         .collect();
     Ok(format!(
-        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log\n\nprogram ini tidak push. kalau mau push sendiri:\ncd {}\ngit remote add origin <url-repo-baru>\ngit push -u origin main",
+        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log\n\nprogram ini tidak push. kalau mau push sendiri:\ncd {}\ngit remote add origin <url-repo-baru>\ngit push -u origin {}",
         output.display(),
         baris.join("\n"),
         &commit_gabung[..8.min(commit_gabung.len())],
         output.display(),
+        output_branch_efektif(args),
     ))
 }
 
@@ -1257,8 +1318,9 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
+        json_str(output_branch_efektif(args)),
         args.message
             .as_deref()
             .map(json_str)
@@ -1744,6 +1806,23 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    // --output-branch cuma buat gabung/dry-run; bareng --verify
+    // ditolak invalid_output_branch sebelum memeriksa apa pun
+    // (Aegir), nama rusak juga gagal sebelum menulis. Verify
+    // hasil ber-branch apa pun tetap lolos, tidak menuntut main.
+    if let Some(b) = &args.output_branch {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_output_branch",
+                "waduh, --output-branch cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if let Err(e) = validasi_output_branch(b) {
+            return Err(gagal_awal(&args, "invalid_output_branch", e));
+        }
+    }
+
     // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
     // sebelum apa pun ditulis.
     let mut terlihat: Vec<String> = Vec::new();
@@ -1841,12 +1920,13 @@ fn real_main() -> Result<String, String> {
                 None => String::new(),
             }
         };
+        let branch_baris = format!("\n  output branch: {}", output_branch_efektif(&args));
         let date_baris = match &args.date {
             Some(d) => format!("\n  date   : {d}"),
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -1854,6 +1934,7 @@ fn real_main() -> Result<String, String> {
             committer_baris,
             date_baris,
             gpg_baris,
+            branch_baris,
         ));
     }
 
@@ -1944,7 +2025,7 @@ mod tests {
         baca_trailer, json_escape, nama_default, signoffs_json, trailers_json,
         identitas_berlaku, validasi_identitas, validasi_pesan, validasi_signoff,
         validasi_tanggal,
-        validasi_trailer,
+        validasi_output_branch, validasi_trailer,
     };
 
     #[test]
@@ -1978,6 +2059,21 @@ mod tests {
         // menyebut trailer di tengah kalimat bukan baris trailer
         assert!(validasi_pesan("catatan soal Hiji-Source: tetap otomatis").is_ok());
         assert!(validasi_pesan(&"x".repeat(10_001)).is_err());
+    }
+
+    #[test]
+    fn output_branch_validasi() {
+        for sah in ["main", "develop", "rilis/0.16", "gabungan-repo-a", "fitur/gabung"] {
+            assert!(validasi_output_branch(sah).is_ok(), "{sah}");
+        }
+        for rusak in [
+            "", "rilis 0.16", "rilis..baru", "/rilis", "rilis/", "rilis//baru",
+            "rilis.lock", "HEAD", "head", "@", "a@{b}", "-rilis", "refs/heads/main",
+            ".rilis", "rilis.", "a~b", "a^b", "a:b", "a?b", "a*b", "a[b", "a\\b",
+        ] {
+            assert!(validasi_output_branch(rusak).is_err(), "{rusak}");
+        }
+        assert!(validasi_output_branch(&"x".repeat(256)).is_err());
     }
 
     #[test]
