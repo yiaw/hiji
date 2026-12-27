@@ -4,6 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
+![Version: 0.28.0](https://img.shields.io/badge/version-0.28.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -269,8 +270,9 @@ hiji --verify ./merged ./repo-a ./repo-b --json
 
 The identity in effect is resolved as one whole pair per level,
 never mixed field by field: the `--committer` flag first, then
-`GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, then git config
-`user.name` and `user.email`. A level that is only half set (for
+`GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, then
+`--config user.name` and `--config user.email` from the same run
+(see below), then git config `user.name` and `user.email`. A level that is only half set (for
 example the environment name without the email) is refused with
 `invalid_signoff` instead of silently falling through to the next
 level, and `--author` never determines the signoff. `--signoff=`
@@ -589,6 +591,95 @@ trailers are appended afterwards and are never removed, and a
 message that becomes empty after cleanup is still refused with
 `invalid_message` — the log block is not a substitute message.
 
+## Set config in the merged repository
+
+Pass `--config key=value` (repeatable, also `--config=key=value`)
+to write local git config entries into the merged repository, so
+the result is ready to work in without a round of manual
+`git config` calls afterwards:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b \
+  --config user.name="Your Name" \
+  --config user.email="you@example.com" \
+  --config pull.rebase=true \
+  --config init.defaultBranch=main
+```
+
+The entries are written after the merge commit, the origin
+remote, and any tag already exist, so they never change the
+merge commit itself: explicit hiji flags (`--author`,
+`--committer`, `--date`, `--gpg-sign`, `--origin`, `--encoding`,
+and the rest) keep deciding the merge exactly as before, and a
+`--config user.name` does not become the merge author or
+committer. The one exception is a bare `--signoff`, which may
+take its identity from `--config user.name`/`user.email` when
+neither `--committer` nor `GIT_COMMITTER_NAME`/`GIT_COMMITTER_EMAIL`
+provides one; the pair must be complete, and the environment
+still wins over `--config`. With `--dry-run` nothing is written,
+as usual.
+
+Keys follow git config rules: `section.key` or
+`section.subsection.key`, where the section and key names are
+alphanumeric plus `-` (the key starts with a letter) and the
+subsection is free-form except for control characters. Section
+and key names are case-insensitive and are stored and reported
+lower-cased, the subsection keeps its case, and repeating a key
+keeps the last value, like git. At most 32 entries, keys at most
+512 characters, values at most 1024 characters with no control
+characters except tab; an empty value (`--config pull.rebase=`)
+is allowed. A malformed entry is refused with failure code
+`invalid_config` in `--json` output before anything is checked
+or written, and `--config` does not combine with `--verify`
+(refused the same way, before anything is checked); verifying a
+merge made with `--config` works as usual.
+
+Some keys are refused outright, because a merged repository
+should not arrive carrying instructions that run commands,
+include other files, redirect where pushes and fetches go,
+weaken transport security, or break the repository itself.
+Matching is case-insensitive on the section and key names, with
+any subsection. The refused keys are:
+
+- Command execution and hooks: `alias.*`, `pager.*`,
+  `core.pager`, `core.fsmonitor`, `core.sshCommand`,
+  `core.gitProxy`, `core.hooksPath`, `core.askPass`,
+  `core.editor`, `sequence.editor`, `interactive.diffFilter`,
+  `credential.helper`, `credential.*.helper`,
+  `diff.*.command`, `diff.*.textconv`, `diff.external`,
+  `difftool.*.cmd`, `difftool.*.path`, `mergetool.*.cmd`,
+  `mergetool.*.path`, `merge.*.driver`, `filter.*.clean`,
+  `filter.*.smudge`, `filter.*.process`, `gpg.program`,
+  `gpg.*.program`, `gpg.*.defaultKeyCommand`,
+  `uploadpack.packObjectsHook`, `init.templateDir`,
+  `browser.*.cmd`, `browser.*.path`, `man.*.cmd`, `man.*.path`,
+  `web.browser`, `sendemail.smtpServer`, `imap.tunnel`,
+  `core.alternateRefsCommand`, and `trace2.*Target` (any
+  `trace2` key ending in `target`).
+- Including other files or object stores: `include.path`,
+  `includeIf.*.path`, `core.attributesFile`,
+  `core.alternateObjectDirectories`, and
+  `core.alternateRefsDirectories`.
+- Redirecting remotes and URLs, so the recorded `--origin`
+  cannot be silently replaced and embedded passwords cannot
+  sneak in: `remote.*.url`, `remote.*.pushurl`,
+  `remote.*.proxy`, `url.*.insteadOf`, `url.*.pushInsteadOf`,
+  `submodule.*.url`, and `submodule.*.update`.
+- Transport security: `protocol.allow`, `protocol.*.allow`,
+  `http.proxy`, `https.proxy`, `http.sslVerify`, and
+  `http.extraHeader`.
+- Breaking the repository itself: `extensions.*`, `core.bare`,
+  `core.worktree`, and `core.repositoryFormatVersion`.
+
+Everything else is written as given, for example `user.name`,
+`user.email`, `pull.rebase`, `init.defaultBranch`,
+`branch.main.remote`, or `commit.gpgsign` for future commits.
+In `--json` output the dry-run plan and the merge result carry
+a `config` object with the final entries, sorted by key
+(`"config":{"pull.rebase":"true","user.name":"Your Name"}`), or
+`"config":{}` when no `--config` was given. Without the flag
+the merge behaves exactly as before.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -690,6 +781,7 @@ output repository fails verification, because its history is cut.
 - The merge commit can carry an `encoding` header via `--encoding <name>` (known encoding names only, stored exactly as given, explicit `utf-8` included).
 - The merge commit message can be cleaned up with `--cleanup <mode>` (`default`, `strip`, `whitespace`, `verbatim`, or `scissors`, spelled exactly in lower case); appended trailers are never removed.
 - The merge commit message can carry a `Hiji-Log:` summary of the newest commits per source with `--log` or `--log=<n>` (20 by default, 1 to 100); an empty source is recorded as `empty` instead of failing.
+- Local config entries can be set in the merged repository with repeatable `--config key=value` (at most 32, written after the merge commit so explicit flags still win); keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused with `invalid_config`.
 
 ## If a source is a shallow clone
 

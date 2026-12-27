@@ -101,10 +101,18 @@ struct Args {
     /// invalid_log.
     log: Option<String>,
     log_dobel: bool,
+    /// Nilai mentah --config "kunci=nilai" berulang
+    /// (kontrak kepala Aegir 27 Des 20.01): dipasang
+    /// sebagai config lokal repo output sesudah commit
+    /// gabungan jadi, jadi tidak mengubah commitnya.
+    /// Divalidasi di real_main sebelum apa pun
+    /// diperiksa/ditulis; kunci berbahaya ditolak
+    /// invalid_config. Duplikat terakhir yang menang.
+    configs: Vec<String>,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -112,7 +120,7 @@ fn usage() -> &'static str {
   --author-date <rfc3339>  Merge commit author date only; wins over --date and GIT_AUTHOR_DATE for the author side (not with --verify)
   --committer-date <rfc3339>  Merge commit committer date only; wins over --date and GIT_COMMITTER_DATE for the committer side (not with --verify)
   --trailer <key=value>  Custom merge commit trailer, repeatable, written before the Hiji-Source trailers (Hiji- keys are reserved; not with --verify)
-  -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one. Without a value it uses the committer identity in effect (--committer, else GIT_COMMITTER_NAME/EMAIL, else git config user.name/user.email); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --co-author <name-email>  Co-authored-by line for the merge commit, repeatable, written after custom trailers and before Signed-off-by and Hiji-Source trailers; exact duplicates collapse to one; also --co-author=\"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
+  -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one. Without a value it uses the committer identity in effect (--committer, else GIT_COMMITTER_NAME/EMAIL, else --config user.name/user.email from this run, else git config user.name/user.email); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --co-author <name-email>  Co-authored-by line for the merge commit, repeatable, written after custom trailers and before Signed-off-by and Hiji-Source trailers; exact duplicates collapse to one; also --co-author=\"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
   --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
   --signing-format <openpgp|ssh|x509>  Signature format for the merge commit, like git config gpg.format; the flag wins over config. It only chooses the format: signing itself still needs --gpg-sign or commit.gpgsign. For ssh, --gpg-sign=<path> names the key file (not with --verify)
   --output-branch <branch>  Name of the branch that receives the merged result (default: main; not with --verify)
@@ -122,6 +130,7 @@ fn usage() -> &'static str {
   --encoding <name>      Encoding header for the merge commit, like git config i18n.commitEncoding; also --encoding=<name>, once only, stored exactly as given. Known names only: utf-8, utf-16, utf-16le, utf-16be, utf-32, utf-32le, utf-32be, iso-8859-1 to iso-8859-15 (except 12), windows-1250 to windows-1258, shift_jis, euc-jp, iso-2022-jp, gb2312, gbk, gb18030, big5, euc-kr, koi8-r, koi8-u, ascii, us-ascii; case-insensitive and _ counts as - when checking (not with --verify)
   --cleanup <mode>       Clean up the merge commit message, like git commit --cleanup; also --cleanup=<mode>, once only. Modes, exactly in lower case: default and whitespace keep # comment lines, strip removes them, verbatim keeps the message exactly as given, scissors cuts everything from the scissors line down and strips the rest. Trailing spaces and tabs, repeated blank lines, and blank lines at the edges are tidied except in verbatim; trailers hiji appends are never removed (not with --verify)
   --log[=<n>]            Add a Hiji-Log block to the merge commit message body: the newest <n> commits of each source, newest first, in source order (default 20, from 1 to 100). Only --log and --log=<n> are supported; a separate number after --log is read as a repository. An empty source is recorded as empty instead of failing. The block replaces the source list and sits before the trailers (not with --verify)
+  --config <key=value>   Set a local git config entry in the merged repository after the merge commit is created, repeatable, also --config=<key=value>; at most 32 entries, values at most 1024 characters. Section and key names are case-insensitive (shown lower-cased in JSON), subsections keep their case, and a repeated key keeps the last value. Keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused (for example alias.*, core.hookspath, core.fsmonitor, core.pager, core.sshcommand, core.gitproxy, credential.helper and credential.*.helper, include.path, includeif.*.path, protocol.allow and protocol.*.allow, diff.*.command, diff.*.textconv, merge.*.driver, filter.*.clean, filter.*.smudge, filter.*.process, remote.*.url, url.*.insteadof, extensions.*); the full list is in the README. Explicit hiji flags still win for the merge commit itself, because the config is written after it; a bare --signoff may take its identity from --config user.name/user.email when neither --committer nor the environment provides one (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -160,6 +169,7 @@ fn parse_args() -> Result<Args, String> {
     let mut cleanup_dobel = false;
     let mut log: Option<String> = None;
     let mut log_dobel = false;
+    let mut configs: Vec<String> = Vec::new();
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -378,6 +388,12 @@ fn parse_args() -> Result<Args, String> {
                 let v = s["--log=".len()..].to_string();
                 if log.is_some() { log_dobel = true; } else { log = Some(v); }
             }
+            "--config" => {
+                configs.push(it.next().ok_or("waduh, --config butuh bentuk kunci=nilai, mis. --config user.name=\"Nama Kamu\"")?)
+            }
+            s if s.starts_with("--config=") => {
+                configs.push(s["--config=".len()..].to_string());
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -481,6 +497,7 @@ fn parse_args() -> Result<Args, String> {
         cleanup_dobel,
         log,
         log_dobel,
+        configs,
     })
 }
 
@@ -652,6 +669,178 @@ fn validasi_log(nilai: &str) -> Result<u32, String> {
     } else {
         Err("waduh, --log tidak sah: pakai --log saja (20 per sumber) atau --log=<n> dengan n angka 1 sampai 100, contoh --log=5; bentuk spasi --log <n> tidak didukung, angka sesudah --log terbaca repo".to_string())
     }
+}
+
+
+/// Kunci --config yang ditolak (kontrak kepala Aegir
+/// 27 Des 20.01): kunci yang menjalankan perintah,
+/// meng-include berkas lain, mengalihkan remote/URL,
+/// melemahkan keamanan transport, atau merusak repo
+/// hasil. Perbandingan tidak peka kapitalisasi pada
+/// section dan nama kunci; subsection apa pun ikut
+/// kena (mis. credential.*.helper, diff.*.command).
+/// Daftar ini cerminan persis daftar di README.
+fn kunci_config_berbahaya(section: &str, kunci: &str) -> bool {
+    // Section yang seluruh kuncinya ditolak.
+    if matches!(section, "alias" | "extensions" | "pager") {
+        return true;
+    }
+    // trace2.*Target menulis berkas tujuan pelacakan.
+    if section == "trace2" && kunci.ends_with("target") {
+        return true;
+    }
+    let daftar: &[(&str, &[&str])] = &[
+        // Perintah yang dijalankan git, hook, include,
+        // dan pengalihan repo/identitas objek.
+        ("core", &[
+            "fsmonitor", "pager", "sshcommand", "gitproxy", "hookspath",
+            "askpass", "editor", "attributesfile",
+            "alternateobjectdirectories", "alternaterefsdirectories",
+            "alternaterefscommand",
+            // Merusak/mengalihkan repo hasil itu sendiri.
+            "bare", "worktree", "repositoryformatversion",
+        ]),
+        ("credential", &["helper"]),
+        ("include", &["path"]),
+        ("includeif", &["path"]),
+        ("protocol", &["allow"]),
+        ("diff", &["command", "textconv", "external"]),
+        ("difftool", &["cmd", "path"]),
+        ("mergetool", &["cmd", "path"]),
+        ("merge", &["driver"]),
+        ("filter", &["clean", "smudge", "process"]),
+        ("interactive", &["difffilter"]),
+        ("sequence", &["editor"]),
+        ("gpg", &["program", "defaultkeycommand"]),
+        ("uploadpack", &["packobjectshook"]),
+        ("init", &["templatedir"]),
+        ("browser", &["cmd", "path"]),
+        ("man", &["cmd", "path"]),
+        ("web", &["browser"]),
+        ("sendemail", &["smtpserver"]),
+        ("imap", &["tunnel"]),
+        // Pengalihan tujuan push/fetch dan URL: --origin
+        // yang sah tidak boleh ditimpa diam-diam, dan
+        // kata sandi tertanam tidak boleh menyusup.
+        ("remote", &["url", "pushurl", "proxy"]),
+        ("url", &["insteadof", "pushinsteadof"]),
+        ("submodule", &["url", "update"]),
+        // Keamanan transport.
+        ("http", &["proxy", "sslverify", "extraheader"]),
+        ("https", &["proxy"]),
+    ];
+    daftar
+        .iter()
+        .any(|(sec, kunci_daftar)| *sec == section && kunci_daftar.contains(&kunci))
+}
+
+/// Validasi --config berulang (kontrak kepala Aegir):
+/// bentuk kunci=nilai, maks 32 entri mentah, kunci
+/// maks 512 karakter, nilai maks 1024 karakter tanpa
+/// karakter kontrol selain tab. Kunci sah git config:
+/// section.key atau section.subsection.key; section
+/// dan kunci alfanumerik + strip (kunci diawali
+/// huruf, seperti git), subsection bebas kecuali
+/// kosong dan karakter kontrol/newline. Section dan
+/// kunci tidak peka kapitalisasi dan dinormalkan
+/// huruf kecil seperti git; subsection peka
+/// kapitalisasi dan dipertahankan persis. Duplikat
+/// kunci yang sama: nilai terakhir yang menang,
+/// seperti git. Hasil akhir terurut kunci buat JSON
+/// dan pemasangan yang deterministik.
+fn validasi_config(mentah: &[String]) -> Result<Vec<(String, String)>, String> {
+    let rusak = |alasan: String| Err(format!("waduh, --config {alasan}"));
+    if mentah.len() > 32 {
+        return rusak("maks 32 entri".to_string());
+    }
+    let mut hasil: Vec<(String, String)> = Vec::new();
+    for entri in mentah {
+        let Some((kunci, nilai)) = entri.split_once('=') else {
+            return rusak(format!(
+                "'{entri}' bentuknya kunci=nilai, mis. --config user.name=\"Nama Kamu\""
+            ));
+        };
+        if kunci.chars().count() > 512 {
+            return rusak("kunci maks 512 karakter".to_string());
+        }
+        if nilai.chars().count() > 1024
+            || nilai.chars().any(|c| c.is_control() && c != '\t')
+        {
+            return rusak(format!(
+                "nilai '{kunci}' maks 1024 karakter dan tanpa karakter kontrol selain tab"
+            ));
+        }
+        // Section sebelum titik pertama, kunci sesudah
+        // titik terakhir, subsection di tengahnya (boleh
+        // mengandung titik, mis. branch.rilis/1.2.remote).
+        let (Some(titik_awal), Some(titik_akhir)) =
+            (kunci.find('.'), kunci.rfind('.'))
+        else {
+            return rusak(format!(
+                "kunci '{kunci}' bentuknya section.key atau section.subsection.key, mis. user.name"
+            ));
+        };
+        let section = &kunci[..titik_awal];
+        let nama_kunci = &kunci[titik_akhir + 1..];
+        let subsection = if titik_awal == titik_akhir {
+            None
+        } else {
+            Some(&kunci[titik_awal + 1..titik_akhir])
+        };
+        let section_sah = !section.is_empty()
+            && section.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
+            && section
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-');
+        let kunci_sah = !nama_kunci.is_empty()
+            && nama_kunci.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            && nama_kunci
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-');
+        let subsection_sah = subsection.is_none_or(|sub| {
+            !sub.is_empty() && !sub.chars().any(|c| c.is_control())
+        });
+        if !section_sah || !kunci_sah || !subsection_sah {
+            return rusak(format!(
+                "kunci '{kunci}' tidak sah: section dan kunci alfanumerik/strip saja (kunci diawali huruf), subsection tidak boleh kosong atau berisi karakter kontrol"
+            ));
+        }
+        let section_kecil = section.to_ascii_lowercase();
+        let kunci_kecil = nama_kunci.to_ascii_lowercase();
+        if kunci_config_berbahaya(&section_kecil, &kunci_kecil) {
+            return rusak(format!(
+                "kunci '{kunci}' ditolak: kunci yang menjalankan perintah, meng-include berkas lain, mengalihkan remote/URL, melemahkan keamanan transport, atau merusak repo tidak dipasang hiji; daftar lengkapnya di README"
+            ));
+        }
+        let kunci_normal = match subsection {
+            Some(sub) => format!("{section_kecil}.{sub}.{kunci_kecil}"),
+            None => format!("{section_kecil}.{kunci_kecil}"),
+        };
+        // Terakhir menang: entri lama kunci sama dibuang.
+        hasil.retain(|(k, _)| k != &kunci_normal);
+        hasil.push((kunci_normal, nilai.to_string()));
+    }
+    hasil.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(hasil)
+}
+
+/// Field "config" JSON dry-run dan gabung: objek hasil
+/// akhir terurut kunci, {} tanpa flag (kontrak Aegir).
+fn config_json(configs: &[(String, String)]) -> String {
+    let isi: Vec<String> = configs
+        .iter()
+        .map(|(kunci, nilai)| format!("{}:{}", json_str(kunci), json_str(nilai)))
+        .collect();
+    format!("{{{}}}", isi.join(","))
+}
+
+/// Nilai satu kunci dari hasil akhir --config, buat
+/// identitas --signoff telanjang (user.name/user.email).
+fn config_nilai<'a>(configs: &'a [(String, String)], kunci: &str) -> Option<&'a str> {
+    configs
+        .iter()
+        .find(|(k, _)| k == kunci)
+        .map(|(_, v)| v.as_str())
 }
 
 /// Subjek commit buat blok Hiji-Log: karakter kontrol
@@ -1231,14 +1420,17 @@ fn validasi_trailer(mentah: &[String]) -> Result<Vec<(String, String)>, String> 
 /// Identitas committer yang berlaku buat --signoff telanjang
 /// (kontrak Aegir/Poseidon): sepasang utuh per tingkat, tidak
 /// dicampur per field. Urutan: flag --committer, environment
-/// GIT_COMMITTER_NAME+EMAIL, config git user.name+user.email.
+/// GIT_COMMITTER_NAME+EMAIL, --config user.name+user.email
+/// run ini, lalu config git yang berlaku user.name+user.email.
 /// Tingkat yang sebagian terisi gagal menyebut field yang
-/// kurang dan tidak turun ke tingkat bawahnya. --author tidak
-/// menentukan. Ok(None) = tidak ada identitas sama sekali.
+/// kurang dan tidak turun ke tingkat bawahnya, termasuk
+/// --config yang cuma memasok satu dari pasangan. --author
+/// tidak menentukan. Ok(None) = tidak ada identitas sama sekali.
 fn identitas_berlaku(
     committer: Option<&str>,
     env_nama: Option<String>,
     env_email: Option<String>,
+    config_flag: (Option<String>, Option<String>),
     config: impl Fn(&str) -> Option<String>,
 ) -> Result<Option<String>, String> {
     if let Some(c) = committer {
@@ -1272,6 +1464,14 @@ fn identitas_berlaku(
             env_email,
             "GIT_COMMITTER_NAME",
             "GIT_COMMITTER_EMAIL",
+        );
+    }
+    if config_flag.0.is_some() || config_flag.1.is_some() {
+        return pasangan(
+            config_flag.0,
+            config_flag.1,
+            "--config user.name",
+            "--config user.email",
         );
     }
     pasangan(
@@ -1313,7 +1513,7 @@ fn validasi_signoff(
         let t = match t {
             Some(t) => t.as_str(),
             None => identitas_berlaku.ok_or(
-                "waduh, --signoff tanpa nilai butuh identitas yang berlaku: atur --committer, GIT_COMMITTER_NAME dan GIT_COMMITTER_EMAIL, atau git config user.name dan user.email; atau pakai --signoff=\"Nama <email>\"",
+                "waduh, --signoff tanpa nilai butuh identitas yang berlaku: atur --committer, GIT_COMMITTER_NAME dan GIT_COMMITTER_EMAIL, --config user.name dan user.email, atau git config user.name dan user.email; atau pakai --signoff=\"Nama <email>\"",
             )?,
         };
         if t.chars().count() > 256 {
@@ -1756,6 +1956,7 @@ fn kerjakan(
     trailers: &[(String, String)],
     signoffs: &[String],
     co_authors: &[String],
+    configs: &[(String, String)],
 ) -> Result<String, String> {
     let output = &args.output;
 
@@ -2017,6 +2218,24 @@ fn kerjakan(
         }
     }
 
+    // --config dipasang paling akhir, sesudah commit
+    // gabungan, origin, dan tag jadi (kontrak Aegir):
+    // config tidak mengubah commit gabungan, dan flag
+    // eksplisit hiji (--author/--committer/--date/
+    // --gpg-sign/--origin/--encoding dst) tetap menang
+    // buat gabungan run ini. Kunci yang bisa menimpa
+    // origin atau menjalankan perintah sudah ditolak
+    // validasi_config sebelum menulis. Gagal di sini =
+    // config_failed dan output dibersihkan pemanggil,
+    // aman diulang.
+    for (kunci, nilai) in configs {
+        if let Err(e) = git(&["config", "--local", kunci, nilai], Some(output)) {
+            return Err(format!(
+                "waduh, config gabungan gagal dipasang ({kunci}), output setengah jadi dibersihkan, aman diulang: {e}"
+            ));
+        }
+    }
+
     if args.json {
         let sumber_json: Vec<String> = args
             .sources
@@ -2042,7 +2261,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -2051,6 +2270,7 @@ fn kerjakan(
                     encoding_json(args),
                     cleanup_json(args),
                     log_json(args),
+                    config_json(configs),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -2120,8 +2340,14 @@ fn kerjakan(
         Some(tag) => format!("\n- tag beranotasi {tag} menunjuk commit gabungan"),
         None => String::new(),
     };
+    let config_baris = if configs.is_empty() {
+        String::new()
+    } else {
+        let kunci: Vec<&str> = configs.iter().map(|(k, _)| k.as_str()).collect();
+        format!("\n- config lokal terpasang: {}", kunci.join(", "))
+    };
     Ok(format!(
-        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}\n\nprogram ini tidak push. {petunjuk}",
         output.display(),
         baris.join("\n"),
         &commit_gabung[..8.min(commit_gabung.len())],
@@ -2256,6 +2482,8 @@ fn kode_gagal_gabung(pesan: &str) -> &'static str {
         "shallow_source"
     } else if pesan.contains("tidak ada di repo") || pesan.contains("tidak ketemu") {
         "branch_not_found"
+    } else if pesan.contains("config gabungan gagal") {
+        "config_failed"
     } else if pesan.contains("tag gabungan gagal") {
         "tag_failed"
     } else if pesan.contains("tanda tangan gpg") {
@@ -2279,6 +2507,7 @@ fn dry_run_json(
     trailers: &[(String, String)],
     signoffs: &[String],
     co_authors: &[String],
+    configs: &[(String, String)],
 ) -> Result<String, String> {
     let output = &args.output;
     if output.exists() && !output.is_dir() {
@@ -2390,7 +2619,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -2399,6 +2628,7 @@ fn dry_run_json(
                     encoding_json(args),
                     cleanup_json(args),
                     log_json(args),
+                    config_json(configs),
         args.message
             .as_deref()
             .map(json_str)
@@ -2868,6 +3098,26 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
 
+    // --config cuma buat gabung/dry-run; bareng --verify
+    // dan semua pelanggaran format/kunci berbahaya
+    // ditolak invalid_config sebelum memeriksa apa pun,
+    // output dan sumber belum disentuh (kontrak Aegir).
+    // Divalidasi paling awal supaya identitas --signoff
+    // telanjang bisa memakai pasangan user.name/user.email
+    // dari --config run ini.
+    let configs = if args.verify && !args.configs.is_empty() {
+        return Err(gagal_awal(
+            &args,
+            "invalid_config",
+            "waduh, --config cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+        ));
+    } else {
+        match validasi_config(&args.configs) {
+            Ok(c) => c,
+            Err(e) => return Err(gagal_awal(&args, "invalid_config", e)),
+        }
+    };
+
     // --cleanup cuma buat gabung/dry-run; bareng --verify,
     // berulang, dan mode tidak sah ditolak invalid_cleanup
     // sebelum memeriksa apa pun, output dan sumber belum
@@ -2971,6 +3221,10 @@ fn real_main() -> Result<String, String> {
                 args.committer.as_deref(),
                 env::var("GIT_COMMITTER_NAME").ok(),
                 env::var("GIT_COMMITTER_EMAIL").ok(),
+                (
+                    config_nilai(&configs, "user.name").map(str::to_string),
+                    config_nilai(&configs, "user.email").map(str::to_string),
+                ),
                 config_git,
             ) {
                 Ok(v) => v,
@@ -3390,7 +3644,7 @@ fn real_main() -> Result<String, String> {
 
     if args.dry_run {
         if args.json {
-            return dry_run_json(&args, &nama, &trailers, &signoffs, &co_authors);
+            return dry_run_json(&args, &nama, &trailers, &signoffs, &co_authors, &configs);
         }
         let baris: Vec<String> = args
             .sources
@@ -3453,6 +3707,15 @@ fn real_main() -> Result<String, String> {
             Some(n) => format!("\n  log: {n} newest commits per source in the merge message"),
             None => String::new(),
         };
+        let config_baris = if configs.is_empty() {
+            String::new()
+        } else {
+            let isi: Vec<String> = configs
+                .iter()
+                .map(|(k, v)| format!("{k}={v}"))
+                .collect();
+            format!("\n  config: {} (dipasang sesudah gabungan, dry-run tidak menulis)", isi.join(", "))
+        };
         let origin_baris = match &args.origin {
             Some(o) => format!("\n  origin: {o} (dicatat saja, tanpa fetch/push)"),
             None => String::new(),
@@ -3470,7 +3733,7 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -3488,6 +3751,7 @@ fn real_main() -> Result<String, String> {
             encoding_baris,
             cleanup_baris,
             log_baris,
+            config_baris,
         ));
     }
 
@@ -3534,7 +3798,7 @@ fn real_main() -> Result<String, String> {
         true
     };
 
-    match kerjakan(&args, &nama, &trailers, &signoffs, &co_authors) {
+    match kerjakan(&args, &nama, &trailers, &signoffs, &co_authors, &configs) {
         Ok(ringkasan) => Ok(ringkasan),
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
@@ -3581,7 +3845,7 @@ mod tests {
         validasi_tanggal,
         validasi_encoding, validasi_origin, validasi_output_branch, validasi_tag, validasi_tag_message, validasi_trailer,
         bersihkan_pesan, validasi_cleanup, GARIS_GUNTING,
-        subjek_bersih, validasi_log,
+        subjek_bersih, validasi_log, validasi_config, config_json, config_nilai,
     };
 
     #[test]
@@ -3984,7 +4248,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn co_author_validasi() {
         assert_eq!(
             validasi_co_author(&[
@@ -4017,6 +4280,7 @@ mod tests {
         assert!(validasi_trailer(&["Co-authored-by=Sinta <sinta@example.com>".to_string()]).is_err());
     }
 
+    #[test]
     fn signoff_telanjang_identitas_berlaku() {
         let tanpa_config = |_: &str| None;
         // flag committer menang lawan environment dan config
@@ -4025,6 +4289,7 @@ mod tests {
                 Some("Flag <flag@example.com>"),
                 Some("Env".into()),
                 Some("env@example.com".into()),
+                (None, None),
                 |_| Some("Config".into()),
             )
             .unwrap(),
@@ -4036,6 +4301,7 @@ mod tests {
                 None,
                 Some("Env".into()),
                 Some("env@example.com".into()),
+                (Some("FlagConfig".into()), Some("flagconfig@example.com".into())),
                 |k| Some(if k == "user.name" { "Config" } else { "config@example.com" }.into()),
             )
             .unwrap(),
@@ -4046,26 +4312,61 @@ mod tests {
             None,
             Some("Env".into()),
             None,
+            (Some("FlagConfig".into()), Some("flagconfig@example.com".into())),
             |k| Some(if k == "user.name" { "Config" } else { "config@example.com" }.into()),
         )
         .is_err());
-        assert!(identitas_berlaku(None, None, Some("env@example.com".into()), tanpa_config).is_err());
+        assert!(identitas_berlaku(None, None, Some("env@example.com".into()), (None, None), tanpa_config).is_err());
         // config sepasang dipakai, sebagian gagal, kosong None
         assert_eq!(
-            identitas_berlaku(None, None, None, |k| {
+            identitas_berlaku(None, None, None, (None, None), |k| {
                 Some(if k == "user.name" { "Config" } else { "config@example.com" }.into())
             })
             .unwrap(),
             Some("Config <config@example.com>".to_string())
         );
-        assert!(identitas_berlaku(None, None, None, |k| {
+        assert!(identitas_berlaku(None, None, None, (None, None), |k| {
             if k == "user.name" { Some("Config".into()) } else { None }
         })
         .is_err());
         assert_eq!(
-            identitas_berlaku(None, None, None, tanpa_config).unwrap(),
+            identitas_berlaku(None, None, None, (None, None), tanpa_config).unwrap(),
             None
         );
+        // --config sepasang memasok identitas bila flag dan
+        // environment tidak ada, menang lawan config git
+        // yang berlaku; environment menang lawan --config
+        // (kasus environment di atas), flag menang lawan
+        // semuanya (kasus pertama).
+        assert_eq!(
+            identitas_berlaku(
+                None,
+                None,
+                None,
+                (Some("Dari Config".into()), Some("dari@config.id".into())),
+                |k| Some(if k == "user.name" { "Config" } else { "config@example.com" }.into()),
+            )
+            .unwrap(),
+            Some("Dari Config <dari@config.id>".to_string())
+        );
+        // --config sebagian gagal sepasang utuh, tidak
+        // dicampur config git yang berlaku
+        assert!(identitas_berlaku(
+            None,
+            None,
+            None,
+            (Some("Dari Config".into()), None),
+            |k| Some(if k == "user.name" { "Config" } else { "config@example.com" }.into()),
+        )
+        .is_err());
+        assert!(identitas_berlaku(
+            None,
+            None,
+            None,
+            (None, Some("dari@config.id".into())),
+            tanpa_config,
+        )
+        .is_err());
         // telanjang terurai di posisinya, duplikat dengan
         // eksplisit yang sama jadi satu urutan pertama
         assert_eq!(
@@ -4085,6 +4386,155 @@ mod tests {
         );
         // telanjang tanpa identitas berlaku gagal
         assert!(validasi_signoff(&[None], None).is_err());
+    }
+
+    #[test]
+    fn config_validasi() {
+        let mentah = |daftar: &[&str]| {
+            daftar.iter().map(|s| s.to_string()).collect::<Vec<_>>()
+        };
+        // tanpa flag: kosong, JSON {}
+        assert_eq!(validasi_config(&[]).unwrap(), Vec::new());
+        assert_eq!(config_json(&[]), "{}");
+        // terurut kunci, section/kunci huruf kecil,
+        // subsection dipertahankan, nilai boleh berisi =
+        let hasil = validasi_config(&mentah(&[
+            "user.name=Nama Kamu",
+            "Pull.Rebase=true",
+            "branch.Feature/X.remote=origin",
+            "hiji.catatan=a=b",
+        ]))
+        .unwrap();
+        assert_eq!(
+            hasil,
+            vec![
+                ("branch.Feature/X.remote".to_string(), "origin".to_string()),
+                ("hiji.catatan".to_string(), "a=b".to_string()),
+                ("pull.rebase".to_string(), "true".to_string()),
+                ("user.name".to_string(), "Nama Kamu".to_string()),
+            ]
+        );
+        assert_eq!(
+            config_json(&hasil),
+            "{\"branch.Feature/X.remote\":\"origin\",\"hiji.catatan\":\"a=b\",\"pull.rebase\":\"true\",\"user.name\":\"Nama Kamu\"}"
+        );
+        assert_eq!(config_nilai(&hasil, "user.name"), Some("Nama Kamu"));
+        assert_eq!(config_nilai(&hasil, "user.email"), None);
+        // duplikat tidak peka kapitalisasi section/kunci:
+        // terakhir menang, satu entri saja
+        assert_eq!(
+            validasi_config(&mentah(&["user.name=Pertama", "User.NAME=Terakhir"]))
+                .unwrap(),
+            vec![("user.name".to_string(), "Terakhir".to_string())]
+        );
+        // subsection peka kapitalisasi seperti git
+        assert_eq!(
+            validasi_config(&mentah(&[
+                "branch.Fitur.remote=origin",
+                "branch.fitur.remote=upstream",
+            ]))
+            .unwrap()
+            .len(),
+            2
+        );
+        // nilai kosong dan tab sah
+        assert!(validasi_config(&mentah(&["pull.rebase=", "user.name=A\tB"])).is_ok());
+        // batas persis: 32 entri, nilai 1024
+        let tiga_puluh_dua: Vec<String> =
+            (1..=32).map(|i| format!("hiji.k{i}=v")).collect();
+        assert!(validasi_config(&tiga_puluh_dua).is_ok());
+        let mut tiga_puluh_tiga = tiga_puluh_dua.clone();
+        tiga_puluh_tiga.push("hiji.k33=v".to_string());
+        assert!(validasi_config(&tiga_puluh_tiga).is_err());
+        assert!(validasi_config(&mentah(&[&format!("user.name={}", "x".repeat(1024))])).is_ok());
+        assert!(validasi_config(&mentah(&[&format!("user.name={}", "x".repeat(1025))])).is_err());
+        // kunci berbahaya kontrak + sekelas, kapitalisasi
+        // apa pun, subsection apa pun
+        for berbahaya in [
+            "core.fsmonitor=perintah",
+            "Core.Pager=less",
+            "core.sshCommand=ssh -i kunci",
+            "core.gitProxy=proxy",
+            "core.hooksPath=/tmp/hooks",
+            "core.askPass=perintah",
+            "core.editor=perintah",
+            "core.attributesFile=/tmp/attr",
+            "core.alternateObjectDirectories=/tmp/obj",
+            "core.alternateRefsCommand=perintah",
+            "core.bare=true",
+            "core.worktree=/tmp/lain",
+            "credential.helper=store",
+            "credential.https://contoh.id.helper=store",
+            "protocol.allow=always",
+            "protocol.ext.allow=always",
+            "include.path=/tmp/lain.gitconfig",
+            "includeIf.gitdir:/tmp/.path=/tmp/lain.gitconfig",
+            "diff.kustom.command=perintah",
+            "diff.kustom.textconv=perintah",
+            "diff.external=perintah",
+            "merge.kustom.driver=perintah %O %A %B",
+            "filter.lfs.clean=perintah",
+            "filter.lfs.smudge=perintah",
+            "filter.lfs.process=perintah",
+            "alias.st=status",
+            "ALIAS.ci=commit",
+            "pager.log=less",
+            "extensions.objectFormat=sha256",
+            "remote.origin.url=https://contoh.id/repo.git",
+            "remote.origin.pushurl=https://contoh.id/repo.git",
+            "remote.origin.proxy=perintah",
+            "url.https://contoh.id/.insteadOf=gh:",
+            "submodule.lib.url=https://contoh.id/lib.git",
+            "submodule.lib.update=!perintah",
+            "http.proxy=http://proxy.contoh.id:8080",
+            "https.proxy=http://proxy.contoh.id:8080",
+            "http.sslVerify=false",
+            "http.extraHeader=Authorization: rahasia",
+            "gpg.program=perintah",
+            "gpg.ssh.program=perintah",
+            "gpg.ssh.defaultKeyCommand=perintah",
+            "interactive.diffFilter=perintah",
+            "sequence.editor=perintah",
+            "difftool.vimdiff.cmd=perintah",
+            "mergetool.vimdiff.cmd=perintah",
+            "init.templateDir=/tmp/template",
+            "uploadpack.packObjectsHook=perintah",
+            "trace2.eventTarget=/tmp/trace",
+            "browser.firefox.cmd=perintah",
+            "man.viewer.cmd=perintah",
+            "web.browser=perintah",
+            "sendemail.smtpServer=/usr/sbin/sendmail",
+            "imap.tunnel=perintah",
+        ] {
+            assert!(
+                validasi_config(&mentah(&[berbahaya])).is_err(),
+                "{berbahaya}"
+            );
+        }
+        // kunci rusak / bentuk rusak
+        for rusak in [
+            "",
+            "tanpa-sama-dengan",
+            "user=tanpa-titik",
+            "=nilai",
+            ".name=Nama",
+            "user.=Nama",
+            "user..name=Nama",
+            "user_name.x=v",
+            "user.na_me=v",
+            "user.1name=v",
+            "-user.name=v",
+            "user na.me=v",
+            "user.name=Nama\nBaru",
+            "user.name=Nama\rBaru",
+            "user.name=kontrol\u{7}bel",
+            "branch.sub\nline.remote=origin",
+        ] {
+            assert!(validasi_config(&mentah(&[rusak])).is_err(), "{rusak:?}");
+        }
+        assert!(validasi_config(&mentah(&[&format!("{}.k=v", "s".repeat(512))])).is_err());
+        // satu berbahaya di antara yang sah menggagalkan semua
+        assert!(validasi_config(&mentah(&["user.name=Nama", "alias.st=status"])).is_err());
     }
 
     #[test]

@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.27.0" ] || gagal "version bukan hiji 0.27.0"
+[ "$("$BIN" --version)" = "hiji 0.28.0" ] || gagal "version bukan hiji 0.28.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -1582,5 +1582,186 @@ grep -q '"code":"invalid_log"' "$TMP/out40n.json" \
 "$BIN" --verify --strict "$TMP/hasil-log" "$TMP/repo-ramai" "$TMP/repo-b" --json \
   > "$TMP/out40p.json" || gagal "verify strict hasil berlog harusnya lolos"
 grep -q '"ok":true' "$TMP/out40p.json" || gagal "verify hasil berlog ok bukan true"
+
+# 41. --config: config lokal terpasang sesudah gabungan
+# (kontrak kepala Aegir), berulang + bentuk =, duplikat
+# terakhir menang, JSON config terurut / {} tanpa flag,
+# dry-run tidak menulis, kunci berbahaya dan kunci rusak
+# invalid_config sebelum menulis, bareng verify ditolak,
+# flag eksplisit menang, signoff telanjang dari --config.
+grep -q -- "--config" "$TMP/help.txt" || gagal "help tidak menyebut --config"
+# dry-run: JSON config terurut kunci, tidak menulis apa pun
+"$BIN" --output "$TMP/hasil-config" "$TMP/repo-a" "$TMP/repo-b" \
+  --config user.name="Nama Kamu" --config=pull.rebase=true \
+  --config init.defaultBranch=main --dry-run --json \
+  > "$TMP/out41.json" || gagal "dry-run --config harusnya lolos"
+grep -q '"config":{"init.defaultbranch":"main","pull.rebase":"true","user.name":"Nama Kamu"}' \
+  "$TMP/out41.json" || gagal "dry-run --config JSON config tidak terurut/persis"
+[ ! -e "$TMP/hasil-config" ] || gagal "dry-run --config menulis output"
+"$BIN" --output "$TMP/hasil-config" "$TMP/repo-a" "$TMP/repo-b" \
+  --config user.name="Nama Kamu" --dry-run > "$TMP/out41.txt" \
+  || gagal "dry-run teks --config harusnya lolos"
+grep -q "config: user.name=Nama Kamu" "$TMP/out41.txt" \
+  || gagal "dry-run teks tidak menyebut config"
+[ ! -e "$TMP/hasil-config" ] || gagal "dry-run teks --config menulis output"
+# gabung: config terbaca git config, JSON sama seperti dry-run
+"$BIN" --output "$TMP/hasil-config" "$TMP/repo-a" "$TMP/repo-b" \
+  --config user.name="Nama Kamu" --config=user.email=nama@contoh.id \
+  --config pull.rebase=true --config init.defaultBranch=main \
+  --author "Penulis <penulis@contoh.id>" \
+  --committer "Penggabung <penggabung@contoh.id>" --json \
+  > "$TMP/out41b.json" || gagal "gabung --config harusnya lolos"
+grep -q '"config":{"init.defaultbranch":"main","pull.rebase":"true","user.email":"nama@contoh.id","user.name":"Nama Kamu"}' \
+  "$TMP/out41b.json" || gagal "gabung --config JSON config tidak terurut/persis"
+[ "$(git -C "$TMP/hasil-config" config --get user.name)" = "Nama Kamu" ] \
+  || gagal "config user.name tidak terpasang terbaca git"
+[ "$(git -C "$TMP/hasil-config" config --get user.email)" = "nama@contoh.id" ] \
+  || gagal "config user.email tidak terpasang terbaca git"
+[ "$(git -C "$TMP/hasil-config" config --get pull.rebase)" = "true" ] \
+  || gagal "config pull.rebase tidak terpasang terbaca git"
+[ "$(git -C "$TMP/hasil-config" config --get init.defaultbranch)" = "main" ] \
+  || gagal "config init.defaultbranch tidak terpasang terbaca git"
+# flag eksplisit menang: config user.name tidak mengubah
+# author/committer commit gabungan
+[ "$(git -C "$TMP/hasil-config" log -1 --format='%an <%ae>')" = "Penulis <penulis@contoh.id>" ] \
+  || gagal "--config mengubah author commit gabungan"
+[ "$(git -C "$TMP/hasil-config" log -1 --format='%cn <%ce>')" = "Penggabung <penggabung@contoh.id>" ] \
+  || gagal "--config mengubah committer commit gabungan"
+# tanpa flag: config {} di dry-run dan gabung, perilaku lama
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-config" \
+  --dry-run --json > "$TMP/out41c.json" \
+  || gagal "dry-run tanpa --config harusnya lolos"
+grep -q '"config":{}' "$TMP/out41c.json" \
+  || gagal "tanpa flag config dry-run bukan {}"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-config" --json \
+  > "$TMP/out41d.json" || gagal "gabung tanpa --config harusnya lolos"
+grep -q '"config":{}' "$TMP/out41d.json" \
+  || gagal "tanpa flag config gabung bukan {}"
+# duplikat kunci tidak peka kapitalisasi: terakhir menang,
+# JSON satu entri hasil akhir saja
+"$BIN" --output "$TMP/hasil-config-dobel" "$TMP/repo-a" "$TMP/repo-b" \
+  --config user.name=Pertama --config User.NAME=Terakhir --json \
+  > "$TMP/out41e.json" || gagal "gabung --config duplikat harusnya lolos"
+grep -q '"config":{"user.name":"Terakhir"}' "$TMP/out41e.json" \
+  || gagal "duplikat --config JSON bukan hasil akhir saja"
+[ "$(git -C "$TMP/hasil-config-dobel" config --get user.name)" = "Terakhir" ] \
+  || gagal "duplikat --config terakhir tidak menang di repo"
+# signoff telanjang dari --config: tanpa flag committer
+# dan tanpa environment identitas, pasangan --config dipakai
+env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+  "$BIN" --output "$TMP/hasil-config-signoff" "$TMP/repo-a" "$TMP/repo-b" \
+  --config user.name="Dari Config" --config user.email=dari@config.id \
+  --signoff --json > "$TMP/out41f.json" \
+  || gagal "signoff telanjang dari --config harusnya lolos"
+git -C "$TMP/hasil-config-signoff" log -1 --format=%B \
+  | grep -qx "Signed-off-by: Dari Config <dari@config.id>" \
+  || gagal "signoff dari --config tidak tertulis"
+# environment identitas menang lawan --config
+"$BIN" --output "$TMP/hasil-config-signoff-env" "$TMP/repo-a" "$TMP/repo-b" \
+  --config user.name="Dari Config" --config user.email=dari@config.id \
+  --signoff --json > "$TMP/out41g.json" \
+  || gagal "signoff environment lawan --config harusnya lolos"
+git -C "$TMP/hasil-config-signoff-env" log -1 --format=%B \
+  | grep -qx "Signed-off-by: Tes <tes@contoh.id>" \
+  || gagal "environment tidak menang lawan --config buat signoff"
+# flag committer menang lawan --config
+env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+  "$BIN" --output "$TMP/hasil-config-signoff-flag" "$TMP/repo-a" "$TMP/repo-b" \
+  --committer "Flag <flag@contoh.id>" \
+  --config user.name="Dari Config" --config user.email=dari@config.id \
+  --signoff --json > "$TMP/out41h.json" \
+  || gagal "signoff flag committer lawan --config harusnya lolos"
+git -C "$TMP/hasil-config-signoff-flag" log -1 --format=%B \
+  | grep -qx "Signed-off-by: Flag <flag@contoh.id>" \
+  || gagal "flag committer tidak menang lawan --config buat signoff"
+# --config sebagian + signoff telanjang: gagal sepasang
+# utuh invalid_signoff, output tidak dibuat
+env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+  "$BIN" --output "$TMP/hasil-config-signoff-sebagian" \
+  "$TMP/repo-a" "$TMP/repo-b" \
+  --config user.name="Dari Config" --signoff --json \
+  > "$TMP/out41i.json" 2>/dev/null \
+  && gagal "--config sebagian + signoff telanjang harusnya gagal"
+grep -q '"code":"invalid_signoff"' "$TMP/out41i.json" \
+  || gagal "--config sebagian signoff tidak berkode invalid_signoff"
+[ ! -e "$TMP/hasil-config-signoff-sebagian" ] \
+  || gagal "--config sebagian signoff menulis output"
+# kunci berbahaya: ditolak invalid_config, output tidak
+# dibuat, output lama tidak disentuh
+mkdir -p "$TMP/hasil-config-buruk" && echo "jangan hilang" > "$TMP/hasil-config-buruk/lama.txt"
+for buruk41 in \
+  "alias.st=status" "core.hooksPath=/tmp/hooks" "Core.Pager=less" \
+  "core.fsmonitor=perintah" "core.sshCommand=ssh" \
+  "credential.helper=store" \
+  "credential.https://contoh.id.helper=store" \
+  "include.path=/tmp/lain.gitconfig" \
+  "includeIf.gitdir:/tmp/.path=/tmp/lain.gitconfig" \
+  "protocol.ext.allow=always" "diff.kustom.command=perintah" \
+  "diff.kustom.textconv=perintah" "merge.kustom.driver=perintah" \
+  "filter.lfs.clean=perintah" "filter.lfs.smudge=perintah" \
+  "filter.lfs.process=perintah" \
+  "remote.origin.url=https://contoh.id/repo.git" \
+  "url.https://contoh.id/.insteadOf=gh:" "extensions.objectFormat=sha256" \
+  "core.alternateObjectDirectories=/tmp/obj" "http.sslVerify=false"
+do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-config-buruk" --json \
+    --config "$buruk41" > "$TMP/out41j.json" 2>/dev/null \
+    && gagal "--config '$buruk41' harusnya gagal"
+  grep -q '"code":"invalid_config"' "$TMP/out41j.json" \
+    || gagal "--config '$buruk41' tidak berkode invalid_config"
+  [ "$(cat "$TMP/hasil-config-buruk/lama.txt")" = "jangan hilang" ] \
+    || gagal "--config '$buruk41' mengubah output lama"
+  [ ! -e "$TMP/hasil-config-buruk/.git" ] \
+    || gagal "--config '$buruk41' menulis repo"
+done
+# kunci rusak / bentuk rusak: invalid_config, tanpa output
+for rusak41 in \
+  "tanpa-sama-dengan" "user=tanpa-titik" "=nilai" ".name=Nama" \
+  "user.=Nama" "user..name=Nama" "user.na_me=Nama" "user.1name=Nama"
+do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-config-rusak" --json \
+    --config "$rusak41" > "$TMP/out41k.json" 2>/dev/null \
+    && gagal "--config '$rusak41' harusnya gagal"
+  grep -q '"code":"invalid_config"' "$TMP/out41k.json" \
+    || gagal "--config '$rusak41' tidak berkode invalid_config"
+  [ ! -e "$TMP/hasil-config-rusak" ] \
+    || gagal "--config '$rusak41' menulis output"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-config-rusak" --json \
+  --config "$(printf 'user.name=Nama\nBaru')" \
+  > "$TMP/out41l.json" 2>/dev/null \
+  && gagal "--config nilai newline harusnya gagal"
+grep -q '"code":"invalid_config"' "$TMP/out41l.json" \
+  || gagal "--config nilai newline tidak berkode invalid_config"
+[ ! -e "$TMP/hasil-config-rusak" ] || gagal "--config nilai newline menulis output"
+# batas: 33 entri dan nilai 1025 karakter ditolak
+ARGS41=""
+for i41 in $(seq 1 33); do ARGS41="$ARGS41 --config hiji.k$i41=v"; done
+# shellcheck disable=SC2086
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-config-rusak" --json \
+  $ARGS41 > "$TMP/out41m.json" 2>/dev/null \
+  && gagal "--config 33 entri harusnya gagal"
+grep -q '"code":"invalid_config"' "$TMP/out41m.json" \
+  || gagal "--config 33 entri tidak berkode invalid_config"
+[ ! -e "$TMP/hasil-config-rusak" ] || gagal "--config 33 entri menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-config-rusak" --json \
+  --config "user.name=$(printf 'x%.0s' $(seq 1 1025))" \
+  > "$TMP/out41n.json" 2>/dev/null \
+  && gagal "--config nilai 1025 harusnya gagal"
+grep -q '"code":"invalid_config"' "$TMP/out41n.json" \
+  || gagal "--config nilai 1025 tidak berkode invalid_config"
+[ ! -e "$TMP/hasil-config-rusak" ] || gagal "--config nilai 1025 menulis output"
+# bareng --verify: ditolak invalid_config sebelum
+# memeriksa output yang tidak ada
+"$BIN" --verify "$TMP/hasil-tidak-ada41" "$TMP/repo-a" "$TMP/repo-b" \
+  --config user.name=Nama --json > "$TMP/out41o.json" 2>/dev/null \
+  && gagal "--config bareng --verify harusnya gagal"
+grep -q '"code":"invalid_config"' "$TMP/out41o.json" \
+  || gagal "--config bareng verify tidak ditolak invalid_config sebelum memeriksa"
+# verify hasil ber-config lolos seperti biasa
+"$BIN" --verify "$TMP/hasil-config" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out41p.json" || gagal "verify hasil ber-config harusnya lolos"
+grep -q '"ok":true' "$TMP/out41p.json" || gagal "verify hasil ber-config ok bukan true"
+
 
 echo "SEMUA TES LULUS"
