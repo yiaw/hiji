@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.18.0" ] || gagal "version bukan hiji 0.18.0"
+[ "$("$BIN" --version)" = "hiji 0.19.0" ] || gagal "version bukan hiji 0.19.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -810,5 +810,56 @@ grep -q '"code":"invalid_strict"' "$TMP/out31e.json" \
 grep -q '"strict":true' "$TMP/out31f.json" || gagal "kegagalan awal strict tidak menyebut strict true"
 grep -q '"code":"output_missing"' "$TMP/out31f.json" \
   || gagal "kegagalan awal strict tidak berkode output_missing"
+
+# 32. --origin: remote origin tercatat tanpa fetch/push,
+# URL rusak dan origin sama sumber ditolak sebelum menulis
+# (kontrak Aegir, kasus Kratos/Vor)
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-origin" \
+  --dry-run --json --origin https://example.invalid/org/merged.git \
+  > "$TMP/out32.json" || gagal "dry-run --origin harusnya lolos"
+grep -q '"origin":"https://example.invalid/org/merged.git"' "$TMP/out32.json" \
+  || gagal "dry-run json tidak menampilkan origin"
+[ ! -e "$TMP/hasil-origin" ] || gagal "dry-run --origin menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-origin" \
+  --json --origin=git@example.invalid:org/merged.git \
+  > "$TMP/out32b.json" || gagal "gabung --origin url tidak terjangkau harusnya lolos tanpa jaringan"
+grep -q '"origin":"git@example.invalid:org/merged.git"' "$TMP/out32b.json" \
+  || gagal "gabung json tidak menampilkan origin"
+[ "$(git -C "$TMP/hasil-origin" remote get-url origin)" = "git@example.invalid:org/merged.git" ] \
+  || gagal "remote origin hasil gabungan tidak tercatat persis"
+[ -z "$(git -C "$TMP/hasil-origin" for-each-ref refs/remotes)" ] \
+  || gagal "--origin tidak boleh fetch (ref remote-tracking harus kosong)"
+"$BIN" --verify "$TMP/hasil-origin" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out32c.json" || gagal "verify hasil ber-origin harusnya lolos"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-origin" \
+  --dry-run --json > "$TMP/out32d.json" \
+  || gagal "dry-run tanpa --origin harusnya lolos"
+grep -q '"origin":null' "$TMP/out32d.json" \
+  || gagal "tanpa flag origin bukan null"
+for buruk in "" "-https://example.invalid/x.git" \
+  "https://pengguna:sandi@example.invalid/x.git" \
+  "ext::sh -c sesuatu" "ftp://example.invalid/x.git"; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-origin-buruk" \
+    --json --origin="$buruk" > "$TMP/out32e.json" 2>/dev/null \
+    && gagal "--origin rusak harusnya gagal: $buruk"
+  grep -q '"code":"invalid_origin"' "$TMP/out32e.json" \
+    || gagal "--origin rusak tidak berkode invalid_origin: $buruk"
+  [ ! -e "$TMP/hasil-origin-buruk" ] || gagal "--origin rusak menulis output: $buruk"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-origin-buruk" \
+  --json --origin "$TMP/repo-a" > "$TMP/out32f.json" 2>/dev/null \
+  && gagal "--origin sama sumber harusnya gagal"
+grep -q '"code":"invalid_origin"' "$TMP/out32f.json" \
+  || gagal "--origin sama sumber tidak berkode invalid_origin"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-origin-buruk" \
+  --origin https://example.invalid/a.git \
+  --origin https://example.invalid/b.git > /dev/null 2>&1 \
+  && gagal "--origin berulang harusnya ditolak"
+"$BIN" --verify "$TMP/hasil-origin" "$TMP/repo-a" "$TMP/repo-b" \
+  --origin https://example.invalid/x.git --json \
+  > "$TMP/out32g.json" 2>/dev/null \
+  && gagal "--origin bareng --verify harusnya gagal"
+grep -q '"code":"invalid_origin"' "$TMP/out32g.json" \
+  || gagal "--origin bareng verify tidak berkode invalid_origin"
 
 echo "SEMUA TES LULUS"

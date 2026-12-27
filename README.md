@@ -302,6 +302,36 @@ works with `--dry-run` and the merge itself, not with `--verify`
 `--verify` does not require any particular branch name, so a merge
 that landed on `develop` verifies exactly like one on `main`.
 
+## Record the origin remote
+
+Pass `--origin <url>` to record where the merged repository will
+live, so the manual `git remote add origin` step disappears:
+
+```bash
+hiji ./repo-a ./repo-b --output ./merged --origin https://github.com/org/merged.git --json
+hiji ./repo-a ./repo-b --output ./merged --origin git@github.com:org/merged.git --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+git -C ./merged push -u origin main
+```
+
+Hiji only writes the remote into the new repository's config. It
+does not fetch, does not push, and does not touch the network for
+the origin, so an unreachable URL still merges fine; pushing stays
+your explicit step. Accepted forms are `https://`, `ssh://`,
+`git://`, and `file://` URLs, the scp-like `git@host:path` form,
+and local paths. An empty value, whitespace or control characters,
+a leading dash, an unsupported scheme or transport helper such as
+`ext::`, an embedded password in the URL userinfo (the origin is
+stored in the repository config, so secrets must not ride along),
+or an origin identical to one of the sources is refused with
+failure code `invalid_origin` in `--json` output before anything
+is written. Give the flag once. In `--json` output the dry-run
+plan and the merge result carry an `origin` field with the URL, or
+`null` without the flag, and the text push hint names the recorded
+origin. `--origin` works with `--dry-run` and the merge itself, not
+with `--verify` (refused with `invalid_origin` before anything is
+checked); verifying a merge that has an origin works as usual.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and

@@ -47,10 +47,14 @@ struct Args {
     /// Nama branch hasil gabungan (--output-branch); None
     /// berarti bawaan main. Flag berulang ditolak parse.
     output_branch: Option<String>,
+    /// Remote origin hasil gabungan (--origin); dipasang
+    /// sebagai config saja, tanpa fetch dan tanpa push.
+    /// Flag berulang ditolak parse.
+    origin: Option<String>,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--output-branch <branch>] [--origin <url>] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -61,6 +65,7 @@ fn usage() -> &'static str {
   -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one. Without a value it uses the committer identity in effect (--committer, else GIT_COMMITTER_NAME/EMAIL, else git config user.name/user.email); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
   --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
   --output-branch <branch>  Name of the branch that receives the merged result (default: main; not with --verify)
+  --origin <url>         Record this URL as the merged repository's origin remote, without fetching or pushing (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -85,6 +90,7 @@ fn parse_args() -> Result<Args, String> {
     let mut gpg_sign: Option<Option<String>> = None;
     let mut gpg_sign_off = false;
     let mut output_branch: Option<String> = None;
+    let mut origin: Option<String> = None;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -207,6 +213,18 @@ fn parse_args() -> Result<Args, String> {
                 }
                 output_branch = Some(s["--output-branch=".len()..].to_string());
             }
+            "--origin" => {
+                if origin.is_some() {
+                    return Err("waduh, --origin cuma boleh disebut sekali".to_string());
+                }
+                origin = Some(it.next().ok_or("waduh, --origin butuh url repo tujuan")?);
+            }
+            s if s.starts_with("--origin=") => {
+                if origin.is_some() {
+                    return Err("waduh, --origin cuma boleh disebut sekali".to_string());
+                }
+                origin = Some(s["--origin=".len()..].to_string());
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -296,6 +314,7 @@ fn parse_args() -> Result<Args, String> {
         gpg_sign,
         gpg_sign_off,
         output_branch,
+        origin,
     })
 }
 
@@ -318,6 +337,59 @@ fn gpg_sign_json(args: &Args) -> String {
 /// nama efektif ini, bukan null).
 fn output_branch_efektif(args: &Args) -> &str {
     args.output_branch.as_deref().unwrap_or("main")
+}
+
+
+fn origin_json(args: &Args) -> String {
+    args.origin
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Validasi URL --origin (kontrak Aegir, kasus Kratos/Vor
+/// 27 Des 11.01) sebelum apa pun ditulis: kosong, spasi atau
+/// karakter kontrol, lebih dari 2048, dan awalan strip
+/// ditolak. Skema yang diterima https, ssh, git, file,
+/// bentuk scp git@host:path, dan path lokal. Transport
+/// helper seperti ext:: ditolak karena bisa menjalankan
+/// perintah. Kata sandi tertanam di userinfo URL ditolak:
+/// origin tersimpan di config repo, rahasia tidak boleh
+/// ikut tersimpan atau tercetak. Semua pelanggaran kode
+/// invalid_origin, output tidak dibuat.
+fn validasi_origin(url: &str) -> Result<(), String> {
+    let rusak = |alasan: &str| Err(format!("waduh, --origin {alasan}"));
+    if url.is_empty() {
+        return rusak("tidak boleh kosong");
+    }
+    if url.chars().count() > 2048 {
+        return rusak("kepanjangan, maks 2048 karakter");
+    }
+    if url.starts_with('-') {
+        return rusak("tidak boleh diawali strip");
+    }
+    if url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return rusak("tidak boleh berisi spasi atau karakter kontrol");
+    }
+    if let Some((skema, sisa)) = url.split_once("://") {
+        if !matches!(skema, "https" | "ssh" | "git" | "file") {
+            return rusak("skemanya tidak didukung, pakai https, ssh, git, file, bentuk git@host:path, atau path lokal");
+        }
+        let authority = sisa.split('/').next().unwrap_or("");
+        if authority.is_empty() && skema != "file" {
+            return rusak("hostnya kosong");
+        }
+        if let Some((userinfo, _host)) = authority.rsplit_once('@') {
+            if userinfo.contains(':') {
+                return rusak("tidak boleh berisi kata sandi tertanam, origin tersimpan di config repo");
+            }
+        }
+        return Ok(());
+    }
+    if url.contains("::") {
+        return rusak("transport helper seperti ext:: tidak didukung");
+    }
+    Ok(())
 }
 
 /// Validasi nama branch hasil setara git check-ref-format
@@ -1063,6 +1135,12 @@ fn kerjakan(
 
     git(&["update-ref", "HEAD", &commit_gabung], Some(output))?;
     git(&["reset", "--quiet", "--hard", "HEAD"], Some(output))?;
+    // --origin hanya mencatat remote di config: tidak fetch,
+    // tidak push, tidak menyentuh jaringan sama sekali, jadi
+    // URL yang belum terjangkau tetap lolos gabung (Aegir).
+    if let Some(origin) = &args.origin {
+        git(&["remote", "add", "origin", origin], Some(output))?;
+    }
 
     if args.json {
         let sumber_json: Vec<String> = args
@@ -1085,9 +1163,10 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"merge_commit\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
+            origin_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -1134,13 +1213,23 @@ fn kerjakan(
             )
         })
         .collect();
+    let petunjuk = match &args.origin {
+        Some(origin) => format!(
+            "origin sudah tercatat sebagai {origin}, tanpa fetch dan tanpa push. kalau mau push sendiri:\ncd {}\ngit push -u origin {}",
+            output.display(),
+            output_branch_efektif(args)
+        ),
+        None => format!(
+            "kalau mau push sendiri:\ncd {}\ngit remote add origin <url-repo-baru>\ngit push -u origin {}",
+            output.display(),
+            output_branch_efektif(args)
+        ),
+    };
     Ok(format!(
-        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log\n\nprogram ini tidak push. kalau mau push sendiri:\ncd {}\ngit remote add origin <url-repo-baru>\ngit push -u origin {}",
+        "beres, repo gabungan jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log\n\nprogram ini tidak push. {petunjuk}",
         output.display(),
         baris.join("\n"),
         &commit_gabung[..8.min(commit_gabung.len())],
-        output.display(),
-        output_branch_efektif(args),
     ))
 }
 
@@ -1391,9 +1480,10 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"gpg_sign\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
+        origin_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -1993,6 +2083,41 @@ fn real_main() -> Result<String, String> {
         }
     }
 
+    // --origin cuma buat gabung/dry-run; bareng --verify
+    // ditolak invalid_origin sebelum memeriksa apa pun
+    // (Aegir), URL rusak dan origin yang sama persis dengan
+    // salah satu sumber juga gagal sebelum menulis (Kratos:
+    // push manual nanti bisa menimpa repo sumber).
+    if let Some(origin) = &args.origin {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_origin",
+                "waduh, --origin cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if let Err(e) = validasi_origin(origin) {
+            return Err(gagal_awal(&args, "invalid_origin", e));
+        }
+        let kunci_origin = origin
+            .trim_end_matches('/')
+            .trim_end_matches(".git")
+            .to_string();
+        for src in &args.sources {
+            let kunci = normalkan_repo(&src.repo)
+                .trim_end_matches('/')
+                .trim_end_matches(".git")
+                .to_string();
+            if kunci == kunci_origin {
+                return Err(gagal_awal(
+                    &args,
+                    "invalid_origin",
+                    "waduh, --origin sama persis dengan salah satu repo sumber, push nanti bisa menimpa sumbernya; pakai url repo tujuan yang beda".to_string(),
+                ));
+            }
+        }
+    }
+
     // Repo yang sama dua kali (termasuk beda bentuk path lokal) ditolak
     // sebelum apa pun ditulis.
     let mut terlihat: Vec<String> = Vec::new();
@@ -2091,6 +2216,10 @@ fn real_main() -> Result<String, String> {
             }
         };
         let branch_baris = format!("\n  output branch: {}", output_branch_efektif(&args));
+        let origin_baris = match &args.origin {
+            Some(o) => format!("\n  origin: {o} (dicatat saja, tanpa fetch/push)"),
+            None => String::new(),
+        };
         let date_baris = match &args.date {
             Some(d) => format!("\n  date   : {d}"),
             None => String::new(),
@@ -2104,7 +2233,7 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -2115,6 +2244,7 @@ fn real_main() -> Result<String, String> {
             committer_date_baris,
             gpg_baris,
             branch_baris,
+            origin_baris,
         ));
     }
 
@@ -2205,7 +2335,7 @@ mod tests {
         baca_trailer, json_escape, nama_default, signoffs_json, trailers_json,
         identitas_berlaku, validasi_identitas, validasi_pesan, validasi_signoff,
         validasi_tanggal,
-        validasi_output_branch, validasi_trailer,
+        validasi_origin, validasi_output_branch, validasi_trailer,
     };
 
     #[test]
@@ -2239,6 +2369,35 @@ mod tests {
         // menyebut trailer di tengah kalimat bukan baris trailer
         assert!(validasi_pesan("catatan soal Hiji-Source: tetap otomatis").is_ok());
         assert!(validasi_pesan(&"x".repeat(10_001)).is_err());
+    }
+
+    #[test]
+    fn origin_validasi() {
+        for sah in [
+            "https://github.com/org/merged.git",
+            "https://pengguna@github.com/org/merged.git",
+            "ssh://git@github.com/org/merged.git",
+            "git@github.com:org/merged.git",
+            "git://github.com/org/merged.git",
+            "file:///tmp/merged.git",
+            "/tmp/merged.git",
+            "../merged.git",
+        ] {
+            assert!(validasi_origin(sah).is_ok(), "{sah}");
+        }
+        for rusak in [
+            "",
+            "-https://github.com/org/merged.git",
+            "https://github.com/org/merged repo.git",
+            "https://pengguna:sandi@github.com/org/merged.git",
+            "ext::sh -c sesuatu",
+            "fd::17",
+            "ftp://github.com/org/merged.git",
+            "https:///org/merged.git",
+        ] {
+            assert!(validasi_origin(rusak).is_err(), "{rusak}");
+        }
+        assert!(validasi_origin(&"x".repeat(2049)).is_err());
     }
 
     #[test]
