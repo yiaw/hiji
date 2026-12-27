@@ -250,10 +250,34 @@ struct Args {
     ref_format_dobel: bool,
     ref_format_spasi: bool,
     ref_format_telanjang: bool,
+    /// Nilai mentah --note "<teks>" berulang (run
+    /// 28 Des 06.01, kontrak kepala Aegir): tiap
+    /// note satu baris jadi paragraf terpisah di
+    /// satu git note pada commit gabungan di
+    /// refs/notes/commits, ditempel sesudah commit
+    /// gabungan sebelum tag, tidak mengubah
+    /// commit/pesan/trailernya. Urutan flag
+    /// dipertahankan. Divalidasi di real_main
+    /// sebelum apa pun diperiksa/ditulis (maks 16
+    /// note, tiap maks 2000 karakter, total maks
+    /// 8000; kosong/spasi saja, karakter kontrol
+    /// termasuk baris baru dan tab, dan baris
+    /// diawali Hiji-Source: ditolak invalid_note,
+    /// sama seperti bareng --verify). Nilai diawali
+    /// strip lewat bentuk spasi dicatat terpisah
+    /// supaya ditolak invalid_note dan diarahkan ke
+    /// bentuk --note=<teks>, pola --description.
+    /// Bareng --bare/--separate-git-dir/
+    /// --no-checkout/--shared/--ref-format/
+    /// --template boleh: notes ref hidup di
+    /// git-dir hasil. Verify hasil ber-note tanpa
+    /// flag ini tetap jalan dan tidak menuntut note.
+    notes: Vec<String>,
+    notes_strip_spasi: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -279,6 +303,7 @@ fn usage() -> &'static str {
   --no-checkout          Create the merged repository without checking out the working tree, like git clone --no-checkout: the output folder contains only .git (or the .git pointer file with --separate-git-dir), HEAD points at the output branch (--output-branch, default main), and the index matches HEAD with its entries marked assume-unchanged, so git status is clean instead of listing every file as deleted. Check the files out later with git checkout . or git restore . inside the output folder, then clear the assume-unchanged marks (git ls-files -z | git update-index -z --no-assume-unchanged --stdin) so later edits are seen again. All companion flags still work: --separate-git-dir, --template, --description, --config, --origin/--remote, and --tag apply in the git directory as usual, and explicit flags still win over template files. Once only and without a value; --no-checkout=<anything>, repeating --no-checkout, and combining it with --bare or --verify are refused with invalid_no_checkout before anything is written. Verify a --no-checkout result without this flag, as usual (not with --verify)
   --shared[=<mode>]      Share the merged repository's git directory permissions, like git init --shared. Bare --shared means group; a value only takes the equals form --shared=<mode>, because a separate value word would be ambiguous with a repository argument. Modes: false, true (= group), umask, group, all, world and everybody (= all), or a four-digit octal starting with 0 such as 0660 (the owner must keep read and write, as git requires; 0000 behaves like umask, as in git). The mode is recorded as core.sharedRepository (group as 1, all as 2, octal as given with execute bits folded away by git, nothing for false/umask) and applied to the git directory only, including a separate git directory and the root of a bare repository: group adds group read/write (and setgid on folders), all also adds other read (execute on folders and executable files), an octal mode is exact, and false/umask keep the usual umask behaviour. Working-tree files are not changed, template files are clamped to the requested mode, and explicit flags still win over template files and over a --config core.sharedRepository entry. On Windows the mode is accepted and recorded, but unix permissions are not applied and no ACL is changed; the summary says so. Once only; repeating it, a separate value word, an unknown mode, and combining it with --verify are refused with invalid_shared before anything is written. Verify a shared result without this flag, as usual; --verify does not check permissions (not with --verify)
   --ref-format=<files|reftable>  Reference storage format of the merged repository, like git init --ref-format: files keeps references as plain files and packed-refs, reftable stores them in git's binary reftable tables (.git/reftable, or reftable/ at the root of a bare repository or in a separate git directory). The value only takes the equals form --ref-format=<files|reftable>, once only; a separate value word would be ambiguous with a repository argument. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --template, --description, --config, --remote, --tag), and the explicit flag wins over template files and --config entries (extensions.* config keys are refused as usual). Reftable needs a recent enough git: when the git on this machine cannot create the requested format, the merge fails with ref_format_failed and the half-made output is cleaned up instead of silently falling back to files, and older git tools may not be able to read a reftable result at all. Repeating it, the bare or separate-word form, any other value (including empty or different capitalization), and combining it with --verify are refused with invalid_ref_format before anything is written. Verify a reftable result without this flag, as usual (not with --verify)
+  --note <text>          Git note attached to the merge commit, repeatable, also --note=<text>; every --note is one line and becomes its own paragraph, in flag order, in a single git note on the merge commit at refs/notes/commits, readable with git notes show in the merged repository, attached after the merge commit and before any tag, without changing the merge commit, its message, or its trailers. Exact duplicate notes collapse to one paragraph, first occurrence kept, and the limits count after that collapse: at most 16 notes, each at most 2000 characters and 8000 characters in total; empty or whitespace-only notes, control characters (including newline and tab, so one --note is always one line), and a note starting with Hiji-Source: are refused. Text starting with a dash uses the --note=<text> form. The note commit follows the merge commit committer identity and date, like --tag. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --ref-format, --template), because the notes ref lives in the resulting git directory. A branch push does not carry the notes ref along: push refs/notes/commits separately when publishing. Refused notes and combining --note with --verify fail with invalid_note before anything is checked or written, and a git notes failure mid-merge fails with note_failed and cleans the half-made output (and separate git directory) up. Verify a result with notes without this flag, as usual; --verify does not check or require notes (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -341,6 +366,8 @@ fn parse_args() -> Result<Args, String> {
     let mut ref_format_dobel = false;
     let mut ref_format_spasi = false;
     let mut ref_format_telanjang = false;
+    let mut notes: Vec<String> = Vec::new();
+    let mut notes_strip_spasi = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -717,6 +744,19 @@ fn parse_args() -> Result<Args, String> {
                     ref_format = Some(v);
                 }
             }
+            "--note" => {
+                let v = it.next().ok_or("waduh, --note butuh teks catatan")?;
+                // Nilai diawali strip lewat bentuk spasi
+                // dicatat, ditolak invalid_note di
+                // real_main: teks begitu pakai bentuk
+                // --note=<teks> supaya tidak tertukar
+                // flag lain, pola --description.
+                if v.starts_with('-') { notes_strip_spasi = true; }
+                notes.push(v);
+            }
+            s if s.starts_with("--note=") => {
+                notes.push(s["--note=".len()..].to_string());
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -847,6 +887,8 @@ fn parse_args() -> Result<Args, String> {
         ref_format_dobel,
         ref_format_spasi,
         ref_format_telanjang,
+        notes,
+        notes_strip_spasi,
     })
 }
 
@@ -2756,6 +2798,73 @@ fn co_authors_json(co_authors: &[String]) -> String {
     format!("[{}]", isi.join(","))
 }
 
+/// Catatan git notes commit gabungan dari --note
+/// berulang (kontrak kepala Aegir 28 Des 06.01):
+/// urutan flag dipertahankan, tiap note satu baris
+/// jadi paragraf terpisah di satu git note.
+/// Maks 16 note, tiap maks 2000 karakter, total
+/// maks 8000 karakter, duplikat persis dilipat
+/// jadi satu paragraf urutan pertama (batas 16
+/// dan total dihitung sesudah dedupe, pola
+/// --co-author). Kosong/spasi saja ditolak,
+/// karakter kontrol termasuk baris baru dan tab
+/// ditolak (satu --note selalu satu baris, jadi
+/// paragrafnya tidak bisa diselundupkan), dan
+/// note diawali Hiji-Source: (variasi huruf dan
+/// spasi awal juga) ditolak supaya tidak menyamar
+/// jadi catatan sumber. Semua pelanggaran ditolak
+/// sebelum apa pun diperiksa/ditulis; pesan error
+/// tidak menggemakan masukan user.
+fn validasi_note(mentah: &[String]) -> Result<Vec<String>, String> {
+    for t in mentah {
+        if t.chars().count() > 2000 {
+            return Err("waduh, --note maks 2000 karakter per note".to_string());
+        }
+        if t.trim().is_empty() {
+            return Err("waduh, --note tidak boleh kosong atau spasi saja".to_string());
+        }
+        if t.chars().any(|c| c.is_control()) {
+            return Err(
+                "waduh, --note satu baris saja: tanpa karakter kontrol, baris baru, atau tab; paragraf berikutnya pakai --note lagi"
+                    .to_string(),
+            );
+        }
+        if t.trim_start().to_ascii_lowercase().starts_with("hiji-source:") {
+            return Err(
+                "waduh, --note tidak boleh diawali Hiji-Source:, trailer itu ditempel hiji otomatis di pesan commit"
+                    .to_string(),
+            );
+        }
+    }
+    // Duplikat persis dilipat jadi satu paragraf,
+    // urutan pertama dipertahankan (masukan core
+    // Artemis/Mani/Tefnut, pola --co-author):
+    // batas 16 note dan total 8000 karakter
+    // dihitung sesudah dedupe, yang benar-benar
+    // menempel di git note.
+    let mut hasil: Vec<String> = Vec::new();
+    for t in mentah {
+        if !hasil.contains(t) {
+            hasil.push(t.clone());
+        }
+    }
+    if hasil.len() > 16 {
+        return Err("waduh, --note maks 16 note".to_string());
+    }
+    if hasil.iter().map(|t| t.chars().count()).sum::<usize>() > 8000 {
+        return Err("waduh, total semua --note kepanjangan, maks 8000 karakter".to_string());
+    }
+    Ok(hasil)
+}
+
+/// Field "notes" JSON dry-run dan gabung: array teks
+/// sesuai urutan flag, [] tanpa flag, sejajar
+/// trailers/signoffs/co_authors.
+fn notes_json(notes: &[String]) -> String {
+    let isi: Vec<String> = notes.iter().map(|v| json_str(v)).collect();
+    format!("[{}]", isi.join(","))
+}
+
 /// Jalankan git, kembalikan stdout. Error berisi stderr git apa adanya.
 fn git(args: &[&str], cwd: Option<&Path>) -> Result<String, String> {
     git_env(args, cwd, &[])
@@ -3230,6 +3339,7 @@ fn kerjakan(
     co_authors: &[String],
     configs: &[(String, String)],
     remotes: &[(String, String)],
+    notes: &[String],
 ) -> Result<String, String> {
     let output = &args.output;
 
@@ -3569,6 +3679,68 @@ fn kerjakan(
             ));
         }
     }
+    // --note: satu git note menempel di commit
+    // gabungan (kontrak kepala Aegir), sesudah
+    // commit gabungan jadi dan sebelum tag, di
+    // refs/notes/commits persis: --ref eksplisit
+    // supaya config/environment notes ref tidak
+    // mengalihkannya diam-diam. Tiap --note satu
+    // -m jadi paragraf terpisah urutan flag.
+    // Commit, pesan, dan trailer gabungan tidak
+    // berubah. Identitas dan tanggal commit note
+    // mengikuti committer commit gabungan yang
+    // benar-benar tercatat, dibaca balik dari
+    // commitnya seperti tagger --tag, jadi
+    // --committer/--date ikut berlaku. Bareng
+    // --bare/--separate-git-dir/--no-checkout/
+    // --shared/--ref-format/--template tetap
+    // jalan: notes ref hidup di git-dir hasil dan
+    // perintah ini jalan dari output seperti
+    // perintah git lain, sebelum template disalin
+    // (hooks template tidak ikut jalan). Gagal di
+    // sini = note_failed dan output (plus git-dir
+    // terpisah) dibersihkan pemanggil, aman diulang.
+    if !notes.is_empty() {
+        let tempel_note = (|| -> Result<(), String> {
+            let committer = git(
+                &["show", "-s", "--format=%cn%x1f%ce%x1f%ct%x1f%ci", &commit_gabung],
+                Some(output),
+            )?;
+            let mut bagian = committer.split('\u{1f}');
+            let (Some(nama_note), Some(email_note), Some(epoch), Some(tanggal)) =
+                (bagian.next(), bagian.next(), bagian.next(), bagian.next())
+            else {
+                return Err("committer commit gabungan tidak terbaca".to_string());
+            };
+            let zona = tanggal.rsplit(' ').next().unwrap_or("+0000");
+            let tanggal_note = format!("@{epoch} {zona}");
+            let mut cmd: Vec<&str> = vec!["notes", "--ref", "refs/notes/commits", "add"];
+            for note in notes {
+                cmd.push("-m");
+                cmd.push(note);
+            }
+            cmd.push(&commit_gabung);
+            git_env_force(
+                &cmd,
+                Some(output),
+                &[
+                    ("GIT_AUTHOR_NAME", nama_note),
+                    ("GIT_AUTHOR_EMAIL", email_note),
+                    ("GIT_AUTHOR_DATE", &tanggal_note),
+                    ("GIT_COMMITTER_NAME", nama_note),
+                    ("GIT_COMMITTER_EMAIL", email_note),
+                    ("GIT_COMMITTER_DATE", &tanggal_note),
+                ],
+            )?;
+            Ok(())
+        })();
+        if let Err(e) = tempel_note {
+            return Err(format!(
+                "waduh, note gabungan gagal ditempel, output setengah jadi dibersihkan, aman diulang: {e}"
+            ));
+        }
+    }
+
     // --tag: tag beranotasi menunjuk commit gabungan
     // (kontrak kepala Aegir). Tagger dan tanggal tag
     // mengikuti committer commit gabungan yang benar-benar
@@ -3767,7 +3939,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -3815,6 +3987,7 @@ fn kerjakan(
             trailers_json(trailers),
             signoffs_json(signoffs),
             co_authors_json(co_authors),
+            notes_json(notes),
             gpg_sign_json(args),
             signing_format_json(args),
             sumber_json.join(",")
@@ -3991,6 +4164,16 @@ fn kerjakan(
     // Baris ref format cuma tampil dengan
     // --ref-format supaya keluaran teks tanpa flag
     // tetap persis lama.
+    // Baris note cuma tampil dengan --note supaya
+    // keluaran teks tanpa flag tetap persis lama.
+    let note_baris = if notes.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n- note: {} catatan git notes menempel di commit gabungan (refs/notes/commits, baca pakai git notes show; push branch tidak ikut membawa notes ref, push refs/notes/commits terpisah)",
+            notes.len()
+        )
+    };
     let ref_format_baris = match &args.ref_format {
         Some(format) => format!(
             "\n- ref format: {format} (penyimpanan ref {}, diteruskan ke git init --ref-format={format})",
@@ -4003,7 +4186,7 @@ fn kerjakan(
         None => String::new(),
     };
     Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}\n\nprogram ini tidak push. {petunjuk}",
         if args.bare { " bare" } else { "" },
         output.display(),
         baris.join("\n"),
@@ -4135,7 +4318,9 @@ fn gagal_awal(args: &Args, kode: &str, pesan: String) -> String {
 /// Kode kegagalan gabung dari pesan errornya, sejajar kode dry-run
 /// buat sebab yang sama.
 fn kode_gagal_gabung(pesan: &str) -> &'static str {
-    if pesan.contains("git init --ref-format=") {
+    if pesan.contains("note gabungan gagal") {
+        "note_failed"
+    } else if pesan.contains("git init --ref-format=") {
         "ref_format_failed"
     } else if pesan.contains("shallow") {
         "shallow_source"
@@ -4174,6 +4359,7 @@ fn dry_run_json(
     co_authors: &[String],
     configs: &[(String, String)],
     remotes: &[(String, String)],
+    notes: &[String],
 ) -> Result<String, String> {
     let output = &args.output;
     if output.exists() && !output.is_dir() {
@@ -4285,7 +4471,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -4332,6 +4518,7 @@ fn dry_run_json(
         trailers_json(trailers),
         signoffs_json(signoffs),
         co_authors_json(co_authors),
+        notes_json(notes),
         gpg_sign_json(args),
         signing_format_json(args),
         sumber_json.join(","),
@@ -4772,6 +4959,39 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+
+    // --note cuma buat gabung/dry-run; bareng
+    // --verify, nilai diawali strip lewat bentuk
+    // spasi, dan semua pelanggaran isi ditolak
+    // invalid_note sebelum memeriksa apa pun,
+    // output dan sumber belum disentuh sama sekali
+    // (kontrak kepala Aegir). Blok ini paling awal
+    // supaya gabungan --verify + --note selalu
+    // berkode invalid_note. Verify hasil ber-note
+    // tanpa flag ini jalan seperti biasa dan tidak
+    // menuntut note apa pun.
+    let notes = if !args.notes.is_empty() || args.notes_strip_spasi {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_note",
+                "waduh, --note cuma buat gabung atau --dry-run, bukan --verify; verify hasil ber-note tanpa --note saja".to_string(),
+            ));
+        }
+        if args.notes_strip_spasi {
+            return Err(gagal_awal(
+                &args,
+                "invalid_note",
+                "waduh, nilai --note diawali strip pakai bentuk --note=<teks>".to_string(),
+            ));
+        }
+        match validasi_note(&args.notes) {
+            Ok(n) => n,
+            Err(e) => return Err(gagal_awal(&args, "invalid_note", e)),
+        }
+    } else {
+        Vec::new()
+    };
 
     // --ref-format cuma buat gabung/dry-run; bareng
     // --verify, berulang, telanjang, bentuk spasi,
@@ -5697,7 +5917,7 @@ fn real_main() -> Result<String, String> {
 
     if args.dry_run {
         if args.json {
-            return dry_run_json(&args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes);
+            return dry_run_json(&args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes);
         }
         let baris: Vec<String> = args
             .sources
@@ -5865,12 +6085,23 @@ fn real_main() -> Result<String, String> {
             ),
             None => String::new(),
         };
+        // Baris notes cuma tampil dengan --note dan
+        // menyebut jumlahnya, supaya teks dry-run
+        // tanpa flag tetap persis lama.
+        let notes_baris = if notes.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "\n  notes: {} catatan git notes akan menempel di commit gabungan (refs/notes/commits, dry-run tidak menulis)",
+                notes.len()
+            )
+        };
         let bare_baris = format!(
             "\n  bare: {}",
             if args.bare { "ya" } else { "tidak" }
         );
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
@@ -5898,6 +6129,7 @@ fn real_main() -> Result<String, String> {
             checkout_baris,
             shared_baris,
             ref_format_baris,
+            notes_baris,
         ));
     }
 
@@ -5944,7 +6176,7 @@ fn real_main() -> Result<String, String> {
         true
     };
 
-    match kerjakan(&args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes) {
+    match kerjakan(&args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes) {
         Ok(ringkasan) => Ok(ringkasan),
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
@@ -6002,7 +6234,7 @@ mod tests {
         subjek_bersih, validasi_log, validasi_config, config_json, config_nilai,
         validasi_description, output_di_dalam_sumber, Source,
         normalisasi_shared, izin_shared, shared_config_git, catatan_shared_windows,
-        ref_format_sah,
+        ref_format_sah, validasi_note, notes_json,
     };
     use std::path::Path;
 
@@ -6996,5 +7228,56 @@ mod tests {
         assert!(catatan.contains("ACL tidak diubah"), "{catatan}");
         assert!(catatan_shared_windows(Some("group"), false).is_none());
         assert!(catatan_shared_windows(None, true).is_none());
+    }
+    #[test]
+    fn note_validasi() {
+        let sah = |daftar: &[&str]| {
+            validasi_note(&daftar.iter().map(|v| v.to_string()).collect::<Vec<_>>())
+        };
+        // Urutan dipertahankan, unicode/emoji/kutip/
+        // backslash dan awalan strip apa adanya.
+        assert_eq!(
+            sah(&["catatan rilis", "dua \u{1f600} \"kutip\" \\ miring", "-penting"]).unwrap(),
+            vec![
+                "catatan rilis".to_string(),
+                "dua \u{1f600} \"kutip\" \\ miring".to_string(),
+                "-penting".to_string(),
+            ]
+        );
+        // Duplikat persis dilipat, urutan pertama.
+        assert_eq!(
+            sah(&["satu", "dua", "satu", "dua"]).unwrap(),
+            vec!["satu".to_string(), "dua".to_string()]
+        );
+        // Batas 16 dan total dihitung sesudah dedupe.
+        let tujuh_belas_sama = vec!["sama".to_string(); 17];
+        assert_eq!(validasi_note(&tujuh_belas_sama).unwrap().len(), 1);
+        let enam_belas: Vec<String> = (0..16).map(|i| format!("note {i}")).collect();
+        assert!(validasi_note(&enam_belas).is_ok());
+        let tujuh_belas: Vec<String> = (0..17).map(|i| format!("note {i}")).collect();
+        assert!(validasi_note(&tujuh_belas).is_err());
+        assert!(sah(&[&"x".repeat(2000)]).is_ok());
+        assert!(sah(&[&"x".repeat(2001)]).is_err());
+        let total_pas: Vec<String> = (0..4).map(|i| format!("{i}{}", "x".repeat(1999))).collect();
+        assert!(validasi_note(&total_pas).is_ok());
+        let total_lewat: Vec<String> = (0..4).map(|i| format!("{i}{}", "x".repeat(2000))).collect();
+        // 4 x 2001 karakter: per note sudah lewat.
+        assert!(validasi_note(&total_lewat).is_err());
+        let total_lewat2: Vec<String> = (0..5).map(|i| format!("{i}{}", "x".repeat(1999))).collect();
+        assert!(validasi_note(&total_lewat2).is_err());
+        for rusak in [
+            "", "   ", "satu\ndua", "tab\tdi tengah", "kontrol\u{7}bel",
+            "Hiji-Source: folder main abc", "  hiji-source: folder main abc",
+            "HIJI-SOURCE: folder main abc",
+        ] {
+            assert!(sah(&[rusak]).is_err(), "{rusak:?}");
+        }
+        // Menyebut Hiji-Source di tengah kalimat sah.
+        assert!(sah(&["catatan soal Hiji-Source: tetap otomatis"]).is_ok());
+        assert_eq!(notes_json(&[]), "[]");
+        assert_eq!(
+            notes_json(&["satu".to_string(), "dua \"x\"".to_string()]),
+            "[\"satu\",\"dua \\\"x\\\"\"]"
+        );
     }
 }

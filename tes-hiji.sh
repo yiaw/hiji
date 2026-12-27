@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.37.0" ] || gagal "version bukan hiji 0.37.0"
+[ "$("$BIN" --version)" = "hiji 0.38.0" ] || gagal "version bukan hiji 0.38.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -3237,5 +3237,159 @@ fi
   || gagal "repo B berubah sesudah tes ref-format"
 grep -q -- "--ref-format" "$TMP/help.txt" \
   || gagal "help tidak menyebut --ref-format"
+
+# 51. --note "<teks>" berulang: tiap note satu baris jadi
+# paragraf terpisah di satu git note pada commit gabungan di
+# refs/notes/commits, ditempel sesudah commit gabungan
+# sebelum tag, commit/pesan/trailer tidak berubah. Duplikat
+# persis dilipat (urutan pertama), batas 16/total 8000
+# dihitung sesudah dedupe. JSON dry-run dan gabung selalu
+# "notes":[...], [] tanpa flag.
+# dry-run JSON + teks menyebut jumlah, tanpa menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-note-dry" \
+  --note "catatan rilis" --note "kedua" --dry-run --json \
+  > "$TMP/out51dry.json" || gagal "dry-run note gagal"
+grep -q '"notes":\["catatan rilis","kedua"\]' "$TMP/out51dry.json" \
+  || gagal "dry-run json notes salah"
+[ ! -e "$TMP/hasil-note-dry" ] || gagal "dry-run note menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-note-dry" \
+  --note "catatan rilis" --note "kedua" --dry-run \
+  > "$TMP/out51dry.txt" || gagal "dry-run note teks gagal"
+grep -q "notes: 2 catatan" "$TMP/out51dry.txt" \
+  || gagal "dry-run teks note tidak menyebut jumlah 2"
+[ ! -e "$TMP/hasil-note-dry" ] || gagal "dry-run note teks menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-note-dry" \
+  --dry-run --json > "$TMP/out51dry2.json" \
+  || gagal "dry-run tanpa note gagal"
+grep -q '"notes":\[\]' "$TMP/out51dry2.json" \
+  || gagal "dry-run json tanpa note bukan []"
+# tunggal, bentuk dua repo + --output (contoh kepala)
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" --output "$TMP/hasil-note" \
+  --note "catatan rilis" --json > "$TMP/out51.json" \
+  || gagal "gabung note tunggal gagal"
+grep -q '"notes":\["catatan rilis"\]' "$TMP/out51.json" \
+  || gagal "json gabung notes tunggal salah"
+[ "$(git -C "$TMP/hasil-note" notes --ref refs/notes/commits show HEAD)" = "catatan rilis" ] \
+  || gagal "git notes show note tunggal tidak persis"
+"$BIN" --verify "$TMP/hasil-note" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+  || gagal "verify hasil ber-note tanpa flag harusnya lolos"
+# berulang bentuk posisi: urutan, dedupe, unicode/kutip/
+# backslash, --note=-penting, paragraf persis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-note-banyak" \
+  --note "satu" --note='dua 😀 "kutip" \ miring' \
+  --note "satu" --note=-penting --tag rilis-note --json \
+  > "$TMP/out51b.json" || gagal "gabung note berulang gagal"
+grep -q '"notes":\["satu","dua 😀 \\"kutip\\" \\\\ miring","-penting"\]' "$TMP/out51b.json" \
+  || gagal "json gabung notes berulang salah"
+HARAP51="$(printf 'satu\n\ndua 😀 "kutip" \\ miring\n\n-penting')"
+[ "$(git -C "$TMP/hasil-note-banyak" notes --ref refs/notes/commits show HEAD)" = "$HARAP51" ] \
+  || gagal "git notes show note berulang tidak persis paragrafnya"
+git -C "$TMP/hasil-note-banyak" rev-parse -q --verify refs/tags/rilis-note > /dev/null \
+  || gagal "tag bareng note tidak ada"
+git -C "$TMP/hasil-note-banyak" log -1 --format=%B | grep -q "^Hiji-Source: repo-a " \
+  || gagal "trailer Hiji-Source hilang bareng note"
+"$BIN" --verify "$TMP/hasil-note-banyak" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+  || gagal "verify hasil note berulang tanpa flag harusnya lolos"
+# ringkasan teks menyebut note
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-note-teks" \
+  --note "catatan teks" > "$TMP/out51teks.txt" \
+  || gagal "gabung note teks gagal"
+grep -q "note: 1 catatan git notes" "$TMP/out51teks.txt" \
+  || gagal "ringkasan note tidak menyebut jumlah"
+# bentuk tidak sah: invalid_note sebelum menulis
+note_buruk51() {
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-note-buruk" \
+    "$@" --json > "$TMP/out51buruk.json" 2>/dev/null \
+    && gagal "note tidak sah [$*] harusnya gagal"
+  grep -q '"code":"invalid_note"' "$TMP/out51buruk.json" \
+    || gagal "note tidak sah [$*] tidak berkode invalid_note"
+  [ ! -e "$TMP/hasil-note-buruk" ] \
+    || gagal "note tidak sah [$*] menulis output"
+}
+note_buruk51 --note ""
+note_buruk51 --note "   "
+note_buruk51 --note "$(printf 'satu\ndua')"
+note_buruk51 --note "$(printf 'tab\tdi tengah')"
+note_buruk51 --note "Hiji-Source: repo-a main abc"
+note_buruk51 --note "  hiji-source: repo-a main abc"
+note_buruk51 --note -penting
+PANJANG51="$(printf 'x%.0s' $(seq 1 2001))"
+note_buruk51 --note "$PANJANG51"
+ARG51=()
+for i51 in $(seq 1 17); do ARG51+=(--note "note $i51"); done
+note_buruk51 "${ARG51[@]}"
+ARG51=()
+for i51 in 1 2 3 4 5; do
+  ARG51+=(--note "$i51$(printf 'x%.0s' $(seq 1 1999))")
+done
+note_buruk51 "${ARG51[@]}"
+# bareng --verify ditolak sebelum memeriksa
+"$BIN" --verify "$TMP/hasil-note" "$TMP/repo-a" "$TMP/repo-b" \
+  --note "catatan" --json > "$TMP/out51v.json" 2>/dev/null \
+  && gagal "verify bareng --note harusnya gagal"
+grep -q '"code":"invalid_note"' "$TMP/out51v.json" \
+  || gagal "verify bareng note tidak berkode invalid_note"
+# bare + note: notes ref di akar repo bare
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-note-bare.git" \
+  --bare --note "catatan bare" --json > "$TMP/out51c.json" \
+  || gagal "gabung bare note gagal"
+[ "$(git -C "$TMP/hasil-note-bare.git" notes --ref refs/notes/commits show HEAD)" = "catatan bare" ] \
+  || gagal "git notes show bare tidak persis"
+"$BIN" --verify "$TMP/hasil-note-bare.git" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+  || gagal "verify bare ber-note tanpa flag harusnya lolos"
+# separate + no-checkout + note: notes ref di git-dir terpisah
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-note-sep" \
+  --separate-git-dir "$TMP/hasil-note-sep.git" --no-checkout \
+  --note "catatan separate" --json > "$TMP/out51d.json" \
+  || gagal "gabung separate no-checkout note gagal"
+[ "$(git -C "$TMP/hasil-note-sep" notes --ref refs/notes/commits show HEAD)" = "catatan separate" ] \
+  || gagal "git notes show separate tidak persis"
+[ "$(ls -A "$TMP/hasil-note-sep")" = ".git" ] \
+  || gagal "folder kerja separate note tidak hanya berkas .git"
+"$BIN" --verify "$TMP/hasil-note-sep" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+  || gagal "verify separate ber-note tanpa flag harusnya lolos"
+# shared + ref-format + template + note sekaligus
+# (ref-format cuma bila git setempat mendukungnya, DUKUNG50)
+mkdir -p "$TMP/template-note/hooks"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/template-note/hooks/pre-commit"
+ARG51=()
+if [ "$DUKUNG50" = "1" ]; then ARG51+=(--ref-format=files); fi
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-note-companion" \
+  --shared=0660 "${ARG51[@]}" \
+  --template "$TMP/template-note" \
+  --note "catatan companion" --json > "$TMP/out51e.json" \
+  || gagal "gabung shared ref-format template note gagal"
+[ -f "$TMP/hasil-note-companion/.git/hooks/pre-commit" ] \
+  || gagal "hook template tidak tersalin bareng note"
+[ "$(git -C "$TMP/hasil-note-companion" notes --ref refs/notes/commits show HEAD)" = "catatan companion" ] \
+  || gagal "git notes show companion tidak persis"
+# gagal tengah git notes: note_failed, output dan git-dir
+# terpisah dibersihkan (git palsu yang gagal khusus notes add)
+mkdir -p "$TMP/git-palsu51"
+GIT_ASLI51="$(command -v git)"
+cat > "$TMP/git-palsu51/git" <<EOF51
+#!/bin/sh
+if [ "\$1" = "notes" ]; then
+  echo "notes sengaja digagalkan tes" >&2
+  exit 1
+fi
+exec "$GIT_ASLI51" "\$@"
+EOF51
+chmod +x "$TMP/git-palsu51/git"
+PATH="$TMP/git-palsu51:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/hasil-note-gagal" \
+  --separate-git-dir "$TMP/hasil-note-gagal.git" \
+  --note "catatan gagal" --json > "$TMP/out51gagal.json" 2>/dev/null \
+  && gagal "git notes gagal harusnya menggagalkan gabungan"
+grep -q '"code":"note_failed"' "$TMP/out51gagal.json" \
+  || gagal "git notes gagal tidak berkode note_failed"
+[ ! -e "$TMP/hasil-note-gagal" ] && [ ! -e "$TMP/hasil-note-gagal.git" ] \
+  || gagal "note gagal output/git-dir terpisah tidak dibersihkan"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes note"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes note"
+grep -q -- "--note" "$TMP/help.txt" \
+  || gagal "help tidak menyebut --note"
 
 echo "SEMUA TES LULUS"

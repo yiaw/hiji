@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.37.0](https://img.shields.io/badge/version-0.37.0-blueviolet)
+![Version: 0.38.0](https://img.shields.io/badge/version-0.38.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1088,6 +1088,64 @@ reftable result without the flag, as usual; `--verify` reads
 the result with the local git, so it needs a git that
 understands reftable for such a result.
 
+## Attach notes to the merge commit
+
+Pass `--note "<text>"` to attach a git note to the merge
+commit. The flag is repeatable, and the equals form works
+too:
+
+```bash
+hiji ./repo-a ./repo-b --output ./merged --note "catatan rilis" --json
+hiji ./repo-a ./repo-b ./merged --note "catatan rilis" --note="kedua"
+```
+
+Every `--note` is one line and becomes its own paragraph, in
+flag order, in a single git note on the merge commit at
+`refs/notes/commits`. Exact duplicate notes collapse to one
+paragraph, keeping the first occurrence. The note is attached
+after the merge commit is created and before any `--tag`, and
+it does not change the merge commit, its message, or its
+trailers. Read it back with git itself:
+
+```bash
+git -C ./merged notes --ref refs/notes/commits show HEAD
+```
+
+The note commit follows the merge commit's committer identity
+and date, like the `--tag` tagger, so `--committer` and
+`--date` apply to it as well. Every companion flag keeps
+working — `--bare`, `--separate-git-dir`, `--no-checkout`,
+`--shared`, `--ref-format`, and `--template` — because the
+notes ref lives in the resulting git directory. A branch push
+does not carry the notes ref along, so push
+`refs/notes/commits` separately when publishing the merged
+repository.
+
+Limits count after exact duplicates collapse: at most 16
+notes, each at most 2000 characters, and 8000 characters in
+total. An empty or whitespace-only note, control characters
+(including newline and tab, so one `--note` is always one
+line; use another `--note` for the next paragraph), and a
+note starting with `Hiji-Source:` (any capitalization, after
+leading spaces) are refused. Unicode, emoji, quotes, and
+backslashes are kept as given, and text starting with a dash
+uses the `--note=<text>` form, for example
+`--note=-penting`.
+
+In `--json` output the dry-run plan and the merge result
+always carry a top-level `notes` field: the array of note
+texts in flag order after duplicate collapse, or `[]` without
+the flag, when no note is attached and the behaviour is
+unchanged. The dry-run text summary names the note count when
+notes are given, without writing anything. Refused notes and
+combining `--note` with `--verify` fail with failure code
+`invalid_note` before anything is checked or written, and a
+git notes failure mid-merge fails with `note_failed` and
+cleans the half-made output (and separate git directory) up
+so the run can be repeated. Verify a result with notes
+without the flag, as usual; `--verify` does not check or
+require notes.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -1195,6 +1253,7 @@ output repository fails verification, because its history is cut.
 - The merged result can be a bare repository with `--bare` (once only, no value): the output folder itself is the bare repository with no working tree, `HEAD` on the output branch, and every companion flag (`--description` at the repository root, `--origin`/`--remote`/`--config`, `--tag`) working as usual; combining it with `--verify`, repeating it, or giving it a value is refused with `invalid_bare`, and a bare result is verified without the flag.
 - The merged result can skip the checkout with `--no-checkout` (once only, no value): the output folder holds only `.git` (or the `.git` pointer file with `--separate-git-dir`), `HEAD` on the output branch, and an index matching `HEAD` with assume-unchanged entries so `git status` is clean; `git checkout .` or `git restore .` fills the working folder later, and companion flags (`--template`, `--description`, `--config`, `--origin`/`--remote`, `--tag`) work as usual. Combining it with `--bare` or `--verify`, repeating it, or giving it a value is refused with `invalid_no_checkout`, and a `--no-checkout` result is verified without the flag.
 - The merged repository can be shared with `--shared[=<mode>]` (bare means `group`; `false`/`true`/`umask`/`group`/`all`/`world`/`everybody` or a four-digit octal such as `0660`, equals form only, once only): `core.sharedRepository` is recorded and the git directory permissions follow the mode exactly as `git init --shared` sets them, including a separate git directory and a bare root, while working-tree files are unchanged and template files are clamped to the mode; on Windows the mode is recorded without applying unix permissions or changing ACLs, and the summary says so. Repeating it, a separate value word, an unknown mode, or combining it with `--verify` is refused with `invalid_shared`, and a shared result is verified without the flag.
+- Notes can be attached to the merge commit with repeatable `--note <text>` (also `--note=<text>`): every note is one line and becomes its own paragraph, in flag order, in a single git note at `refs/notes/commits`, attached after the merge commit and before any tag without changing the commit, message, or trailers, readable with `git notes --ref refs/notes/commits show HEAD`, including with `--bare`, `--separate-git-dir`, `--no-checkout`, `--shared`, `--ref-format`, and `--template`. Exact duplicates collapse to one paragraph (first occurrence kept) and the limits count after that collapse: at most 16 notes, each at most 2000 characters, 8000 in total; empty or whitespace-only notes, control characters including newline and tab, and a note starting with `Hiji-Source:` are refused with `invalid_note`, as is combining `--note` with `--verify`, a mid-merge git notes failure is `note_failed` with the half-made output cleaned up, and a result with notes is verified without the flag.
 - The merged repository's reference storage can be chosen with `--ref-format=<files|reftable>` (equals form only, once only), passed to `git init --ref-format=<value>` exactly as given, including with `--bare`, `--separate-git-dir`, `--no-checkout`, `--shared`, `--template`, `--description`, `--config`, `--remote`, and `--tag`, with the explicit flag winning over template files and `--config` entries. Reftable needs a recent enough git: when the local git cannot create the requested format the merge fails with `ref_format_failed` and the half-made output is cleaned up instead of silently falling back to `files`, and older git tools may not be able to read a reftable result. Repeating it, the bare or separate-word form, any other value, or combining it with `--verify` is refused with `invalid_ref_format`, and a reftable result is verified without the flag.
 
 ## If a source is a shallow clone
@@ -1238,7 +1297,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above.
 
 Example:
 
