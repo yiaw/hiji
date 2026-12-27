@@ -526,6 +526,69 @@ or `null` without the flag; a dry run creates no output.
 `--verify` (refused with `invalid_cleanup` before anything is
 checked); verifying a merge made with `--cleanup` works as usual.
 
+## Summarize source commits in the merge message
+
+Pass `--log` to add a per-source commit summary to the body of the
+merge commit message, the way `git merge --log` records what came
+in. Bare `--log` lists the newest 20 commits of each source;
+`--log=<n>` lists the newest `n` instead:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --log
+hiji --output ./merged ./repo-a ./repo-b --log=5
+```
+
+Only `--log` and `--log=<n>` are supported: a separate number after
+`--log` is read as another repository, so `--log 5` does not set the
+count. The block replaces the plain source list in the message body
+and sits between the message and the trailers, in source order,
+newest commit first:
+
+```
+Merge the two histories
+
+Hiji-Log:
+- repo-a (main, abc1234):
+  - abc1234 newest commit subject
+  - def5678 the one before it
+- gamma (main, empty): tidak ada commit
+
+Hiji-Source: repo-a main abc1234...
+Hiji-Source: gamma main empty
+```
+
+Each source header carries its folder, branch, and short head
+commit. A source with fewer commits than `n` lists them all, with
+no filler. Subjects are cut to at most 120 characters plus an
+ellipsis, control characters become spaces, and every entry stays
+indented by two spaces and `- `, so a subject that looks like a
+trailer cannot inject one. The summary comes from the local commits
+actually merged at each source head; nothing extra is fetched, and a
+dry run writes nothing.
+
+With `--log`, a source that has no commits yet is not a failure: it
+is recorded as `empty` in the block and in its `Hiji-Source:`
+trailer, and contributes no folder and no parent to the merge
+commit. Without `--log` an empty source is refused as before.
+`--verify` understands the `empty` trailer and reports that source
+as status `empty`; if the source gains commits after the merge it
+is reported as moved, and `--verify --strict` fails it with
+`source_moved`.
+
+The count must be a plain number from 1 to 100. Zero, a negative or
+non-numeric value, a count over 100, or giving the flag twice is
+refused with failure code `invalid_log` in `--json` output before
+anything is written. In `--json` output the dry-run plan and the
+merge result carry a `log` field with the count, or `null` without
+the flag; an empty source reports `"commit":null` and
+`"commits":0`. `--log` works with `--dry-run` and the merge itself,
+not with `--verify` (refused with `invalid_log` before anything is
+checked); verifying a merge made with `--log` works as usual.
+`--cleanup` only cleans the message itself: the log block and the
+trailers are appended afterwards and are never removed, and a
+message that becomes empty after cleanup is still refused with
+`invalid_message` — the log block is not a substitute message.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -600,7 +663,9 @@ jq -e '.ok == true and .strict == true' verify.json > /dev/null
 ```
 
 The merge commit records where it came from: one
-`Hiji-Source: <folder> <branch> <head-sha>` trailer per source.
+`Hiji-Source: <folder> <branch> <head-sha>` trailer per source
+(`empty` instead of a head sha for a source merged empty with
+`--log`).
 Verify uses those trailers as its reference, so a source repository
 that moved on after the merge is reported as moved instead of
 failing the check, and a trailer pointing at an object that is not
@@ -624,6 +689,7 @@ output repository fails verification, because its history is cut.
 - The merge commit can be marked with an annotated tag via `--tag <name>`; the tagger, tag date, and tag message follow the merge committer and subject.
 - The merge commit can carry an `encoding` header via `--encoding <name>` (known encoding names only, stored exactly as given, explicit `utf-8` included).
 - The merge commit message can be cleaned up with `--cleanup <mode>` (`default`, `strip`, `whitespace`, `verbatim`, or `scissors`, spelled exactly in lower case); appended trailers are never removed.
+- The merge commit message can carry a `Hiji-Log:` summary of the newest commits per source with `--log` or `--log=<n>` (20 by default, 1 to 100); an empty source is recorded as `empty` instead of failing.
 
 ## If a source is a shallow clone
 

@@ -91,10 +91,20 @@ struct Args {
     /// Berulang dicatat supaya ditolak invalid_cleanup.
     cleanup: Option<String>,
     cleanup_dobel: bool,
+    /// Ringkasan commit per sumber di badan pesan
+    /// (--log / --log=<n>, kontrak kepala Aegir 27 Des
+    /// 19.01): nilai mentah n, --log telanjang disimpan
+    /// "20" (bawaan git merge --log). Bentuk spasi
+    /// --log <n> tidak didukung: angka sesudah --log
+    /// terbaca repo, supaya --log telanjang tetap sah.
+    /// None tanpa flag. Berulang dicatat supaya ditolak
+    /// invalid_log.
+    log: Option<String>,
+    log_dobel: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -111,6 +121,7 @@ fn usage() -> &'static str {
   --tag-message <text>   Custom annotated tag message, requires --tag; also --tag-message=<text>, once only, at most 4096 characters (not with --verify)
   --encoding <name>      Encoding header for the merge commit, like git config i18n.commitEncoding; also --encoding=<name>, once only, stored exactly as given. Known names only: utf-8, utf-16, utf-16le, utf-16be, utf-32, utf-32le, utf-32be, iso-8859-1 to iso-8859-15 (except 12), windows-1250 to windows-1258, shift_jis, euc-jp, iso-2022-jp, gb2312, gbk, gb18030, big5, euc-kr, koi8-r, koi8-u, ascii, us-ascii; case-insensitive and _ counts as - when checking (not with --verify)
   --cleanup <mode>       Clean up the merge commit message, like git commit --cleanup; also --cleanup=<mode>, once only. Modes, exactly in lower case: default and whitespace keep # comment lines, strip removes them, verbatim keeps the message exactly as given, scissors cuts everything from the scissors line down and strips the rest. Trailing spaces and tabs, repeated blank lines, and blank lines at the edges are tidied except in verbatim; trailers hiji appends are never removed (not with --verify)
+  --log[=<n>]            Add a Hiji-Log block to the merge commit message body: the newest <n> commits of each source, newest first, in source order (default 20, from 1 to 100). Only --log and --log=<n> are supported; a separate number after --log is read as a repository. An empty source is recorded as empty instead of failing. The block replaces the source list and sits before the trailers (not with --verify)
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -147,6 +158,8 @@ fn parse_args() -> Result<Args, String> {
     let mut encoding_dobel = false;
     let mut cleanup: Option<String> = None;
     let mut cleanup_dobel = false;
+    let mut log: Option<String> = None;
+    let mut log_dobel = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -355,6 +368,16 @@ fn parse_args() -> Result<Args, String> {
                 let v = s["--cleanup=".len()..].to_string();
                 if cleanup.is_some() { cleanup_dobel = true; } else { cleanup = Some(v); }
             }
+            "--log" => {
+                // Telanjang = 20 per sumber (git merge --log);
+                // token berikutnya tidak ditelan, jadi
+                // --log 5 membaca 5 sebagai repo.
+                if log.is_some() { log_dobel = true; } else { log = Some("20".to_string()); }
+            }
+            s if s.starts_with("--log=") => {
+                let v = s["--log=".len()..].to_string();
+                if log.is_some() { log_dobel = true; } else { log = Some(v); }
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -456,6 +479,8 @@ fn parse_args() -> Result<Args, String> {
         encoding_dobel,
         cleanup,
         cleanup_dobel,
+        log,
+        log_dobel,
     })
 }
 
@@ -593,6 +618,59 @@ fn validasi_cleanup(mode: &str) -> Result<(), String> {
         Ok(())
     } else {
         Err("waduh, --cleanup tidak sah: pakai default, strip, whitespace, verbatim, atau scissors, huruf kecil persis".to_string())
+    }
+}
+
+/// log JSON: angka n efektif, null tanpa flag, sama di
+/// dry-run dan gabung (kontrak Aegir). Usul field
+/// log_entries/invalid_log_count (Nanna) tidak diambil:
+/// kontrak kepala hanya "log".
+fn log_json(args: &Args) -> String {
+    log_efektif(args)
+        .map(|n| n.to_string())
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// n --log efektif sesudah validasi; None tanpa flag.
+fn log_efektif(args: &Args) -> Option<u32> {
+    args.log.as_deref().and_then(|v| validasi_log(v).ok())
+}
+
+/// Validasi nilai --log=<n> (kontrak Aegir + batas
+/// Poseidon): angka polos 1..=100 saja. Nol, negatif,
+/// bukan angka, kosong, dan di atas 100 ditolak
+/// invalid_log sebelum menulis apa pun.
+fn validasi_log(nilai: &str) -> Result<u32, String> {
+    let sah = !nilai.is_empty()
+        && nilai.bytes().all(|b| b.is_ascii_digit())
+        && nilai
+            .parse::<u32>()
+            .map(|n| (1..=100).contains(&n))
+            .unwrap_or(false);
+    if sah {
+        Ok(nilai.parse().expect("nilai --log sudah diperiksa"))
+    } else {
+        Err("waduh, --log tidak sah: pakai --log saja (20 per sumber) atau --log=<n> dengan n angka 1 sampai 100, contoh --log=5; bentuk spasi --log <n> tidak didukung, angka sesudah --log terbaca repo".to_string())
+    }
+}
+
+/// Subjek commit buat blok Hiji-Log: karakter kontrol
+/// diganti spasi, dipotong maks 120 karakter ditambah
+/// elipsis bila lebih, satu baris saja. Selalu ditulis
+/// terindentasi dua spasi + "- " oleh pemanggil,
+/// sehingga subjek mirip trailer tidak bisa menyuntikkan
+/// trailer palsu (kontrak Aegir).
+fn subjek_bersih(subjek: &str) -> String {
+    let bersih: String = subjek
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let bersih = bersih.trim();
+    if bersih.chars().count() > 120 {
+        let potong: String = bersih.chars().take(120).collect();
+        format!("{potong}…")
+    } else {
+        bersih.to_string()
     }
 }
 
@@ -1532,8 +1610,37 @@ fn tentukan_branch(repo: &str, diminta: &Option<String>, label: &str) -> Result<
 
 struct HasilRepo {
     branch: String,
-    commit: String,
+    /// Head sumber; None buat sumber kosong (nol commit)
+    /// yang hanya diterima bareng --log (dan dikenali
+    /// --verify dari trailernya). Tanpa --log sumber
+    /// kosong tetap gagal seperti perilaku lama.
+    commit: Option<String>,
     jumlah_commit: String,
+}
+
+/// Repo tanpa ref sama sekali = kosong, nol commit.
+/// Repo tidak terjangkau bukan kosong: ls-remote gagal
+/// dan jalur error lama yang bicara.
+fn repo_kosong(repo: &str) -> bool {
+    git(&["ls-remote", repo], None)
+        .map(|h| h.trim().is_empty())
+        .unwrap_or(false)
+}
+
+/// Nama branch sumber kosong: yang diminta user, else
+/// branch HEAD lokal bila repo lokal, else main.
+fn branch_kosong(repo: &str, diminta: &Option<String>) -> String {
+    if let Some(b) = diminta {
+        return b.clone();
+    }
+    if Path::new(repo).is_dir() {
+        if let Ok(b) = git(&["symbolic-ref", "--short", "HEAD"], Some(Path::new(repo))) {
+            if !b.trim().is_empty() {
+                return b.trim().to_string();
+            }
+        }
+    }
+    "main".to_string()
 }
 
 /// Fetch satu repo ke ref sementara di output, kembalikan commit head-nya.
@@ -1542,6 +1649,7 @@ fn fetch_repo(
     repo: &str,
     branch_diminta: &Option<String>,
     label: &str,
+    izinkan_kosong: bool,
 ) -> Result<HasilRepo, String> {
     // Sumber lokal shallow riwayatnya kepotong; gabung dari situ
     // tidak bisa membuktikan riwayat utuh, tolak dengan jelas
@@ -1555,6 +1663,24 @@ fn fetch_repo(
             "waduh, repo {label} '{repo}' shallow, riwayatnya kepotong; ambil dulu riwayat penuhnya (git fetch --unshallow) baru gabung"
         ));
     }
+    // Sumber kosong bareng --log (atau saat --verify
+    // memeriksa hasil berlog) bukan kegagalan: dicatat
+    // empty, tanpa folder dan tanpa parent (Aegir).
+    if izinkan_kosong && repo_kosong(repo) {
+        let branch = branch_kosong(repo, branch_diminta);
+        if branch.starts_with('-')
+            || branch.chars().any(|c| c.is_control() || c.is_whitespace())
+        {
+            return Err(format!(
+                "waduh, branch '{branch}' tidak ada di repo {label} '{repo}'"
+            ));
+        }
+        return Ok(HasilRepo {
+            branch,
+            commit: None,
+            jumlah_commit: "0".to_string(),
+        });
+    }
     let branch = tentukan_branch(repo, branch_diminta, label)?;
     let refspec = format!("+refs/heads/{branch}:refs/hiji/{label}");
     git(
@@ -1567,9 +1693,61 @@ fn fetch_repo(
     let jumlah = git(&["rev-list", "--count", &commit], Some(output))?;
     Ok(HasilRepo {
         branch,
-        commit,
+        commit: Some(commit),
         jumlah_commit: jumlah,
     })
+}
+
+/// Blok Hiji-Log badan pesan commit gabungan (kontrak
+/// Aegir): urutan sumber = urutan argumen, commit
+/// terbaru dulu, n per sumber dari commit lokal yang
+/// benar-benar digabung pada sha sumber (sudah terfetch
+/// ke output, bukan fetch diam-diam lain). Sumber
+/// kosong satu baris empty. Commit lebih sedikit dari n
+/// tampil semua tanpa pengisi.
+fn blok_log(
+    output: &Path,
+    nama: &[String],
+    hasil: &[HasilRepo],
+    n: u32,
+) -> Result<String, String> {
+    let mut baris: Vec<String> = vec!["Hiji-Log:".to_string()];
+    for (i, h) in hasil.iter().enumerate() {
+        match &h.commit {
+            None => baris.push(format!(
+                "- {} ({}, empty): tidak ada commit",
+                nama[i], h.branch
+            )),
+            Some(sha) => {
+                let batas = format!("-{n}");
+                let daftar = git(
+                    &["log", &batas, "--format=%h%x1f%s", sha],
+                    Some(output),
+                )?;
+                let mut entri: Vec<(String, String)> = Vec::new();
+                for l in daftar.lines() {
+                    let (pendek, subjek) = l.split_once('\u{1f}').unwrap_or((l, ""));
+                    entri.push((pendek.to_string(), subjek_bersih(subjek)));
+                }
+                let pendek_head = entri
+                    .first()
+                    .map(|(p, _)| p.clone())
+                    .unwrap_or_else(|| sha[..7.min(sha.len())].to_string());
+                baris.push(format!(
+                    "- {} ({}, {}):",
+                    nama[i], h.branch, pendek_head
+                ));
+                for (pendek, subjek) in entri {
+                    if subjek.is_empty() {
+                        baris.push(format!("  - {pendek}"));
+                    } else {
+                        baris.push(format!("  - {pendek} {subjek}"));
+                    }
+                }
+            }
+        }
+    }
+    Ok(baris.join("\n"))
 }
 
 fn kerjakan(
@@ -1588,13 +1766,22 @@ fn kerjakan(
     let mut hasil: Vec<HasilRepo> = Vec::new();
     for (i, src) in args.sources.iter().enumerate() {
         let repo = normalkan_repo(&src.repo);
-        hasil.push(fetch_repo(output, &repo, &src.branch, &format!("{}", i + 1))?);
+        hasil.push(fetch_repo(
+            output,
+            &repo,
+            &src.branch,
+            &format!("{}", i + 1),
+            args.log.is_some(),
+        )?);
     }
 
     // Isi index: tree tiap sumber di bawah foldernya sendiri.
     for (i, h) in hasil.iter().enumerate() {
-        let prefix = format!("--prefix={}/", nama[i]);
-        git(&["read-tree", &prefix, &h.commit], Some(output))?;
+        // Sumber kosong tidak menyumbang folder.
+        if let Some(commit) = &h.commit {
+            let prefix = format!("--prefix={}/", nama[i]);
+            git(&["read-tree", &prefix, commit], Some(output))?;
+        }
     }
 
     let tree = git(&["write-tree"], Some(output))?;
@@ -1616,7 +1803,9 @@ fn kerjakan(
         .map(|i| {
             format!(
                 "Hiji-Source: {} {} {}",
-                nama[i], hasil[i].branch, hasil[i].commit
+                nama[i],
+                hasil[i].branch,
+                hasil[i].commit.as_deref().unwrap_or("empty")
             )
         })
         .collect();
@@ -1644,13 +1833,23 @@ fn kerjakan(
     // ditempel sesudahnya utuh. Pemisah satu baris kosong
     // kecuali verbatim yang sudah berakhir baris kosong
     // dipertahankan persis. Tanpa flag format lama persis.
+    // Urutan badan (Aegir): pesan sesudah cleanup, baris
+    // kosong, blok Hiji-Log (menggantikan daftar sumber
+    // lama), baris kosong, lalu footer trailer kustom,
+    // Co-authored-by, Signed-off-by, Hiji-Source. Blok
+    // ditempel sesudah cleanup, jadi cleanup tidak
+    // pernah menghapus blok log maupun trailer.
+    let badan = match log_efektif(args) {
+        Some(n) => blok_log(output, nama, &hasil, n)?,
+        None => daftar.join("\n"),
+    };
     let pesan = match &args.cleanup {
         Some(mode) => {
             let judul = bersihkan_pesan(&judul, mode);
             let pemisah = if judul.ends_with("\n\n") { "" } else { "\n" };
-            format!("{judul}{pemisah}{}\n\n{}", daftar.join("\n"), footer.join("\n"))
+            format!("{judul}{pemisah}{}\n\n{}", badan, footer.join("\n"))
         }
-        None => format!("{}\n\n{}\n\n{}", judul, daftar.join("\n"), footer.join("\n")),
+        None => format!("{}\n\n{}\n\n{}", judul, badan, footer.join("\n")),
     };
     // Format eksplisit diteruskan ke git supaya config
     // gpg.format lokal tidak menyusup (Hephaestus).
@@ -1673,8 +1872,10 @@ fn kerjakan(
     cmd.push("commit-tree");
     cmd.push(&tree);
     for h in &hasil {
-        cmd.push("-p");
-        cmd.push(&h.commit);
+        if let Some(commit) = &h.commit {
+            cmd.push("-p");
+            cmd.push(commit);
+        }
     }
     // Tanda tangan commit gabungan: -S[keyid] atau
     // --no-gpg-sign yang mengalahkan config commit.gpgsign.
@@ -1827,7 +2028,11 @@ fn kerjakan(
                     json_str(&nama[i]),
                     json_str(&src.repo),
                     json_str(&hasil[i].branch),
-                    json_str(&hasil[i].commit),
+                    hasil[i]
+                        .commit
+                        .as_deref()
+                        .map(json_str)
+                        .unwrap_or_else(|| "null".to_string()),
                     hasil[i]
                         .jumlah_commit
                         .parse::<u64>()
@@ -1837,7 +2042,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -1845,6 +2050,7 @@ fn kerjakan(
                     tag_message_json(args),
                     encoding_json(args),
                     cleanup_json(args),
+                    log_json(args),
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -1890,7 +2096,11 @@ fn kerjakan(
                 src.repo,
                 hasil[i].branch,
                 hasil[i].jumlah_commit,
-                &hasil[i].commit[..8.min(hasil[i].commit.len())]
+                hasil[i]
+                    .commit
+                    .as_deref()
+                    .map(|c| &c[..8.min(c.len())])
+                    .unwrap_or("empty")
             )
         })
         .collect();
@@ -1931,8 +2141,9 @@ fn baca_trailer(pesan: &str) -> Vec<(String, String, String)> {
         };
         let bagian: Vec<&str> = sisa.trim().rsplitn(3, ' ').collect();
         if bagian.len() == 3
-            && bagian[0].len() >= 7
-            && bagian[0].chars().all(|c| c.is_ascii_hexdigit())
+            && (bagian[0] == "empty"
+                || (bagian[0].len() >= 7
+                    && bagian[0].chars().all(|c| c.is_ascii_hexdigit())))
         {
             let folder = bagian[2].trim();
             if folder.is_empty()
@@ -2110,6 +2321,17 @@ fn dry_run_json(
             );
             return Err(json_gagal_dry(output, "shallow_source", &pesan));
         }
+        // Sumber kosong bareng --log: dicatat empty di
+        // rencana, commit null, nol commit, tanpa menulis.
+        if args.log.is_some() && repo_kosong(&repo) {
+            sumber_json.push(format!(
+                "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":null,\"commits\":0}}",
+                json_str(&nama[i]),
+                json_str(&src.repo),
+                json_str(&branch_kosong(&repo, &src.branch))
+            ));
+            continue;
+        }
         let branch = match tentukan_branch(&repo, &src.branch, &label) {
             Ok(b) => b,
             Err(e) => {
@@ -2168,7 +2390,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -2176,6 +2398,7 @@ fn dry_run_json(
                     tag_message_json(args),
                     encoding_json(args),
                     cleanup_json(args),
+                    log_json(args),
         args.message
             .as_deref()
             .map(json_str)
@@ -2266,7 +2489,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     let mut sekarang: Vec<Option<HasilRepo>> = Vec::new();
     for (i, src) in args.sources.iter().enumerate() {
         let repo = normalkan_repo(&src.repo);
-        match fetch_repo(output, &repo, &src.branch, &format!("verify-{}", i + 1)) {
+        match fetch_repo(output, &repo, &src.branch, &format!("verify-{}", i + 1), true) {
             Ok(h) => sekarang.push(Some(h)),
             Err(e) => {
                 gagal.push(("source_unavailable", format!("sumber {} tidak bisa diambil: {e}", src.repo)));
@@ -2281,14 +2504,24 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     let merges = git(&["rev-list", "--merges", &head], Some(output)).unwrap_or_default();
     let mut commit_gabung: Option<String> = None;
     let mut acuan_trailer: Vec<String> = Vec::new();
-    for m in merges.lines() {
-        let pesan = git(&["log", "-1", "--format=%B", m], Some(output)).unwrap_or_default();
-        let trailer = baca_trailer(&pesan);
-        if trailer.len() == nama.len()
-            && trailer.iter().enumerate().all(|(i, t)| t.0 == nama[i])
-        {
-            commit_gabung = Some(m.to_string());
-            acuan_trailer = trailer.into_iter().map(|t| t.2).collect();
+    // Pass pertama commit merge seperti perilaku lama;
+    // pass kedua semua commit, karena gabungan dengan
+    // sumber kosong bisa berparent satu atau nol
+    // sehingga bukan commit merge.
+    let semua = git(&["rev-list", &head], Some(output)).unwrap_or_default();
+    for calon in [merges.lines().collect::<Vec<_>>(), semua.lines().collect()] {
+        for m in calon {
+            let pesan = git(&["log", "-1", "--format=%B", m], Some(output)).unwrap_or_default();
+            let trailer = baca_trailer(&pesan);
+            if trailer.len() == nama.len()
+                && trailer.iter().enumerate().all(|(i, t)| t.0 == nama[i])
+            {
+                commit_gabung = Some(m.to_string());
+                acuan_trailer = trailer.into_iter().map(|t| t.2).collect();
+                break;
+            }
+        }
+        if commit_gabung.is_some() {
             break;
         }
     }
@@ -2322,8 +2555,73 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         let sha = if pakai_trailer {
             acuan_trailer[i].clone()
         } else {
-            h.commit.clone()
+            h.commit.clone().unwrap_or_else(|| "empty".to_string())
         };
+        let bergerak_sumber = pakai_trailer
+            && h.commit.as_deref().unwrap_or("empty") != sha.as_str();
+        let head_sekarang = h
+            .commit
+            .as_deref()
+            .map(|c| &c[..8.min(c.len())])
+            .unwrap_or("empty");
+        // Acuan empty: sumber nol commit saat digabung
+        // bareng --log. Bukan kegagalan; folder memang
+        // tidak ada, riwayat tidak ada yang dijangkau.
+        // Sumber yang sesudahnya terisi = bergerak.
+        if sha == "empty" {
+            let folder_ada =
+                git(&["rev-parse", &format!("{head}:{}", nama[i])], Some(output)).is_ok();
+            let folder_status = if folder_ada { "changed" } else { "empty" };
+            if args.strict && folder_ada {
+                gagal.push((
+                    "folder_changed",
+                    format!("folder {}/ berubah sesudah gabung (strict)", nama[i]),
+                ));
+            }
+            if args.strict && bergerak_sumber {
+                gagal.push((
+                    "source_moved",
+                    format!(
+                        "sumber {} bergerak sejak gabung, head sekarang {} (strict)",
+                        src.repo, head_sekarang
+                    ),
+                ));
+            }
+            let bergerak = if bergerak_sumber {
+                format!(", sumber bergerak sejak gabung (head sekarang {head_sekarang})")
+            } else {
+                String::new()
+            };
+            baris.push(format!(
+                "- {}/ dari {} (branch {}, 0 commit): sumber kosong saat digabung, {}{}",
+                nama[i],
+                src.repo,
+                h.branch,
+                if folder_ada {
+                    "folder ada tapi berubah sesudah gabung"
+                } else {
+                    "folder memang tidak ada"
+                },
+                bergerak
+            ));
+            sumber_json.push(format!(
+                "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":null,\"commits\":0,\"reachable\":true,\"folder_status\":{},\"moved\":{},\"status\":{}}}",
+                json_str(&nama[i]),
+                json_str(&src.repo),
+                json_str(&h.branch),
+                json_str(folder_status),
+                bergerak_sumber,
+                json_str(if folder_status == "empty" && !(args.strict && bergerak_sumber) {
+                    "empty"
+                } else if args.strict && (folder_ada || bergerak_sumber) {
+                    "failed"
+                } else {
+                    "ok"
+                })
+            ));
+            acuan.push(sha);
+            continue;
+        }
         // sha acuan harus benar-benar ada di repo output; trailer
         // yang menunjuk objek tidak dikenal = trailer rusak/palsu.
         if git(&["rev-parse", &format!("{sha}^{{commit}}")], Some(output)).is_err() {
@@ -2341,7 +2639,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
                 json_str(&src.repo),
                 json_str(&h.branch),
                 json_str(&sha),
-                pakai_trailer && h.commit != sha
+                bergerak_sumber
             ));
             acuan.push(sha);
             continue;
@@ -2373,13 +2671,12 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
                 format!("folder {}/ berubah sesudah gabung (strict)", nama[i]),
             ));
         }
-        if args.strict && pakai_trailer && h.commit != sha {
+        if args.strict && bergerak_sumber {
             gagal.push((
                 "source_moved",
                 format!(
                     "sumber {} bergerak sejak gabung, head sekarang {} (strict)",
-                    src.repo,
-                    &h.commit[..8.min(h.commit.len())]
+                    src.repo, head_sekarang
                 ),
             ));
         }
@@ -2391,10 +2688,10 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         }
         let jumlah = git(&["rev-list", "--count", &sha], Some(output))
             .unwrap_or_else(|_| h.jumlah_commit.clone());
-        let bergerak = if pakai_trailer && h.commit != sha {
+        let bergerak = if bergerak_sumber {
             format!(
                 ", sumber bergerak sejak gabung (head sekarang {})",
-                &h.commit[..8.min(h.commit.len())]
+                head_sekarang
             )
         } else {
             String::new()
@@ -2418,11 +2715,11 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             jumlah.parse::<u64>().map(|n| n.to_string()).unwrap_or_else(|_| "null".to_string()),
             terjangkau,
             json_str(folder_status),
-            pakai_trailer && h.commit != sha,
+            bergerak_sumber,
             json_str(if folder_status == "empty" {
                 "empty"
             } else if args.strict
-                && (folder_status == "changed" || (pakai_trailer && h.commit != sha))
+                && (folder_status == "changed" || bergerak_sumber)
             {
                 "failed"
             } else if terjangkau && folder_status != "missing" {
@@ -2445,13 +2742,18 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         let parents = git(&["rev-list", "--parents", "-n", "1", m], Some(output))
             .unwrap_or_default();
         let daftar: Vec<&str> = parents.split_whitespace().skip(1).collect();
-        if daftar.len() == acuan.len() && acuan.iter().all(|h| daftar.contains(&h.as_str())) {
+        let parent_diharapkan = acuan.iter().filter(|a| *a != "empty").count();
+        if daftar.len() == parent_diharapkan
+            && acuan
+                .iter()
+                .all(|h| h == "empty" || daftar.contains(&h.as_str()))
+        {
             ketemu = true;
             merge_sha = Some(m.to_string());
             baris.push(format!(
                 "- commit gabungan {} berparent {} head sumber",
                 &m[..8.min(m.len())],
-                acuan.len()
+                parent_diharapkan
             ));
             break;
         }
@@ -2588,6 +2890,32 @@ fn real_main() -> Result<String, String> {
         if let Some(mode) = &args.cleanup {
             if let Err(e) = validasi_cleanup(mode) {
                 return Err(gagal_awal(&args, "invalid_cleanup", e));
+            }
+        }
+    }
+
+    // --log cuma buat gabung/dry-run; bareng --verify,
+    // berulang, dan n di luar 1..=100 ditolak
+    // invalid_log sebelum memeriksa apa pun, output dan
+    // sumber belum disentuh (kontrak Aegir/Poseidon).
+    if args.log.is_some() || args.log_dobel {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_log",
+                "waduh, --log cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if args.log_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_log",
+                "waduh, --log cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if let Some(nilai) = &args.log {
+            if let Err(e) = validasi_log(nilai) {
+                return Err(gagal_awal(&args, "invalid_log", e));
             }
         }
     }
@@ -3121,6 +3449,10 @@ fn real_main() -> Result<String, String> {
             Some(mode) => format!("\n  cleanup: {mode}"),
             None => String::new(),
         };
+        let log_baris = match log_efektif(&args) {
+            Some(n) => format!("\n  log: {n} newest commits per source in the merge message"),
+            None => String::new(),
+        };
         let origin_baris = match &args.origin {
             Some(o) => format!("\n  origin: {o} (dicatat saja, tanpa fetch/push)"),
             None => String::new(),
@@ -3138,7 +3470,7 @@ fn real_main() -> Result<String, String> {
             None => String::new(),
         };
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             pesan_baris,
@@ -3155,6 +3487,7 @@ fn real_main() -> Result<String, String> {
             tag_message_baris,
             encoding_baris,
             cleanup_baris,
+            log_baris,
         ));
     }
 
@@ -3248,6 +3581,7 @@ mod tests {
         validasi_tanggal,
         validasi_encoding, validasi_origin, validasi_output_branch, validasi_tag, validasi_tag_message, validasi_trailer,
         bersihkan_pesan, validasi_cleanup, GARIS_GUNTING,
+        subjek_bersih, validasi_log,
     };
 
     #[test]
@@ -3751,5 +4085,46 @@ mod tests {
         );
         // telanjang tanpa identitas berlaku gagal
         assert!(validasi_signoff(&[None], None).is_err());
+    }
+
+    #[test]
+    fn log_validasi() {
+        assert_eq!(validasi_log("1").unwrap(), 1);
+        assert_eq!(validasi_log("20").unwrap(), 20);
+        assert_eq!(validasi_log("100").unwrap(), 100);
+        assert_eq!(validasi_log("007").unwrap(), 7);
+        for rusak in ["", "0", "-1", "101", "abc", "5.0", "+5", " 5", "5 ", "99999999999999999999"] {
+            assert!(validasi_log(rusak).is_err(), "{rusak}");
+        }
+    }
+
+    #[test]
+    fn subjek_log_bersih() {
+        assert_eq!(subjek_bersih("judul biasa"), "judul biasa");
+        // kontrol jadi spasi, satu baris
+        assert_eq!(subjek_bersih("judul\u{7}bel\ttab"), "judul bel tab");
+        // persis 120 tidak dipotong, 121 dipotong + elipsis
+        assert_eq!(subjek_bersih(&"x".repeat(120)), "x".repeat(120));
+        assert_eq!(
+            subjek_bersih(&"x".repeat(121)),
+            format!("{}…", "x".repeat(120))
+        );
+        // trailer palsu tetap teks subjek, indentasi pemanggil yang menjaga
+        assert_eq!(
+            subjek_bersih("Hiji-Source: palsu main abc1234"),
+            "Hiji-Source: palsu main abc1234"
+        );
+    }
+
+    #[test]
+    fn trailer_sumber_kosong() {
+        let pesan = "judul\n\nHiji-Log:\n- gamma (main, empty): tidak ada commit\n\nHiji-Source: repo-a main abc1234def\nHiji-Source: gamma main empty";
+        assert_eq!(
+            baca_trailer(pesan),
+            vec![
+                ("repo-a".to_string(), "main".to_string(), "abc1234def".to_string()),
+                ("gamma".to_string(), "main".to_string(), "empty".to_string()),
+            ]
+        );
     }
 }

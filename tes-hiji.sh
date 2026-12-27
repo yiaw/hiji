@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.26.0" ] || gagal "version bukan hiji 0.26.0"
+[ "$("$BIN" --version)" = "hiji 0.27.0" ] || gagal "version bukan hiji 0.27.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -1390,5 +1390,197 @@ grep -q '"code":"invalid_cleanup"' "$TMP/out39q.json" \
 # verify hasil ber-cleanup lolos seperti biasa
 "$BIN" --verify "$TMP/hasil-cleanup" "$TMP/repo-a" "$TMP/repo-b" --json \
   > "$TMP/out39r.json" || gagal "verify hasil ber-cleanup harusnya lolos"
+
+# 40. --log: blok Hiji-Log ringkasan commit per sumber di
+# badan pesan (kontrak kepala Aegir), --log telanjang 20
+# per sumber, --log=<n> 1..=100, bentuk spasi tidak
+# didukung, sumber kosong satu baris empty bukan
+# kegagalan, subjek panjang/kontrol/trailer palsu aman,
+# invalid_log sebelum menulis, JSON log angka/null,
+# cleanup strip tidak menghapus blok, verify lolos.
+grep -q -- "--log" "$TMP/help.txt" || gagal "help tidak menyebut --log"
+mkdir -p "$TMP/repo-ramai" && cd "$TMP/repo-ramai" && git init -q -b main \
+  && echo ramai > isi.txt && git add . && git commit -qm "commit ramai 1"
+for i40 in $(seq 2 25); do
+  git -C "$TMP/repo-ramai" commit -q --allow-empty -m "commit ramai $i40"
+done
+# dry-run --log: log 20 di JSON, tidak menulis
+"$BIN" --output "$TMP/hasil-log" "$TMP/repo-ramai" "$TMP/repo-b" \
+  --log --dry-run --json > "$TMP/out40.json" \
+  || gagal "dry-run --log harusnya lolos"
+grep -q '"log":20' "$TMP/out40.json" || gagal "dry-run --log JSON bukan 20"
+[ ! -e "$TMP/hasil-log" ] || gagal "dry-run --log menulis output"
+"$BIN" --output "$TMP/hasil-log" "$TMP/repo-ramai" "$TMP/repo-b" \
+  --log --dry-run > "$TMP/out40.txt" || gagal "dry-run teks --log harusnya lolos"
+grep -q "log: 20" "$TMP/out40.txt" || gagal "dry-run teks tidak menyebut log 20"
+[ ! -e "$TMP/hasil-log" ] || gagal "dry-run teks --log menulis output"
+# gabung --log bawaan: repo 25 commit terpotong 20, terbaru
+# dulu, urutan sumber = urutan argumen, blok sebelum trailer
+"$BIN" --output "$TMP/hasil-log" "$TMP/repo-ramai" "$TMP/repo-b" \
+  --log --json > "$TMP/out40b.json" || gagal "gabung --log harusnya lolos"
+grep -q '"log":20' "$TMP/out40b.json" || gagal "gabung --log JSON bukan 20"
+git -C "$TMP/hasil-log" cat-file commit HEAD > "$TMP/commit40.txt"
+python3 - "$TMP/commit40.txt" <<'PYEOF' || gagal "isi blok Hiji-Log bawaan salah"
+import re, sys
+body = open(sys.argv[1]).read().split("\n\n", 1)[1]
+lines = body.splitlines()
+assert lines[0].startswith("Hiji: gabung repo "), lines[0]
+assert lines[1] == "" and lines[2] == "Hiji-Log:", lines[:3]
+assert re.fullmatch(r"- repo-ramai \(main, [0-9a-f]+\):", lines[3]), lines[3]
+ramai = lines[4:24]
+assert len(ramai) == 20, ramai
+for j, line in enumerate(ramai):
+    assert re.fullmatch(r"  - [0-9a-f]+ commit ramai %d" % (25 - j), line), line
+assert re.fullmatch(r"- repo-b \(main, [0-9a-f]+\):", lines[24]), lines[24]
+assert re.fullmatch(r"  - [0-9a-f]+ commit kedua repo-b", lines[25]), lines[25]
+assert re.fullmatch(r"  - [0-9a-f]+ commit repo-b", lines[26]), lines[26]
+assert lines[27] == "", lines[27]
+assert lines[28].startswith("Hiji-Source: repo-ramai main "), lines[28]
+assert lines[29].startswith("Hiji-Source: repo-b main "), lines[29]
+assert "commit ramai 5" not in body, body
+PYEOF
+# --log=2: dua per sumber
+"$BIN" --output "$TMP/hasil-log2" "$TMP/repo-ramai" "$TMP/repo-b" \
+  --log=2 --json > "$TMP/out40c.json" || gagal "gabung --log=2 harusnya lolos"
+grep -q '"log":2' "$TMP/out40c.json" || gagal "gabung --log=2 JSON bukan 2"
+git -C "$TMP/hasil-log2" log -1 --format=%B > "$TMP/body40c.txt"
+[ "$(grep -c '^  - ' "$TMP/body40c.txt")" -eq 4 ] \
+  || gagal "--log=2 jumlah entri bukan 4"
+grep -q "commit ramai 25" "$TMP/body40c.txt" || gagal "--log=2 kehilangan commit terbaru"
+grep -q "commit ramai 23" "$TMP/body40c.txt" && gagal "--log=2 memuat commit ketiga"
+# tanpa flag: log null, badan lama persis tanpa blok
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-log" --dry-run --json \
+  > "$TMP/out40d.json" || gagal "dry-run tanpa --log harusnya lolos"
+grep -q '"log":null' "$TMP/out40d.json" || gagal "tanpa flag log dry-run bukan null"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-log" --json \
+  > "$TMP/out40e.json" || gagal "gabung tanpa --log harusnya lolos"
+grep -q '"log":null' "$TMP/out40e.json" || gagal "tanpa flag log gabung bukan null"
+git -C "$TMP/hasil-tanpa-log" log -1 --format=%B | grep -q "Hiji-Log:" \
+  && gagal "tanpa --log badan memuat blok Hiji-Log"
+git -C "$TMP/hasil-tanpa-log" log -1 --format=%B | grep -q "^repo-a: " \
+  || gagal "tanpa --log daftar sumber lama hilang"
+# sumber kosong bareng --log: satu baris empty, bukan gagal,
+# tanpa folder, parent hanya sumber berisi, verify lolos
+mkdir -p "$TMP/gamma" && git -C "$TMP/gamma" init -q -b main
+"$BIN" --output "$TMP/hasil-log-kosong" "$TMP/repo-a" "$TMP/gamma" \
+  --log=3 --json > "$TMP/out40f.json" \
+  || gagal "gabung --log sumber kosong harusnya lolos"
+grep -q '"log":3' "$TMP/out40f.json" || gagal "gabung sumber kosong log JSON bukan 3"
+grep -q '"folder":"gamma","repo":"[^"]*","branch":"main","commit":null,"commits":0' \
+  "$TMP/out40f.json" || gagal "sumber kosong JSON commit bukan null/0"
+git -C "$TMP/hasil-log-kosong" log -1 --format=%B \
+  | grep -qx -- "- gamma (main, empty): tidak ada commit" \
+  || gagal "baris empty sumber kosong salah"
+[ ! -e "$TMP/hasil-log-kosong/gamma" ] || gagal "sumber kosong menyumbang folder"
+[ "$(git -C "$TMP/hasil-log-kosong" cat-file -p HEAD | grep -c '^parent ')" -eq 1 ] \
+  || gagal "parent gabungan sumber kosong bukan 1"
+"$BIN" --verify "$TMP/hasil-log-kosong" "$TMP/repo-a" "$TMP/gamma" --json \
+  > "$TMP/out40g.json" || gagal "verify hasil --log sumber kosong harusnya lolos"
+grep -q '"folder_status":"empty","moved":false,"status":"empty"' "$TMP/out40g.json" \
+  || gagal "verify sumber kosong status bukan empty"
+"$BIN" --verify --strict "$TMP/hasil-log-kosong" "$TMP/repo-a" "$TMP/gamma" \
+  > /dev/null || gagal "verify strict sumber kosong harusnya lolos"
+# tanpa --log sumber kosong tetap gagal seperti perilaku lama
+"$BIN" "$TMP/repo-a" "$TMP/gamma" "$TMP/hasil-kosong-tanpa-log" \
+  > /dev/null 2>&1 && gagal "sumber kosong tanpa --log harusnya gagal"
+[ ! -e "$TMP/hasil-kosong-tanpa-log" ] \
+  || gagal "sumber kosong tanpa --log meninggalkan output"
+# subjek panjang/kontrol/trailer palsu: terpotong 120 +
+# elipsis, kontrol jadi spasi, selalu terindentasi
+mkdir -p "$TMP/repo-subjek" && cd "$TMP/repo-subjek" && git init -q -b main \
+  && echo subjek > isi.txt && git add . \
+  && git commit -qm "$(printf 'x%.0s' $(seq 1 150))" \
+  && git commit -q --allow-empty -m "$(printf 'judul\a bel\t tab')" \
+  && git commit -q --allow-empty -m "Hiji-Source: palsu main abc1234" \
+  && git commit -q --allow-empty -m "# bukan komentar"
+"$BIN" --output "$TMP/hasil-log-subjek" "$TMP/repo-subjek" "$TMP/repo-b" \
+  --log=10 --json > "$TMP/out40h.json" \
+  || gagal "gabung --log subjek aneh harusnya lolos"
+git -C "$TMP/hasil-log-subjek" cat-file commit HEAD > "$TMP/commit40h.txt"
+python3 - "$TMP/commit40h.txt" <<'PYEOF' || gagal "subjek blok Hiji-Log tidak aman"
+import re, sys
+body = open(sys.argv[1], encoding="utf-8").read().split("\n\n", 1)[1]
+assert "\x07" not in body and "\t" not in body, repr(body)
+lines = body.splitlines()
+assert any(re.fullmatch(r"  - [0-9a-f]+ # bukan komentar", l) for l in lines), lines
+assert any(re.fullmatch(r"  - [0-9a-f]+ Hiji-Source: palsu main abc1234", l) for l in lines), lines
+assert not any(l.startswith("Hiji-Source: palsu") for l in lines), lines
+assert any(re.fullmatch(r"  - [0-9a-f]+ judul\s+bel\s+tab", l) for l in lines), lines
+panjang = [l for l in lines if "xxx" in l]
+assert len(panjang) == 1, panjang
+subjek = re.fullmatch(r"  - [0-9a-f]+ (.*)", panjang[0]).group(1)
+assert subjek == "x" * 120 + "…", repr(subjek)
+PYEOF
+# cleanup strip tidak menghapus blok log/trailer; urutan
+# pesan -> blok -> trailer kustom -> co-author -> signoff
+# -> Hiji-Source; subjek # di blok ikut utuh
+"$BIN" --output "$TMP/hasil-log-cleanup" "$TMP/repo-subjek" "$TMP/repo-b" \
+  --log=10 --cleanup strip \
+  --message "$(printf '# komentar pesan\njudul log strip\n')" \
+  --trailer "Rilis=0.27.0" --co-author "Kawan <kawan@contoh.id>" \
+  --signoff="Penanda <penanda@contoh.id>" --json \
+  > "$TMP/out40i.json" || gagal "gabung --log --cleanup strip harusnya lolos"
+grep -q '"log":10' "$TMP/out40i.json" || gagal "gabung log+cleanup JSON log bukan 10"
+git -C "$TMP/hasil-log-cleanup" cat-file commit HEAD > "$TMP/commit40i.txt"
+python3 - "$TMP/commit40i.txt" <<'PYEOF' || gagal "urutan pesan --log+cleanup salah"
+import sys
+body = open(sys.argv[1], encoding="utf-8").read().split("\n\n", 1)[1]
+assert "komentar pesan" not in body, body
+assert body.startswith("judul log strip\n\nHiji-Log:\n- repo-subjek (main, "), body
+assert "# bukan komentar" in body, body
+urutan = ["Hiji-Log:", "Rilis: 0.27.0", "Co-authored-by: Kawan <kawan@contoh.id>",
+          "Signed-off-by: Penanda <penanda@contoh.id>", "Hiji-Source: repo-subjek main "]
+posisi = [body.index(u) for u in urutan]
+assert posisi == sorted(posisi), (urutan, posisi)
+assert "\n\nRilis: 0.27.0\n" in body, body
+PYEOF
+# pesan kosong sesudah cleanup bareng --log: invalid_message
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-log-pesan-kosong" --json \
+  --log --cleanup strip --message "$(printf '# satu\n# dua\n')" \
+  > "$TMP/out40j.json" 2>/dev/null \
+  && gagal "pesan kosong sesudah strip bareng --log harusnya gagal"
+grep -q '"code":"invalid_message"' "$TMP/out40j.json" \
+  || gagal "pesan kosong bareng --log tidak berkode invalid_message"
+[ ! -e "$TMP/hasil-log-pesan-kosong" ] \
+  || gagal "pesan kosong bareng --log menulis output"
+# invalid_log: 0/negatif/bukan angka/>100/kosong/berulang/
+# bareng verify, semua sebelum menulis apa pun
+mkdir -p "$TMP/hasil-log-buruk" && echo "jangan hilang" > "$TMP/hasil-log-buruk/lama.txt"
+for buruk40 in "--log=0" "--log=-1" "--log=abc" "--log=101" "--log="; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-log-buruk" --json \
+    "$buruk40" > "$TMP/out40k.json" 2>/dev/null \
+    && gagal "'$buruk40' harusnya gagal"
+  grep -q '"code":"invalid_log"' "$TMP/out40k.json" \
+    || gagal "'$buruk40' tidak berkode invalid_log"
+  [ "$(cat "$TMP/hasil-log-buruk/lama.txt")" = "jangan hilang" ] \
+    || gagal "'$buruk40' mengubah output lama"
+  [ ! -e "$TMP/hasil-log-buruk/.git" ] || gagal "'$buruk40' menulis repo"
+done
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-log-buruk2" --json \
+  --log --log=2 > "$TMP/out40l.json" 2>/dev/null \
+  && gagal "--log berulang harusnya gagal"
+grep -q '"code":"invalid_log"' "$TMP/out40l.json" \
+  || gagal "--log berulang tidak berkode invalid_log"
+[ ! -e "$TMP/hasil-log-buruk2" ] || gagal "--log berulang menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-log-buruk2" --json \
+  --log=2 --log > "$TMP/out40m.json" 2>/dev/null \
+  && gagal "--log=2 --log berulang harusnya gagal"
+grep -q '"code":"invalid_log"' "$TMP/out40m.json" \
+  || gagal "--log=2 --log tidak berkode invalid_log"
+[ ! -e "$TMP/hasil-log-buruk2" ] || gagal "--log berulang kedua menulis output"
+"$BIN" --verify "$TMP/hasil-tidak-ada40" "$TMP/repo-a" "$TMP/repo-b" \
+  --log --json > "$TMP/out40n.json" 2>/dev/null \
+  && gagal "--log bareng --verify harusnya gagal"
+grep -q '"code":"invalid_log"' "$TMP/out40n.json" \
+  || gagal "--log bareng verify tidak ditolak invalid_log sebelum memeriksa"
+# bentuk spasi: angka sesudah --log terbaca repo, gagal wajar
+"$BIN" --output "$TMP/hasil-log-spasi" "$TMP/repo-a" "$TMP/repo-b" \
+  --log 5 --json > "$TMP/out40o.json" 2>/dev/null \
+  && gagal "--log 5 bentuk spasi harusnya gagal, 5 terbaca repo"
+[ ! -e "$TMP/hasil-log-spasi" ] || gagal "--log bentuk spasi meninggalkan output"
+# verify hasil berlog biasa lolos, termasuk strict
+"$BIN" --verify --strict "$TMP/hasil-log" "$TMP/repo-ramai" "$TMP/repo-b" --json \
+  > "$TMP/out40p.json" || gagal "verify strict hasil berlog harusnya lolos"
+grep -q '"ok":true' "$TMP/out40p.json" || gagal "verify hasil berlog ok bukan true"
 
 echo "SEMUA TES LULUS"
