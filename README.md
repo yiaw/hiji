@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.38.0](https://img.shields.io/badge/version-0.38.0-blueviolet)
+![Version: 0.39.0](https://img.shields.io/badge/version-0.39.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -62,7 +62,8 @@ hiji ./repo-a ./repo-b ./merged --message "Merge repo-a and repo-b for the relea
 The source list and the `Hiji-Source:` trailers are still appended
 automatically after your message, so `--verify` keeps working exactly
 the same; a custom subject is never a verification failure. An empty
-message, or a message containing a line that starts with
+message (unless `--allow-empty-message` permits it, see below), or a
+message containing a line that starts with
 `Hiji-Source:`, is refused before anything is written (failure code
 `invalid_message` with `--json`), because the trailers are hiji's own
 record and a copied one would blur which is real. `--message` works
@@ -91,8 +92,50 @@ rules as `--message` apply. `--message-file` cannot be combined with
 `--message` or `--verify`, and `-` (stdin) is not supported; a missing
 file, a folder, invalid UTF-8, or an empty file is refused before
 anything is written (failure code `invalid_message_file` with
-`--json`). In `--json` output `message` holds the effective text and
+`--json`), unless `--allow-empty-message` permits the empty file as
+described below. In `--json` output `message` holds the effective text and
 `message_file` the path exactly as given (`null` without the flag).
+
+## Allow an empty merge message
+
+Pass `--allow-empty-message` to permit an empty merge commit message,
+like `git commit --allow-empty-message`:
+
+```bash
+hiji ./repo-a ./repo-b --output ./merged --message "" --allow-empty-message --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
+The flag only permits emptiness; it never forces it. With the flag, an
+empty or whitespace-only `--message`, an empty or whitespace-only
+`--message-file`, and a message that becomes empty after `--cleanup`
+(such as comment lines only under `--cleanup strip`) are accepted
+instead of refused. Without `--message` and without `--message-file`
+the default message is used exactly as before, and a non-empty message
+is unchanged. When the message is empty, the merge commit message
+holds only the automatic blocks and trailers hiji appends: the
+`Hiji-Log:` block when `--log` is given, custom `--trailer` lines,
+`Co-authored-by:`, `Signed-off-by:`, and the `Hiji-Source:` trailers.
+The plain source list is not added, so the subject does not quietly
+become the first source line.
+
+Without the flag the old behavior is exact: an empty or whitespace-only
+message is refused with failure code `invalid_message` before anything
+is written. A fake `Hiji-Source:` line and control characters other
+than newline and tab are still refused with `invalid_message` even
+with the flag, and a missing or unreadable `--message-file` keeps its
+usual `invalid_message_file` failure. Giving the flag a value
+(`--allow-empty-message=true`), repeating it, or combining it with
+`--verify` is refused with failure code `invalid_allow_empty_message`
+before anything is written. In `--json` output the dry-run plan and
+the merge result carry an `allow_empty_message` boolean (`false`
+without the flag), and `message` stays a string or `null` as before:
+`""` for an allowed empty message, `null` when neither `--message`
+nor `--message-file` was given, and the text itself when non-empty.
+`--allow-empty-message` works with `--dry-run` and the merge itself,
+not with `--verify`; verifying an empty-message result works as usual
+without the flag, as long as the trailers, folders, merge commit, and
+object integrity check out.
 
 ## Merge commit author
 
@@ -567,7 +610,8 @@ comment line. Without the flag the message handling is unchanged.
 
 A message that becomes empty after cleanup, such as a message of
 comment lines only under `strip`, is refused with failure code
-`invalid_message` before anything is written. An empty or unknown
+`invalid_message` before anything is written, unless
+`--allow-empty-message` permits it. An empty or unknown
 mode, a mode not in lower case, or giving the flag twice is
 refused with failure code `invalid_cleanup` in `--json` output
 before anything is written. In `--json` output the dry-run plan
@@ -638,7 +682,9 @@ checked); verifying a merge made with `--log` works as usual.
 `--cleanup` only cleans the message itself: the log block and the
 trailers are appended afterwards and are never removed, and a
 message that becomes empty after cleanup is still refused with
-`invalid_message` — the log block is not a substitute message.
+`invalid_message` unless `--allow-empty-message` permits it, in
+which case the log block and trailers are what remains — the log
+block is not a substitute message on its own.
 
 ## Set config in the merged repository
 
@@ -1246,6 +1292,7 @@ output repository fails verification, because its history is cut.
 - The merge commit can be marked with an annotated tag via `--tag <name>`; the tagger, tag date, and tag message follow the merge committer and subject.
 - The merge commit can carry an `encoding` header via `--encoding <name>` (known encoding names only, stored exactly as given, explicit `utf-8` included).
 - The merge commit message can be cleaned up with `--cleanup <mode>` (`default`, `strip`, `whitespace`, `verbatim`, or `scissors`, spelled exactly in lower case); appended trailers are never removed.
+- An empty merge commit message can be allowed with `--allow-empty-message` (once only, no value): an empty or whitespace-only `--message` or `--message-file`, and a message that becomes empty after `--cleanup`, are accepted and the commit then holds only the automatic blocks and trailers (the `Hiji-Log:` block with `--log`, custom trailers, `Co-authored-by:`, `Signed-off-by:`, and `Hiji-Source:`; the plain source list is not added), while without `--message`/`--message-file` the default message is used exactly as before. A fake `Hiji-Source:` line and control characters are still refused with `invalid_message`, a missing or unreadable `--message-file` keeps `invalid_message_file`, and a valued, repeated, or `--verify` combination is refused with `invalid_allow_empty_message` before anything is written; an empty-message result is verified without the flag.
 - The merge commit message can carry a `Hiji-Log:` summary of the newest commits per source with `--log` or `--log=<n>` (20 by default, 1 to 100); an empty source is recorded as `empty` instead of failing.
 - Local config entries can be set in the merged repository with repeatable `--config key=value` (at most 32, written after the merge commit so explicit flags still win); keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused with `invalid_config`.
 - Extra named remotes can be recorded in the merged repository with repeatable `--remote <name=url>` (also `--remote=<name=url>`), config only and without fetching or pushing; duplicate names (case-insensitive, including `--remote origin=...` together with `--origin`) are refused with `duplicate_remote`, and bare paths, unsupported schemes, embedded credentials, and token/password query parameters are refused with `invalid_remote` before anything is written.
@@ -1297,7 +1344,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above.
 
 Example:
 

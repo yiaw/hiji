@@ -26,6 +26,28 @@ struct Args {
     /// isinya dibaca dan divalidasi sebelum menulis lalu
     /// menjadi message efektif, path-nya tampil di JSON.
     message_file: Option<String>,
+    /// Izinkan pesan commit gabungan kosong
+    /// (--allow-empty-message, run 28 Des 07.01,
+    /// kontrak kepala Aegir): hanya mengizinkan
+    /// kekosongan dari --message/--message-file
+    /// (termasuk yang jadi kosong sesudah
+    /// --cleanup), tidak memaksa kosong; tanpa
+    /// --message/--message-file pesan bawaan tetap
+    /// seperti lama. Pesan kosong hasil gabungan
+    /// hanya berisi blok/trailer otomatis
+    /// (Hiji-Log bila --log, trailer kustom,
+    /// Co-authored-by, Signed-off-by, Hiji-Source).
+    /// Tanpa nilai; --allow-empty-message=<apa pun>
+    /// dicatat allow_empty_message_nilai dan
+    /// berulang dicatat allow_empty_message_dobel,
+    /// keduanya ditolak invalid_allow_empty_message
+    /// di real_main sebelum menulis, sama seperti
+    /// bareng --verify. Verify hasil berpesan
+    /// kosong tanpa flag ini tetap jalan selama
+    /// trailer/folder/merge/fsck benar.
+    allow_empty_message: bool,
+    allow_empty_message_dobel: bool,
+    allow_empty_message_nilai: bool,
     author: Option<String>,
     committer: Option<String>,
     date: Option<String>,
@@ -277,9 +299,9 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--allow-empty-message] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--allow-empty-message] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
-  -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
+  -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
   --author-date <rfc3339>  Merge commit author date only; wins over --date and GIT_AUTHOR_DATE for the author side (not with --verify)
@@ -319,6 +341,9 @@ fn parse_args() -> Result<Args, String> {
     let mut branch_list: Vec<String> = Vec::new();
     let mut message: Option<String> = None;
     let mut message_file: Option<String> = None;
+    let mut allow_empty_message = false;
+    let mut allow_empty_message_dobel = false;
+    let mut allow_empty_message_nilai = false;
     let mut author: Option<String> = None;
     let mut committer: Option<String> = None;
     let mut date: Option<String> = None;
@@ -409,6 +434,17 @@ fn parse_args() -> Result<Args, String> {
                     return Err("waduh, --message-file cuma boleh disebut sekali".to_string());
                 }
                 message_file = Some(s[2..].to_string());
+            }
+            "--allow-empty-message" => {
+                if allow_empty_message { allow_empty_message_dobel = true; } else { allow_empty_message = true; }
+            }
+            s if s.starts_with("--allow-empty-message=") => {
+                // --allow-empty-message tanpa nilai;
+                // bentuk bernilai dicatat supaya ditolak
+                // invalid_allow_empty_message di
+                // real_main, bukan error parse polos.
+                allow_empty_message = true;
+                allow_empty_message_nilai = true;
             }
             "--author" => {
                 author = Some(it.next().ok_or("waduh, --author butuh bentuk \"Nama <email>\"")?)
@@ -837,6 +873,9 @@ fn parse_args() -> Result<Args, String> {
         json,
         message,
         message_file,
+        allow_empty_message,
+        allow_empty_message_dobel,
+        allow_empty_message_nilai,
         author,
         committer,
         date,
@@ -1953,13 +1992,22 @@ fn message_file_json(args: &Args) -> String {
 /// (Poseidon/Mani/Horus 27 Des 13.01): '-' stdin ditolak,
 /// bukan berkas biasa ditolak, maks 64 KiB, wajib UTF-8,
 /// CRLF dinormalkan, lalu validasi sama persis --message
-/// (kosong, >10.000 karakter, trailer Hiji-Source palsu).
-/// Dengan --cleanup isi mentah dikembalikan apa adanya
+/// (kosong, >10.000 karakter, trailer Hiji-Source palsu,
+/// karakter kontrol). Berkas kosong/spasi saja diterima
+/// hanya dengan --allow-empty-message
+/// (izinkan_kosong); berkas tidak ada/tidak terbaca
+/// tetap gagal seperti lama apa pun flagnya. Dengan
+/// --cleanup isi mentah dikembalikan apa adanya
 /// (sesudah CRLF dinormalkan) supaya mode seperti
 /// verbatim tidak kepotong trim lama, dan pesan yang
 /// jadi kosong sesudah cleanup ditolak invalid_message
-/// oleh pemanggil, bukan invalid_message_file.
-fn baca_message_file(path: &str, cleanup_ada: bool) -> Result<String, String> {
+/// oleh pemanggil (atau diterima kosong dengan
+/// --allow-empty-message), bukan invalid_message_file.
+fn baca_message_file(
+    path: &str,
+    cleanup_ada: bool,
+    izinkan_kosong: bool,
+) -> Result<String, String> {
     if path == "-" {
         return Err("waduh, --message-file - (stdin) tidak didukung, kasih path berkas pesan".to_string());
     }
@@ -1990,7 +2038,7 @@ fn baca_message_file(path: &str, cleanup_ada: bool) -> Result<String, String> {
             .map_err(|e| e.replace("--message", "--message-file"))?;
         Ok(isi)
     } else {
-        validasi_pesan(&isi)
+        validasi_pesan(&isi, izinkan_kosong)
             .map_err(|e| e.replace("--message", "--message-file"))
     }
 }
@@ -2412,12 +2460,17 @@ fn validasi_gpg_sign(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
-/// Pesan commit gabungan kustom: tidak boleh kosong, dan tidak
-/// boleh memuat baris mirip trailer Hiji-Source (masukan Aegir):
-/// trailer asli ditempel hiji sendiri sesudah pesan, jadi baris
-/// palsu di pesan user cuma bikin acuan verify kabur.
-fn validasi_pesan(pesan: &str) -> Result<String, String> {
-    periksa_pesan(pesan, false)?;
+/// Pesan commit gabungan kustom: tidak boleh kosong
+/// kecuali --allow-empty-message (izinkan_kosong,
+/// kontrak kepala Aegir), dan tidak boleh memuat
+/// baris mirip trailer Hiji-Source (masukan Aegir):
+/// trailer asli ditempel hiji sendiri sesudah pesan,
+/// jadi baris palsu di pesan user cuma bikin acuan
+/// verify kabur, flag kosong tidak mengubah itu.
+/// Hasilnya pesan ter-trim; kosong yang diizinkan
+/// jadi string kosong persis buat JSON dan commit.
+fn validasi_pesan(pesan: &str, izinkan_kosong: bool) -> Result<String, String> {
+    periksa_pesan(pesan, izinkan_kosong)?;
     Ok(pesan.trim().to_string())
 }
 
@@ -2425,7 +2478,10 @@ fn validasi_pesan(pesan: &str) -> Result<String, String> {
 /// --cleanup kekosongan ditunda (tunda_kosong): pesan
 /// mentah dipertahankan buat dibersihkan menurut mode,
 /// dan yang jadi kosong sesudahnya ditolak
-/// invalid_message oleh pemanggil.
+/// invalid_message oleh pemanggil kecuali
+/// --allow-empty-message. Trailer palsu Hiji-Source:
+/// dan karakter kontrol selain baris baru dan tab
+/// tetap ditolak walau kekosongan diizinkan/ditunda.
 fn periksa_pesan(pesan: &str, tunda_kosong: bool) -> Result<(), String> {
     let bersih = pesan.trim();
     if bersih.is_empty() && !tunda_kosong {
@@ -2434,6 +2490,15 @@ fn periksa_pesan(pesan: &str, tunda_kosong: bool) -> Result<(), String> {
     if bersih.chars().count() > 10_000 {
         return Err(
             "waduh, --message kepanjangan, maks 10.000 karakter".to_string(),
+        );
+    }
+    if pesan
+        .chars()
+        .any(|c| c.is_control() && c != '\n' && c != '\t')
+    {
+        return Err(
+            "waduh, --message tidak boleh berisi karakter kontrol selain baris baru dan tab"
+                .to_string(),
         );
     }
     if bersih
@@ -3514,13 +3579,36 @@ fn kerjakan(
         Some(n) => blok_log(output, nama, &hasil, n)?,
         None => daftar.join("\n"),
     };
-    let pesan = match &args.cleanup {
-        Some(mode) => {
-            let judul = bersihkan_pesan(&judul, mode);
-            let pemisah = if judul.ends_with("\n\n") { "" } else { "\n" };
-            format!("{judul}{pemisah}{}\n\n{}", badan, footer.join("\n"))
+    // Pesan kosong yang diizinkan --allow-empty-message
+    // (kontrak kepala Aegir): commit hanya berisi blok/
+    // trailer otomatis, yaitu blok Hiji-Log bila --log
+    // lalu footer trailer kustom, Co-authored-by,
+    // Signed-off-by, Hiji-Source. Daftar sumber polos
+    // tidak ditempel, supaya subjeknya tidak diam-diam
+    // jadi baris sumber pertama; trailer Hiji-Source
+    // tetap acuan verify seperti biasa. Tanpa
+    // --message/--message-file judul bawaan tidak
+    // kosong, jadi flag saja tidak memaksa kosong.
+    let pesan_kosong = args.allow_empty_message
+        && args
+            .message
+            .as_deref()
+            .is_some_and(|m| m.trim().is_empty());
+    let pesan = if pesan_kosong {
+        if log_efektif(args).is_some() {
+            format!("{}\n\n{}", badan, footer.join("\n"))
+        } else {
+            footer.join("\n")
         }
-        None => format!("{}\n\n{}\n\n{}", judul, badan, footer.join("\n")),
+    } else {
+        match &args.cleanup {
+            Some(mode) => {
+                let judul = bersihkan_pesan(&judul, mode);
+                let pemisah = if judul.ends_with("\n\n") { "" } else { "\n" };
+                format!("{judul}{pemisah}{}\n\n{}", badan, footer.join("\n"))
+            }
+            None => format!("{}\n\n{}\n\n{}", judul, badan, footer.join("\n")),
+        }
     };
     // Format eksplisit diteruskan ke git supaya config
     // gpg.format lokal tidak menyusup (Hephaestus).
@@ -3939,7 +4027,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"allow_empty_message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -3964,6 +4052,7 @@ fn kerjakan(
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
             message_file_json(args),
+            args.allow_empty_message,
             args.author
                 .as_deref()
                 .map(json_str)
@@ -4174,6 +4263,14 @@ fn kerjakan(
             notes.len()
         )
     };
+    // Baris pesan kosong cuma tampil dengan
+    // --allow-empty-message supaya keluaran teks
+    // tanpa flag tetap persis lama.
+    let allow_empty_message_baris = if args.allow_empty_message {
+        "\n- pesan commit gabungan kosong diizinkan (--allow-empty-message)"
+    } else {
+        ""
+    };
     let ref_format_baris = match &args.ref_format {
         Some(format) => format!(
             "\n- ref format: {format} (penyimpanan ref {}, diteruskan ke git init --ref-format={format})",
@@ -4186,7 +4283,7 @@ fn kerjakan(
         None => String::new(),
     };
     Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}{allow_empty_message_baris}\n\nprogram ini tidak push. {petunjuk}",
         if args.bare { " bare" } else { "" },
         output.display(),
         baris.join("\n"),
@@ -4471,7 +4568,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"allow_empty_message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -4495,6 +4592,7 @@ fn dry_run_json(
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
         message_file_json(args),
+        args.allow_empty_message,
         args.author
             .as_deref()
             .map(json_str)
@@ -4959,6 +5057,45 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+
+    // --allow-empty-message cuma buat gabung/dry-run;
+    // bareng --verify, berulang, dan bentuk bernilai
+    // --allow-empty-message=<apa pun> semuanya ditolak
+    // invalid_allow_empty_message sebelum memeriksa
+    // apa pun, output dan sumber belum disentuh sama
+    // sekali (kontrak kepala Aegir). Blok ini paling
+    // awal supaya gabungan --verify +
+    // --allow-empty-message selalu berkode
+    // invalid_allow_empty_message. Verify hasil
+    // berpesan kosong tanpa flag ini jalan seperti
+    // biasa di verifikasi(): yang dibaca trailer,
+    // folder, merge, dan fsck, bukan kekosongan pesan.
+    if args.allow_empty_message
+        || args.allow_empty_message_dobel
+        || args.allow_empty_message_nilai
+    {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_allow_empty_message",
+                "waduh, --allow-empty-message cuma buat gabung atau --dry-run, bukan --verify; verify hasil berpesan kosong tanpa --allow-empty-message saja".to_string(),
+            ));
+        }
+        if args.allow_empty_message_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_allow_empty_message",
+                "waduh, --allow-empty-message cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.allow_empty_message_nilai {
+            return Err(gagal_awal(
+                &args,
+                "invalid_allow_empty_message",
+                "waduh, --allow-empty-message tanpa nilai, pakai --allow-empty-message saja".to_string(),
+            ));
+        }
+    }
 
     // --note cuma buat gabung/dry-run; bareng
     // --verify, nilai diawali strip lewat bentuk
@@ -5515,7 +5652,11 @@ fn real_main() -> Result<String, String> {
                 "waduh, --message dan --message-file tidak boleh dipakai bersamaan".to_string(),
             ));
         }
-        match baca_message_file(&path, args.cleanup.is_some()) {
+        match baca_message_file(
+            &path,
+            args.cleanup.is_some(),
+            args.allow_empty_message,
+        ) {
             Ok(bersih) => args.message = Some(bersih),
             Err(e) => return Err(gagal_awal(&args, "invalid_message_file", e)),
         }
@@ -5539,7 +5680,7 @@ fn real_main() -> Result<String, String> {
                 return Err(gagal_awal(&args, "invalid_message", e));
             }
         } else {
-            match validasi_pesan(m) {
+            match validasi_pesan(m, args.allow_empty_message) {
                 Ok(bersih) => args.message = Some(bersih),
                 Err(e) => return Err(gagal_awal(&args, "invalid_message", e)),
             }
@@ -5550,18 +5691,27 @@ fn real_main() -> Result<String, String> {
     // ditulis, trailer ditempel sesudahnya di kerjakan
     // dan tidak pernah ikut terhapus. Pesan yang jadi
     // kosong sesudah cleanup gagal invalid_message,
-    // bukan invalid_cleanup (kontrak Aegir). Tanpa
-    // --message pesan bawaan dibersihkan di kerjakan.
+    // bukan invalid_cleanup (kontrak Aegir), kecuali
+    // --allow-empty-message: kekosongan itu diterima
+    // dan dinormalkan jadi string kosong persis buat
+    // JSON dan commit. Tanpa --message pesan bawaan
+    // dibersihkan di kerjakan dan flag kosong tidak
+    // memaksanya jadi kosong.
     if let (Some(mode), Some(m)) = (args.cleanup.clone(), args.message.clone()) {
         let bersih = bersihkan_pesan(&m, &mode);
         if bersih.trim().is_empty() {
-            return Err(gagal_awal(
-                &args,
-                "invalid_message",
-                format!("waduh, --message jadi kosong sesudah --cleanup {mode}, kasih teks pesan yang tersisa sesudah dibersihkan"),
-            ));
+            if args.allow_empty_message {
+                args.message = Some(String::new());
+            } else {
+                return Err(gagal_awal(
+                    &args,
+                    "invalid_message",
+                    format!("waduh, --message jadi kosong sesudah --cleanup {mode}, kasih teks pesan yang tersisa sesudah dibersihkan"),
+                ));
+            }
+        } else {
+            args.message = Some(bersih);
         }
-        args.message = Some(bersih);
     }
 
     // --author sama seperti --message: cuma gabung/dry-run, divalidasi
@@ -5938,6 +6088,14 @@ fn real_main() -> Result<String, String> {
             Some(m) => format!("\n  message: {}", m.lines().next().unwrap_or("")),
             None => String::new(),
         };
+        // Baris pesan kosong cuma tampil dengan
+        // --allow-empty-message supaya teks dry-run
+        // tanpa flag tetap persis lama.
+        let allow_empty_message_baris = if args.allow_empty_message {
+            "\n  allow empty message: yes (--allow-empty-message, dry-run tidak menulis)"
+        } else {
+            ""
+        };
         let author_baris = match &args.author {
             Some(a) => format!("\n  author : {a}"),
             None => String::new(),
@@ -6101,11 +6259,12 @@ fn real_main() -> Result<String, String> {
             if args.bare { "ya" } else { "tidak" }
         );
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
             pesan_baris,
+            allow_empty_message_baris,
             author_baris,
             committer_baris,
             date_baris,
@@ -6257,18 +6416,33 @@ mod tests {
 
     #[test]
     fn pesan_kustom_validasi() {
-        assert_eq!(validasi_pesan("  gabung buat rilis  ").unwrap(), "gabung buat rilis");
+        assert_eq!(validasi_pesan("  gabung buat rilis  ", false).unwrap(), "gabung buat rilis");
         assert_eq!(
-            validasi_pesan("judul\n\nisi multi-baris").unwrap(),
+            validasi_pesan("judul\n\nisi multi-baris", false).unwrap(),
             "judul\n\nisi multi-baris"
         );
-        assert!(validasi_pesan("").is_err());
-        assert!(validasi_pesan("   \n  ").is_err());
-        assert!(validasi_pesan("judul\n\nHiji-Source: a main abc").is_err());
-        assert!(validasi_pesan("  Hiji-Source: a main abc").is_err());
+        assert!(validasi_pesan("", false).is_err());
+        assert!(validasi_pesan("   \n  ", false).is_err());
+        // --allow-empty-message hanya mengizinkan
+        // kekosongan: kosong/spasi jadi string kosong
+        // persis, isi tetap utuh ter-trim.
+        assert_eq!(validasi_pesan("", true).unwrap(), "");
+        assert_eq!(validasi_pesan("   \n\t ", true).unwrap(), "");
+        assert_eq!(validasi_pesan("  judul  ", true).unwrap(), "judul");
+        assert!(validasi_pesan("judul\n\nHiji-Source: a main abc", false).is_err());
+        assert!(validasi_pesan("  Hiji-Source: a main abc", false).is_err());
+        // trailer palsu dan karakter kontrol tetap
+        // ditolak walau kekosongan diizinkan; baris
+        // baru dan tab tetap sah.
+        assert!(validasi_pesan("judul\n\nHiji-Source: a main abc", true).is_err());
+        assert!(validasi_pesan("kontrol\u{7}bel", true).is_err());
+        assert!(validasi_pesan("kontrol\u{7}bel", false).is_err());
+        assert!(validasi_pesan("\u{7}", true).is_err());
+        assert!(validasi_pesan("judul\n\nisi\ttab", true).is_ok());
         // menyebut trailer di tengah kalimat bukan baris trailer
-        assert!(validasi_pesan("catatan soal Hiji-Source: tetap otomatis").is_ok());
-        assert!(validasi_pesan(&"x".repeat(10_001)).is_err());
+        assert!(validasi_pesan("catatan soal Hiji-Source: tetap otomatis", false).is_ok());
+        assert!(validasi_pesan(&"x".repeat(10_001), false).is_err());
+        assert!(validasi_pesan(&"x".repeat(10_001), true).is_err());
     }
 
     #[test]

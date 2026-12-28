@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.38.0" ] || gagal "version bukan hiji 0.38.0"
+[ "$("$BIN" --version)" = "hiji 0.39.0" ] || gagal "version bukan hiji 0.39.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -3391,5 +3391,220 @@ grep -q '"code":"note_failed"' "$TMP/out51gagal.json" \
   || gagal "repo B berubah sesudah tes note"
 grep -q -- "--note" "$TMP/help.txt" \
   || gagal "help tidak menyebut --note"
+
+# 52. --allow-empty-message: hanya mengizinkan kekosongan
+# --message/--message-file/cleanup, tanpa pesan bawaan tetap,
+# commit hanya blok/trailer otomatis, JSON allow_empty_message
+# sejajar dry-run/gabung, bentuk salah invalid_allow_empty_message,
+# trailer palsu/kontrol tetap ditolak, verify hasil kosong lolos.
+grep -q -- "--allow-empty-message" "$TMP/help.txt" \
+  || gagal "help tidak menyebut --allow-empty-message"
+# dry-run pesan kosong: JSON message "" allow true, tidak menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" --output "$TMP/hasil-kosong52" \
+  --message "" --allow-empty-message --dry-run --json \
+  > "$TMP/out52dry.json" || gagal "dry-run pesan kosong diizinkan harusnya lolos"
+python3 - "$TMP/out52dry.json" <<'PYEOF' || gagal "json dry-run pesan kosong salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True
+assert d["message"] == "" and d["message_file"] is None
+assert d["allow_empty_message"] is True
+PYEOF
+[ ! -e "$TMP/hasil-kosong52" ] || gagal "dry-run pesan kosong menulis output"
+# gabung pesan kosong + trailer kustom/co-author/signoff:
+# commit hanya footer otomatis urut, tanpa daftar sumber/subjek bawaan
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" --output "$TMP/hasil-kosong52" \
+  --message "" --allow-empty-message \
+  --trailer "Rilis=0.39.0" \
+  --co-author "Sinta <sinta@example.com>" \
+  --signoff="Tes <tes@contoh.id>" --json \
+  > "$TMP/out52.json" || gagal "gabung pesan kosong diizinkan harusnya lolos"
+python3 - "$TMP/out52.json" <<'PYEOF' || gagal "json gabung pesan kosong salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True
+assert d["message"] == "" and d["message_file"] is None
+assert d["allow_empty_message"] is True
+PYEOF
+git -C "$TMP/hasil-kosong52" cat-file commit HEAD > "$TMP/commit52.txt"
+python3 - "$TMP/commit52.txt" <<'PYEOF' || gagal "isi commit pesan kosong salah"
+import re, sys
+raw = open(sys.argv[1], "rb").read().decode()
+pesan = raw.split("\n\n", 1)[1]
+baris = pesan.rstrip("\n").split("\n")
+assert baris[0] == "Rilis: 0.39.0", baris
+assert baris[1] == "Co-authored-by: Sinta <sinta@example.com>", baris
+assert baris[2] == "Signed-off-by: Tes <tes@contoh.id>", baris
+assert re.fullmatch(r"Hiji-Source: repo-a main [0-9a-f]{40}", baris[3]), baris
+assert re.fullmatch(r"Hiji-Source: repo-b main [0-9a-f]{40}", baris[4]), baris
+assert len(baris) == 5, baris
+assert "Hiji: gabung" not in pesan and "repo-a:" not in pesan
+PYEOF
+# verify hasil berpesan kosong tanpa flag lolos, strict juga
+"$BIN" --verify "$TMP/hasil-kosong52" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out52v.json" || gagal "verify hasil pesan kosong harusnya lolos"
+grep -q '"ok":true' "$TMP/out52v.json" || gagal "verify pesan kosong json bukan ok"
+"$BIN" --verify --strict "$TMP/hasil-kosong52" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify strict hasil pesan kosong harusnya lolos"
+# pesan spasi saja dengan flag: commit mulai trailer Hiji-Source,
+# ringkasan teks menyebut flag
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-kosong52-spasi" \
+  --message "   " --allow-empty-message > "$TMP/out52spasi.txt" \
+  || gagal "gabung pesan spasi diizinkan harusnya lolos"
+git -C "$TMP/hasil-kosong52-spasi" log -1 --format=%B \
+  | head -n 1 | grep -q '^Hiji-Source: repo-a ' \
+  || gagal "commit pesan spasi tidak mulai trailer Hiji-Source"
+grep -q -- "--allow-empty-message" "$TMP/out52spasi.txt" \
+  || gagal "ringkasan gabung tidak menyebut --allow-empty-message"
+# berkas pesan kosong dan spasi saja dengan flag
+: > "$TMP/pesan-kosong52.txt"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-kosong52-berkas" \
+  --message-file "$TMP/pesan-kosong52.txt" --allow-empty-message --json \
+  > "$TMP/out52berkas.json" || gagal "gabung berkas pesan kosong diizinkan harusnya lolos"
+python3 - "$TMP/out52berkas.json" "$TMP/pesan-kosong52.txt" <<'PYEOF' || gagal "json berkas pesan kosong salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["message"] == "" and d["message_file"] == sys.argv[2]
+assert d["allow_empty_message"] is True
+PYEOF
+"$BIN" --verify "$TMP/hasil-kosong52-berkas" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify hasil berkas pesan kosong harusnya lolos"
+printf '  \n\t\n' > "$TMP/pesan-spasi52.txt"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-kosong52-berkas-spasi" \
+  --message-file "$TMP/pesan-spasi52.txt" --allow-empty-message \
+  --dry-run --json > "$TMP/out52berkas-spasi.json" \
+  || gagal "dry-run berkas pesan spasi diizinkan harusnya lolos"
+grep -q '"message":"","message_file":' "$TMP/out52berkas-spasi.json" \
+  || gagal "json berkas pesan spasi message bukan kosong"
+grep -q '"allow_empty_message":true' "$TMP/out52berkas-spasi.json" \
+  || gagal "json berkas pesan spasi allow bukan true"
+[ ! -e "$TMP/hasil-kosong52-berkas-spasi" ] \
+  || gagal "dry-run berkas pesan spasi menulis output"
+# cleanup jadi kosong dengan flag + --log: blok Hiji-Log dan
+# trailer tetap, komentar hilang, JSON message ""
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-kosong52-cleanup" \
+  --cleanup strip --log=1 --allow-empty-message \
+  --message "$(printf '# satu\n# dua\n')" --json \
+  > "$TMP/out52cleanup.json" || gagal "gabung cleanup kosong diizinkan harusnya lolos"
+python3 - "$TMP/out52cleanup.json" <<'PYEOF' || gagal "json cleanup kosong salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["message"] == "" and d["allow_empty_message"] is True
+assert d["cleanup"] == "strip" and d["log"] == 1
+PYEOF
+git -C "$TMP/hasil-kosong52-cleanup" log -1 --format=%B > "$TMP/pesan52cleanup.txt"
+head -n 1 "$TMP/pesan52cleanup.txt" | grep -qx 'Hiji-Log:' \
+  || gagal "commit cleanup kosong tidak mulai blok Hiji-Log"
+grep -q '^Hiji-Source: repo-a ' "$TMP/pesan52cleanup.txt" \
+  || gagal "trailer hilang di commit cleanup kosong ber-log"
+grep -q '# satu' "$TMP/pesan52cleanup.txt" \
+  && gagal "komentar cleanup ikut masuk commit kosong"
+"$BIN" --verify "$TMP/hasil-kosong52-cleanup" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify hasil cleanup kosong ber-log harusnya lolos"
+# cleanup verbatim spasi saja dengan flag dinormalkan kosong di JSON
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-kosong52-verbatim" \
+  --cleanup verbatim --allow-empty-message \
+  --message "$(printf '   \n')" --dry-run --json \
+  > "$TMP/out52verbatim.json" || gagal "dry-run verbatim spasi diizinkan harusnya lolos"
+grep -q '"message":""' "$TMP/out52verbatim.json" \
+  || gagal "json verbatim spasi message bukan kosong"
+# tanpa --message/--message-file flag tidak memaksa kosong:
+# pesan bawaan tetap, JSON message null allow true
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-kosong52-bawaan" \
+  --allow-empty-message --json > "$TMP/out52bawaan.json" \
+  || gagal "gabung flag saja pesan bawaan harusnya lolos"
+python3 - "$TMP/out52bawaan.json" <<'PYEOF' || gagal "json flag saja salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["message"] is None and d["message_file"] is None
+assert d["allow_empty_message"] is True
+PYEOF
+git -C "$TMP/hasil-kosong52-bawaan" log -1 --format=%s \
+  | grep -q '^Hiji: gabung repo ' \
+  || gagal "flag saja mengubah subjek bawaan"
+# pesan berisi dengan flag tetap isi, tanpa flag allow false sejajar
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-kosong52-isi" \
+  --message "judul tetap" --allow-empty-message --dry-run --json \
+  > "$TMP/out52isi.json" || gagal "dry-run pesan berisi dengan flag harusnya lolos"
+grep -q '"message":"judul tetap"' "$TMP/out52isi.json" \
+  || gagal "json pesan berisi dengan flag salah"
+grep -q '"allow_empty_message":true' "$TMP/out52isi.json" \
+  || gagal "json pesan berisi allow bukan true"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-kosong52" \
+  --dry-run --json > "$TMP/out52tanpa-dry.json" \
+  || gagal "dry-run tanpa flag kosong harusnya lolos"
+grep -q '"allow_empty_message":false' "$TMP/out52tanpa-dry.json" \
+  || gagal "tanpa flag allow dry-run bukan false"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-kosong52" \
+  --json > "$TMP/out52tanpa.json" \
+  || gagal "gabung tanpa flag kosong harusnya lolos"
+grep -q '"allow_empty_message":false' "$TMP/out52tanpa.json" \
+  || gagal "tanpa flag allow gabung bukan false"
+# tanpa flag perilaku lama persis: kosong/spasi/berkas kosong/
+# cleanup kosong ditolak sebelum menulis
+kosong_tanpa52() {
+  kode52="$1"; shift
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-kosong52-buruk" \
+    "$@" --json > "$TMP/out52buruk.json" 2>/dev/null \
+    && gagal "pesan kosong tanpa flag [$*] harusnya gagal"
+  grep -q "\"code\":\"$kode52\"" "$TMP/out52buruk.json" \
+    || gagal "pesan kosong tanpa flag [$*] tidak berkode $kode52"
+  [ ! -e "$TMP/hasil-kosong52-buruk" ] \
+    || gagal "pesan kosong tanpa flag [$*] menulis output"
+}
+kosong_tanpa52 invalid_message --message ""
+kosong_tanpa52 invalid_message --message "   "
+kosong_tanpa52 invalid_message_file --message-file "$TMP/pesan-kosong52.txt"
+kosong_tanpa52 invalid_message --cleanup strip \
+  --message "$(printf '# satu\n# dua\n')"
+# bentuk salah: bernilai/berulang/bareng verify
+# invalid_allow_empty_message sebelum menulis/memeriksa
+kosong_bentuk52() {
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-kosong52-bentuk" \
+    "$@" --json > "$TMP/out52bentuk.json" 2>/dev/null \
+    && gagal "bentuk --allow-empty-message salah [$*] harusnya gagal"
+  grep -q '"code":"invalid_allow_empty_message"' "$TMP/out52bentuk.json" \
+    || gagal "bentuk salah [$*] tidak berkode invalid_allow_empty_message"
+  [ ! -e "$TMP/hasil-kosong52-bentuk" ] \
+    || gagal "bentuk salah [$*] menulis output"
+}
+kosong_bentuk52 --message "" --allow-empty-message=true
+kosong_bentuk52 --message "" --allow-empty-message --allow-empty-message
+"$BIN" --verify "$TMP/hasil-kosong52" "$TMP/repo-a" "$TMP/repo-b" \
+  --allow-empty-message --json > "$TMP/out52vburuk.json" 2>/dev/null \
+  && gagal "verify bareng --allow-empty-message harusnya gagal"
+grep -q '"code":"invalid_allow_empty_message"' "$TMP/out52vburuk.json" \
+  || gagal "verify bareng flag kosong tidak berkode invalid_allow_empty_message"
+"$BIN" --verify "$TMP/hasil-kosong52-hilang" "$TMP/repo-a" "$TMP/repo-b" \
+  --allow-empty-message --json > "$TMP/out52vburuk2.json" 2>/dev/null \
+  && gagal "verify output hilang bareng flag kosong harusnya gagal"
+grep -q '"code":"invalid_allow_empty_message"' "$TMP/out52vburuk2.json" \
+  || gagal "verify bareng flag kosong tidak ditolak sebelum memeriksa output"
+# trailer palsu dan karakter kontrol tetap ditolak walau flag ada;
+# berkas tidak ada tetap kode lama invalid_message_file
+kosong_tetap52() {
+  kode52="$1"; shift
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-kosong52-tetap" \
+    "$@" --allow-empty-message --json \
+    > "$TMP/out52tetap.json" 2>/dev/null \
+    && gagal "pesan rusak dengan flag [$*] harusnya gagal"
+  grep -q "\"code\":\"$kode52\"" "$TMP/out52tetap.json" \
+    || gagal "pesan rusak dengan flag [$*] tidak berkode $kode52"
+  [ ! -e "$TMP/hasil-kosong52-tetap" ] \
+    || gagal "pesan rusak dengan flag [$*] menulis output"
+}
+kosong_tetap52 invalid_message \
+  --message "$(printf 'judul\n\nHiji-Source: a main abc\n')"
+kosong_tetap52 invalid_message --message "$(printf 'judul\a')"
+printf 'judul\n\nHiji-Source: a main abc\n' > "$TMP/pesan-palsu52.txt"
+kosong_tetap52 invalid_message_file --message-file "$TMP/pesan-palsu52.txt"
+printf 'judul\a\n' > "$TMP/pesan-kontrol52.txt"
+kosong_tetap52 invalid_message_file --message-file "$TMP/pesan-kontrol52.txt"
+kosong_tetap52 invalid_message_file \
+  --message-file "$TMP/tidak-ada-pesan52.txt"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes allow-empty-message"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes allow-empty-message"
 
 echo "SEMUA TES LULUS"
