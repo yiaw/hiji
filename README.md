@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.41.0](https://img.shields.io/badge/version-0.41.0-blueviolet)
+![Version: 0.42.0](https://img.shields.io/badge/version-0.42.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1283,6 +1283,32 @@ so the run can be repeated. Verify a result with notes
 without the flag, as usual; `--verify` does not check or
 require notes.
 
+## Quiet output
+
+Pass `--quiet` (or `-q`) to suppress the human success summary,
+like `git commit --quiet`, for scripts and CI that do not use
+`--json`:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --quiet
+hiji -q ./repo-a ./repo-b ./merged
+hiji --verify ./merged ./repo-a ./repo-b --quiet
+hiji --output ./merged ./repo-a ./repo-b --dry-run -q
+```
+
+A successful merge, `--dry-run`, or `--verify` then prints
+nothing on stdout (zero bytes) and exits 0. Errors are never
+suppressed: the message still goes to stderr and the exit code
+is the same as without the flag, so a failed merge or verify
+stays visible. Combining `--quiet` with `--verify` or
+`--dry-run` is fine. Once only and without a value:
+`--quiet=<anything>`, `-q<anything>`, and repeating the flag
+are refused with `invalid_quiet` before anything is written,
+and combining it with `--json` is refused with
+`invalid_quiet_json` (a wrongly shaped quiet is reported
+first). The JSON schema is unchanged and carries no `quiet`
+field; pick quiet human output or one JSON object.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -1436,7 +1462,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above.
 
 Example:
 

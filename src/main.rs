@@ -21,6 +21,25 @@ struct Args {
     /// Aegir), sumber kosong tetap sah.
     strict: bool,
     json: bool,
+    /// Senyap (--quiet/-q, run 28 Des 10.01, tim
+    /// Zeus+Aegir+Ra, core Artemis/Ran/Tefnut,
+    /// kontrak kepala Aegir): menekan keluaran
+    /// manusia sukses di stdout (gabung, dry-run,
+    /// verify sukses jadi stdout kosong exit 0),
+    /// error tetap di stderr dengan exit code yang
+    /// sama. Tanpa nilai dan sekali saja; bernilai
+    /// dicatat quiet_nilai dan berulang quiet_dobel,
+    /// keduanya ditolak invalid_quiet di real_main
+    /// sebelum menulis (bukan idempoten usul
+    /// Artemis). Bareng --json ditolak
+    /// invalid_quiet_json sesudah bentuk quiet
+    /// diperiksa, jadi skema JSON tidak berubah dan
+    /// field quiet tidak tampil di JSON (Ran).
+    /// Bareng --verify dan --dry-run sah. Tanpa
+    /// flag perilaku lama persis.
+    quiet: bool,
+    quiet_dobel: bool,
+    quiet_nilai: bool,
     message: Option<String>,
     /// Berkas pesan commit gabungan (--message-file/-F);
     /// isinya dibaca dan divalidasi sebelum menulis lalu
@@ -355,8 +374,8 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--dry-run] [--json]
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - for stdin is not supported)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -383,6 +402,7 @@ fn usage() -> &'static str {
   --shared[=<mode>]      Share the merged repository's git directory permissions, like git init --shared. Bare --shared means group; a value only takes the equals form --shared=<mode>, because a separate value word would be ambiguous with a repository argument. Modes: false, true (= group), umask, group, all, world and everybody (= all), or a four-digit octal starting with 0 such as 0660 (the owner must keep read and write, as git requires; 0000 behaves like umask, as in git). The mode is recorded as core.sharedRepository (group as 1, all as 2, octal as given with execute bits folded away by git, nothing for false/umask) and applied to the git directory only, including a separate git directory and the root of a bare repository: group adds group read/write (and setgid on folders), all also adds other read (execute on folders and executable files), an octal mode is exact, and false/umask keep the usual umask behaviour. Working-tree files are not changed, template files are clamped to the requested mode, and explicit flags still win over template files and over a --config core.sharedRepository entry. On Windows the mode is accepted and recorded, but unix permissions are not applied and no ACL is changed; the summary says so. Once only; repeating it, a separate value word, an unknown mode, and combining it with --verify are refused with invalid_shared before anything is written. Verify a shared result without this flag, as usual; --verify does not check permissions (not with --verify)
   --ref-format=<files|reftable>  Reference storage format of the merged repository, like git init --ref-format: files keeps references as plain files and packed-refs, reftable stores them in git's binary reftable tables (.git/reftable, or reftable/ at the root of a bare repository or in a separate git directory). The value only takes the equals form --ref-format=<files|reftable>, once only; a separate value word would be ambiguous with a repository argument. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --template, --description, --config, --remote, --tag), and the explicit flag wins over template files and --config entries (extensions.* config keys are refused as usual). Reftable needs a recent enough git: when the git on this machine cannot create the requested format, the merge fails with ref_format_failed and the half-made output is cleaned up instead of silently falling back to files, and older git tools may not be able to read a reftable result at all. Repeating it, the bare or separate-word form, any other value (including empty or different capitalization), and combining it with --verify are refused with invalid_ref_format before anything is written. Verify a reftable result without this flag, as usual (not with --verify)
   --note <text>          Git note attached to the merge commit, repeatable, also --note=<text>; every --note is one line and becomes its own paragraph, in flag order, in a single git note on the merge commit at refs/notes/commits, readable with git notes show in the merged repository, attached after the merge commit and before any tag, without changing the merge commit, its message, or its trailers. Exact duplicate notes collapse to one paragraph, first occurrence kept, and the limits count after that collapse: at most 16 notes, each at most 2000 characters and 8000 characters in total; empty or whitespace-only notes, control characters (including newline and tab, so one --note is always one line), and a note starting with Hiji-Source: are refused. Text starting with a dash uses the --note=<text> form. The note commit follows the merge commit committer identity and date, like --tag. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --ref-format, --template), because the notes ref lives in the resulting git directory. A branch push does not carry the notes ref along: push refs/notes/commits separately when publishing. Refused notes and combining --note with --verify fail with invalid_note before anything is checked or written, and a git notes failure mid-merge fails with note_failed and cleans the half-made output (and separate git directory) up. Verify a result with notes without this flag, as usual; --verify does not check or require notes (not with --verify)
+  -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -459,6 +479,9 @@ fn parse_args() -> Result<Args, String> {
     let mut verify = false;
     let mut strict = false;
     let mut json = false;
+    let mut quiet = false;
+    let mut quiet_dobel = false;
+    let mut quiet_nilai = false;
 
     let mut it = env::args().skip(1).peekable();
     while let Some(arg) = it.next() {
@@ -882,6 +905,22 @@ fn parse_args() -> Result<Args, String> {
             s if s.starts_with("--note=") => {
                 notes.push(s["--note=".len()..].to_string());
             }
+            "--quiet" | "-q" => {
+                if quiet { quiet_dobel = true; } else { quiet = true; }
+            }
+            s if s.starts_with("--quiet=") => {
+                // --quiet tanpa nilai; bentuk bernilai
+                // dicatat supaya ditolak invalid_quiet
+                // di real_main, bukan error parse polos.
+                quiet = true;
+                quiet_nilai = true;
+            }
+            s if s.starts_with("-q") && s.len() > 2 => {
+                // -q menempel nilai juga tanpa nilai;
+                // dicatat sama seperti --quiet=<apa pun>.
+                quiet = true;
+                quiet_nilai = true;
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -960,6 +999,9 @@ fn parse_args() -> Result<Args, String> {
         verify,
         strict,
         json,
+        quiet,
+        quiet_dobel,
+        quiet_nilai,
         message,
         message_file,
         message_template,
@@ -5460,8 +5502,50 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
     }
 }
 
+/// Ringkasan sukses manusia: dengan --quiet jadi
+/// string kosong (main tidak mencetak apa pun,
+/// stdout benar-benar 0 byte), tanpa flag teksnya
+/// persis lama. Error tidak lewat sini.
+fn senyap(args: &Args, teks: String) -> String {
+    if args.quiet { String::new() } else { teks }
+}
+
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+
+    // --quiet/-q: bentuk bernilai dan berulang
+    // ditolak invalid_quiet, bareng --json ditolak
+    // invalid_quiet_json, semuanya sebelum
+    // memeriksa apa pun, output dan sumber belum
+    // disentuh (kontrak kepala Aegir). Presedensi:
+    // bentuk quiet yang salah dilaporkan lebih
+    // dulu, konflik JSON sesudahnya. Bareng
+    // --verify dan --dry-run sah: yang ditekan
+    // cuma ringkasan sukses manusia, error dan
+    // exit code tidak berubah.
+    if args.quiet || args.quiet_dobel || args.quiet_nilai {
+        if args.quiet_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_quiet",
+                "waduh, --quiet/-q cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.quiet_nilai {
+            return Err(gagal_awal(
+                &args,
+                "invalid_quiet",
+                "waduh, --quiet/-q tanpa nilai, pakai --quiet atau -q saja".to_string(),
+            ));
+        }
+        if args.json {
+            return Err(gagal_awal(
+                &args,
+                "invalid_quiet_json",
+                "waduh, --quiet/-q tidak bisa bareng --json; pilih senyap manusia atau satu objek JSON".to_string(),
+            ));
+        }
+    }
 
     // --edit cuma buat gabung/dry-run; bareng
     // --verify, bareng --message-file, berulang, dan
@@ -6560,7 +6644,7 @@ fn real_main() -> Result<String, String> {
     }
 
     if args.verify {
-        return verifikasi(&args, &nama);
+        return verifikasi(&args, &nama).map(|teks| senyap(&args, teks));
     }
 
     // Guard lama: output sama dengan atau di dalam
@@ -6779,7 +6863,7 @@ fn real_main() -> Result<String, String> {
             "\n  bare: {}",
             if args.bare { "ya" } else { "tidak" }
         );
-        return Ok(format!(
+        return Ok(senyap(&args, format!(
             "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
@@ -6811,7 +6895,7 @@ fn real_main() -> Result<String, String> {
             shared_baris,
             ref_format_baris,
             notes_baris,
-        ));
+        )));
     }
 
     // Output: file ditolak, folder berisi ditolak, folder kosong boleh,
@@ -6897,7 +6981,7 @@ fn real_main() -> Result<String, String> {
     }
 
     match kerjakan(&args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes) {
-        Ok(ringkasan) => Ok(ringkasan),
+        Ok(ringkasan) => Ok(senyap(&args, ringkasan)),
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
             bersihkan(output, dibuat_baru);
@@ -6923,7 +7007,10 @@ fn main() -> ExitCode {
     let _ = OsString::new();
     match real_main() {
         Ok(ringkasan) => {
-            println!("{ringkasan}");
+            // --quiet: ringkasan kosong, stdout 0 byte.
+            if !ringkasan.is_empty() {
+                println!("{ringkasan}");
+            }
             ExitCode::SUCCESS
         }
         Err(e) if e.starts_with("Usage:") || e.starts_with("hiji ") => {

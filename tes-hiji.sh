@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.41.0" ] || gagal "version bukan hiji 0.41.0"
+[ "$("$BIN" --version)" = "hiji 0.42.0" ] || gagal "version bukan hiji 0.42.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -3704,7 +3704,7 @@ cd "$TMP"
 GIT_EDITOR="$TMP/editor53-ubah.sh --wait" "$BIN" \
   "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53" \
   --edit --message "draf awal" --log=1 \
-  --trailer "Rilis=0.41.0" \
+  --trailer "Rilis=0.42.0" \
   --co-author "Sinta <sinta@example.com>" \
   --signoff="Tes <tes@contoh.id>" --json \
   > "$TMP/out53.json" 2> "$TMP/err53.txt" \
@@ -3727,7 +3727,7 @@ grep -q '# komentar user' "$TMP/pesan53.txt" \
   && gagal "komentar # hasil edit ikut masuk commit"
 grep -q '^Hiji-Log:$' "$TMP/pesan53.txt" \
   || gagal "blok Hiji-Log hilang sesudah edit"
-grep -q '^Rilis: 0.41.0$' "$TMP/pesan53.txt" \
+grep -q '^Rilis: 0.42.0$' "$TMP/pesan53.txt" \
   || gagal "trailer kustom hilang sesudah edit"
 grep -q '^Co-authored-by: Sinta <sinta@example.com>$' "$TMP/pesan53.txt" \
   || gagal "co-author hilang sesudah edit"
@@ -4065,5 +4065,70 @@ grep -q '"code":"invalid_message"' "$TMP/out54palsu.json" \
   && gagal "verify bareng --message-template harusnya gagal"
 grep -q '"code":"invalid_message_template"' "$TMP/out54vburuk.json" \
   || gagal "verify bareng template tidak berkode invalid_message_template"
+
+# 55. --quiet/-q (run 28 Des 10.01, Artemis/Ran/Tefnut, kontrak Aegir)
+# gabung quiet: stdout 0 byte, exit 0, hasil terbentuk, verify lolos
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-quiet55" --quiet \
+  > "$TMP/out55.txt" 2> "$TMP/err55.txt" || gagal "gabung --quiet gagal"
+[ ! -s "$TMP/out55.txt" ] || gagal "gabung --quiet stdout tidak kosong"
+[ ! -s "$TMP/err55.txt" ] || gagal "gabung --quiet stderr tidak kosong"
+[ -d "$TMP/hasil-quiet55/.git" ] || gagal "gabung --quiet tidak membentuk hasil"
+"$BIN" --verify "$TMP/hasil-quiet55" "$TMP/repo-a" "$TMP/repo-b" -q \
+  > "$TMP/out55v.txt" 2>/dev/null || gagal "verify -q gagal"
+[ ! -s "$TMP/out55v.txt" ] || gagal "verify -q stdout tidak kosong"
+# dry-run quiet: diam, tidak menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-quiet55-dry" --dry-run -q \
+  > "$TMP/out55dry.txt" 2>/dev/null || gagal "dry-run -q gagal"
+[ ! -s "$TMP/out55dry.txt" ] || gagal "dry-run -q stdout tidak kosong"
+[ ! -e "$TMP/hasil-quiet55-dry" ] || gagal "dry-run -q menulis output"
+# tanpa flag keluaran lama tetap ada
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-quiet55-dry2" --dry-run \
+  > "$TMP/out55dry2.txt" 2>/dev/null || gagal "dry-run biasa gagal"
+[ -s "$TMP/out55dry2.txt" ] || gagal "dry-run tanpa quiet harus tetap mencetak rencana"
+# error tidak ditekan: gabung gagal quiet, stderr ada, exit non-nol
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-quiet55" --quiet \
+  > "$TMP/out55gagal.txt" 2> "$TMP/err55gagal.txt" \
+  && gagal "gabung quiet ke output berisi harusnya gagal"
+[ ! -s "$TMP/out55gagal.txt" ] || gagal "gabung quiet gagal stdout tidak kosong"
+[ -s "$TMP/err55gagal.txt" ] || gagal "gabung quiet gagal error tertelan"
+# verify gagal quiet: failures tetap tampil di stderr
+mkdir -p "$TMP/hasil-quiet55-bukan"
+"$BIN" --verify "$TMP/hasil-quiet55-bukan" "$TMP/repo-a" "$TMP/repo-b" --quiet \
+  > "$TMP/out55vgagal.txt" 2> "$TMP/err55vgagal.txt" \
+  && gagal "verify quiet hasil bukan gabungan harusnya gagal"
+[ -s "$TMP/err55vgagal.txt" ] || gagal "verify quiet gagal error tertelan"
+# bentuk salah: invalid_quiet sebelum menulis (json murni di stdout)
+quiet55_buruk() {
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-quiet55-buruk" \
+    "$@" --json > "$TMP/out55buruk.json" 2> "$TMP/err55buruk.txt" \
+    && gagal "bentuk --quiet salah [$*] harusnya gagal"
+  grep -q '"code":"invalid_quiet"' "$TMP/out55buruk.json" \
+    || gagal "bentuk salah [$*] tidak berkode invalid_quiet"
+  [ ! -s "$TMP/err55buruk.txt" ] || gagal "bentuk salah [$*] stderr tidak kosong bareng json"
+  [ ! -e "$TMP/hasil-quiet55-buruk" ] || gagal "bentuk salah [$*] menulis output"
+}
+quiet55_buruk --quiet=true
+quiet55_buruk --quiet=false
+quiet55_buruk -qtrue
+quiet55_buruk -q --quiet
+quiet55_buruk --quiet --quiet
+# bareng json bentuk benar: invalid_quiet_json
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-quiet55-buruk" --quiet --json \
+  > "$TMP/out55json.json" 2> "$TMP/err55json.txt" \
+  && gagal "--quiet bareng --json harusnya gagal"
+grep -q '"code":"invalid_quiet_json"' "$TMP/out55json.json" \
+  || gagal "--quiet bareng --json tidak berkode invalid_quiet_json"
+[ ! -s "$TMP/err55json.txt" ] || gagal "--quiet bareng --json stderr tidak kosong"
+[ ! -e "$TMP/hasil-quiet55-buruk" ] || gagal "--quiet bareng --json menulis output"
+# tanpa json bentuk salah: stdout kosong, error manusia di stderr
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-quiet55-buruk" --quiet=true \
+  > "$TMP/out55polos.txt" 2> "$TMP/err55polos.txt" \
+  && gagal "--quiet=true tanpa json harusnya gagal"
+[ ! -s "$TMP/out55polos.txt" ] || gagal "--quiet=true stdout tidak kosong"
+[ -s "$TMP/err55polos.txt" ] || gagal "--quiet=true error manusia tertelan"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes quiet"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes quiet"
 
 echo "SEMUA TES LULUS"
