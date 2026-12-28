@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.44.0" ] || gagal "version bukan hiji 0.44.0"
+[ "$("$BIN" --version)" = "hiji 0.45.0" ] || gagal "version bukan hiji 0.45.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,10 +4470,258 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.44.0" ] || gagal "version bukan hiji 0.44.0"
+[ "$("$BIN" --version)" = "hiji 0.45.0" ] || gagal "version bukan hiji 0.45.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo B berubah sesudah tes color"
+
+# 58. --progress/--no-progress (run 28 Des 13.01, kontrak
+# Aegir+Ra, core Poseidon+Mani): baris tahap polos ke
+# stderr saja, bawaan cuma terminal, done cuma sukses.
+# tanpa flag stderr berkas: diam persis lama
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58-polos" \
+  > "$TMP/out58polos.txt" 2> "$TMP/err58polos.txt" \
+  || gagal "gabung tanpa flag pembanding progress gagal"
+[ ! -s "$TMP/err58polos.txt" ] || gagal "tanpa flag stderr berkas tidak kosong"
+# --progress gabung: 6 baris tahap persis di stderr,
+# tanpa ESC/CR, stdout ringkasan biasa
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58" --progress \
+  > "$TMP/out58.txt" 2> "$TMP/err58.txt" \
+  || gagal "gabung --progress gagal"
+python3 - "$TMP/out58.txt" "$TMP/err58.txt" <<'PYEOF58' || gagal "baris progress gabung salah"
+import sys
+out = open(sys.argv[1], "rb").read()
+err = open(sys.argv[2], "rb").read()
+assert out.startswith(b"beres, repo gabungan jadi di "), out[:80]
+assert b"hiji: progress" not in out, out
+assert b"\x1b" not in err and b"\r" not in err, err
+assert err.decode().splitlines() == [
+    "hiji: progress 1/6 validating inputs",
+    "hiji: progress 2/6 initializing output repository",
+    "hiji: progress 3/6 fetching sources",
+    "hiji: progress 4/6 creating merge commit",
+    "hiji: progress 5/6 finishing output",
+    "hiji: progress 6/6 done",
+], err
+PYEOF58
+"$BIN" --verify "$TMP/hasil-progress58" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify hasil progress gagal"
+# --no-progress gabung: stderr kosong
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58-tidak" --no-progress \
+  > "$TMP/out58tidak.txt" 2> "$TMP/err58tidak.txt" \
+  || gagal "gabung --no-progress gagal"
+[ ! -s "$TMP/err58tidak.txt" ] || gagal "--no-progress stderr tidak kosong"
+grep -q "^beres, repo gabungan jadi di " "$TMP/out58tidak.txt" \
+  || gagal "--no-progress stdout berubah"
+# --progress --json: stdout satu JSON murni diparse,
+# tanpa field progress, kemajuan di stderr
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58json" \
+  --progress --json > "$TMP/out58.json" 2> "$TMP/err58json.txt" \
+  || gagal "gabung --progress --json gagal"
+python3 - "$TMP/out58.json" "$TMP/err58json.txt" <<'PYEOF58B' || gagal "json progress tidak murni/ada field progress"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and "progress" not in d, d
+err = open(sys.argv[2], "rb").read()
+assert b"\x1b" not in err and err.decode().splitlines()[-1] == "hiji: progress 6/6 done", err
+PYEOF58B
+# --progress --verbose --color=always: baris kemajuan
+# tetap polos, verbose berwarna, done sesudah verbose
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58verbose" \
+  --progress --verbose --color=always \
+  > "$TMP/out58verbose.txt" 2> "$TMP/err58verbose.txt" \
+  || gagal "gabung --progress --verbose --color=always gagal"
+python3 - "$TMP/err58verbose.txt" <<'PYEOF58C' || gagal "progress+verbose+color stderr salah"
+import sys
+lines = open(sys.argv[1], "rb").read().splitlines()
+progress = [l for l in lines if b"hiji: progress" in l]
+assert len(progress) == 6, lines
+for l in progress:
+    assert b"\x1b" not in l and l.startswith(b"hiji: progress "), l
+assert any(l.startswith(b"\x1b[1;36mverbose:\x1b[0m ") for l in lines), lines
+assert lines[-1] == b"hiji: progress 6/6 done", lines
+PYEOF58C
+# dry-run --progress manusia + json: 3 tahap berlabel
+# dry-run, tidak menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58-dry" \
+  --dry-run --progress > "$TMP/out58dry.txt" 2> "$TMP/err58dry.txt" \
+  || gagal "dry-run --progress gagal"
+python3 - "$TMP/err58dry.txt" <<'PYEOF58D' || gagal "baris progress dry-run salah"
+import sys
+err = open(sys.argv[1], "rb").read()
+assert b"\x1b" not in err and b"\r" not in err, err
+assert err.decode().splitlines() == [
+    "hiji: progress 1/3 validating inputs (dry-run)",
+    "hiji: progress 2/3 planning merge (dry-run)",
+    "hiji: progress 3/3 done (dry-run, nothing written)",
+], err
+PYEOF58D
+grep -q "^Dry run - nothing will be written\." "$TMP/out58dry.txt" \
+  || gagal "dry-run --progress stdout berubah"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58-dry" \
+  --dry-run --progress --json > "$TMP/out58dry.json" 2> "$TMP/err58dryjson.txt" \
+  || gagal "dry-run --progress --json gagal"
+python3 - "$TMP/out58dry.json" <<'PYEOF58E' || gagal "json dry-run progress tidak murni"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True and "progress" not in d, d
+PYEOF58E
+[ ! -e "$TMP/hasil-progress58-dry" ] || gagal "dry-run progress menulis output"
+# verify --progress: 6 tahap verify; --no-progress
+# --quiet sah dan diam total
+"$BIN" --verify "$TMP/hasil-progress58" "$TMP/repo-a" "$TMP/repo-b" --progress \
+  > "$TMP/out58v.txt" 2> "$TMP/err58v.txt" \
+  || gagal "verify --progress gagal"
+python3 - "$TMP/err58v.txt" <<'PYEOF58F' || gagal "baris progress verify salah"
+import sys
+err = open(sys.argv[1], "rb").read()
+assert err.decode().splitlines() == [
+    "hiji: progress 1/6 validating inputs",
+    "hiji: progress 2/6 checking output repository",
+    "hiji: progress 3/6 resolving sources",
+    "hiji: progress 4/6 checking folders and merge commit",
+    "hiji: progress 5/6 checking object integrity",
+    "hiji: progress 6/6 done",
+], err
+PYEOF58F
+"$BIN" --verify "$TMP/hasil-progress58" "$TMP/repo-a" "$TMP/repo-b" \
+  --no-progress --quiet > "$TMP/out58vq.txt" 2> "$TMP/err58vq.txt" \
+  || gagal "verify --no-progress --quiet gagal"
+[ ! -s "$TMP/out58vq.txt" ] || gagal "verify --no-progress --quiet stdout tidak kosong"
+[ ! -s "$TMP/err58vq.txt" ] || gagal "verify --no-progress --quiet stderr tidak kosong"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58quiet" \
+  --no-progress -q > "$TMP/out58q.txt" 2> "$TMP/err58q.txt" \
+  || gagal "gabung --no-progress -q gagal"
+[ ! -s "$TMP/out58q.txt" ] && [ ! -s "$TMP/err58q.txt" ] \
+  || gagal "gabung --no-progress -q tidak diam total"
+# verify gagal --progress: tanpa done, galat baris terakhir
+"$BIN" --verify "$TMP/hasil-progress58" "$TMP/repo-a" "$TMP/repo-b" \
+  --nama-a salah58 --progress > "$TMP/out58vgagal.txt" 2> "$TMP/err58vgagal.txt" \
+  && gagal "verify --progress nama salah harusnya gagal"
+python3 - "$TMP/err58vgagal.txt" <<'PYEOF58G' || gagal "verify gagal progress ada done/galat bukan terakhir"
+import sys
+lines = open(sys.argv[1]).read().splitlines()
+assert any(l.startswith("hiji: progress 1/6 ") for l in lines), lines
+assert not any("done" in l for l in lines), lines
+assert any(l.startswith("verify GAGAL") for l in lines[5:]), lines
+assert not lines[-1].startswith("hiji: progress"), lines
+PYEOF58G
+# gabung gagal tengah --progress: tanpa done, galat
+# terakhir, output setengah jadi dibersihkan
+"$BIN" "$TMP/repo-a" "$TMP/repo-tidak-ada58" "$TMP/hasil-progress58-gagal" \
+  --progress > "$TMP/out58gagal.txt" 2> "$TMP/err58gagal.txt" \
+  && gagal "gabung sumber hilang --progress harusnya gagal"
+python3 - "$TMP/err58gagal.txt" <<'PYEOF58H' || gagal "gabung gagal progress ada done/galat bukan terakhir"
+import sys
+lines = open(sys.argv[1]).read().splitlines()
+assert lines[0] == "hiji: progress 1/6 validating inputs", lines
+assert not any(l.endswith("done") for l in lines), lines
+assert any(l.startswith("waduh") for l in lines[3:]), lines
+assert not lines[-1].startswith("hiji: progress"), lines
+PYEOF58H
+[ ! -e "$TMP/hasil-progress58-gagal" ] || gagal "gabung gagal progress meninggalkan output"
+# bentuk bernilai/berulang/dua-duanya: invalid_progress
+# sebelum menulis, json murni, stderr kosong
+progress58_buruk() {
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58-buruk" \
+    "$@" --json > "$TMP/out58buruk.json" 2> "$TMP/err58buruk.txt" \
+    && gagal "bentuk progress salah [$*] harusnya gagal"
+  python3 - "$TMP/out58buruk.json" <<'PYEOF58I' || gagal "bentuk salah tidak berkode invalid_progress"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is False and "progress" not in d, d
+assert d["failures"][0]["code"] == "invalid_progress", d
+PYEOF58I
+  [ ! -s "$TMP/err58buruk.txt" ] || gagal "invalid_progress [$*] stderr tidak kosong bareng json"
+  [ ! -e "$TMP/hasil-progress58-buruk" ] || gagal "bentuk salah [$*] menulis output"
+}
+progress58_buruk --progress=true
+progress58_buruk --progress=
+progress58_buruk --progress --progress
+progress58_buruk --no-progress=false
+progress58_buruk --no-progress --no-progress
+progress58_buruk --progress --no-progress
+progress58_buruk --no-progress --progress
+progress58_buruk --dry-run --progress --no-progress
+"$BIN" --verify "$TMP/hasil-progress58" "$TMP/repo-a" "$TMP/repo-b" \
+  --progress --no-progress --json > "$TMP/out58vburuk.json" 2> "$TMP/err58vburuk.txt" \
+  && gagal "verify --progress --no-progress harusnya gagal"
+grep -q '"code":"invalid_progress"' "$TMP/out58vburuk.json" \
+  || gagal "verify dua-duanya tidak berkode invalid_progress"
+[ ! -s "$TMP/err58vburuk.txt" ] || gagal "verify invalid_progress stderr tidak kosong"
+# --progress bareng --quiet: invalid_progress_quiet,
+# termasuk bareng --json; tanpa json galat manusia
+progress58_kode() {
+  kode58="$1"; shift
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58-buruk" \
+    "$@" --json > "$TMP/out58kode.json" 2> "$TMP/err58kode.txt" \
+    && gagal "presedensi progress [$*] harusnya gagal"
+  grep -q "\"code\":\"$kode58\"" "$TMP/out58kode.json" \
+    || gagal "presedensi progress [$*] tidak berkode $kode58"
+  [ ! -s "$TMP/err58kode.txt" ] || gagal "presedensi progress [$*] stderr tidak kosong"
+  [ ! -e "$TMP/hasil-progress58-buruk" ] || gagal "presedensi progress [$*] menulis output"
+}
+progress58_kode invalid_progress_quiet --progress --quiet
+progress58_kode invalid_progress_quiet --progress -q
+progress58_kode invalid_progress --progress=true --quiet=true
+progress58_kode invalid_quiet --quiet=true --progress=true
+progress58_kode invalid_color --color=ngarang --progress=true
+progress58_kode invalid_progress --progress=true --color=ngarang
+progress58_kode invalid_progress --progress --no-progress --quiet=true
+progress58_kode invalid_verbose_quiet --verbose --quiet --progress
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58-buruk" \
+  --progress --quiet > "$TMP/out58pq.txt" 2> "$TMP/err58pq.txt" \
+  && gagal "--progress --quiet tanpa json harusnya gagal"
+grep -q "waduh, --progress tidak bisa bareng --quiet" "$TMP/err58pq.txt" \
+  || gagal "--progress --quiet pesan salah"
+[ ! -e "$TMP/hasil-progress58-buruk" ] || gagal "--progress --quiet menulis output"
+# bawaan terminal: stderr pty tanpa flag tampil,
+# --no-progress dan --quiet di pty diam
+python3 - "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-progress58-pty" <<'PYEOF58J' || gagal "bawaan progress terminal salah"
+import os, pty, subprocess, sys
+bin_, a, b, out = sys.argv[1:5]
+def jalan(extra):
+    master, slave = pty.openpty()
+    proc = subprocess.Popen([bin_, a, b, out, "--dry-run", *extra],
+                            stdout=subprocess.PIPE, stderr=slave)
+    os.close(slave)
+    data = b""
+    try:
+        while True:
+            chunk = os.read(master, 4096)
+            if not chunk:
+                break
+            data += chunk
+    except OSError:
+        pass
+    os.close(master)
+    stdout = proc.communicate(timeout=30)[0]
+    assert proc.returncode == 0, (extra, proc.returncode, data, stdout)
+    return stdout, data.replace(b"\r\n", b"\n")
+stdout, err = jalan([])
+assert b"hiji: progress 1/3 validating inputs (dry-run)" in err, err
+assert b"hiji: progress 3/3 done (dry-run, nothing written)" in err, err
+stdout, err = jalan(["--no-progress"])
+assert b"progress" not in err, err
+stdout, err = jalan(["--quiet"])
+assert stdout == b"" and b"progress" not in err, (stdout, err)
+PYEOF58J
+[ ! -e "$TMP/hasil-progress58-pty" ] || gagal "dry-run pty progress menulis output"
+# help menyebut sintaks + contoh benar
+"$BIN" --help > "$TMP/help58.txt" || gagal "--help gagal"
+grep -q -- "\[--progress|--no-progress\]" "$TMP/help58.txt" \
+  || gagal "help tidak menyebut sintaks progress"
+grep -q "hiji --progress" "$TMP/help58.txt" \
+  || gagal "help tidak ada contoh --progress"
+grep -q "hiji --no-progress" "$TMP/help58.txt" \
+  || gagal "help tidak ada contoh --no-progress"
+grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
+  || gagal "help tidak menyebut invalid_progress_quiet"
+[ "$("$BIN" --version)" = "hiji 0.45.0" ] || gagal "version bukan hiji 0.45.0"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes progress"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes progress"
 
 echo "SEMUA TES LULUS"

@@ -103,16 +103,58 @@ struct Args {
     color: ModeWarna,
     color_dobel: bool,
     color_nilai_salah: bool,
+    /// Kemajuan tahap (--progress/--no-progress, run
+    /// 28 Des 13.01, tim Zeus+Aegir+Ra, kontrak
+    /// kepala Aegir+Ra, core Poseidon+Mani): baris
+    /// teks polos per tahap ke stderr saja, format
+    /// "hiji: progress <tahap>/<total> <label>",
+    /// tanpa ANSI dan tanpa carriage return, label
+    /// dry-run menyebut dry-run, dan baris done
+    /// terakhir cuma kalau benar-benar sukses
+    /// (gagal tidak ada done palsu, galat tetap
+    /// baris terakhir). Tanpa flag kemajuan cuma
+    /// tampil kalau stderr terminal dan tidak
+    /// --quiet; --progress memaksa tampil juga ke
+    /// berkas, --no-progress mematikan di terminal
+    /// maupun berkas. Tanpa flag dan stderr bukan
+    /// terminal keluaran lama persis byte-for-byte.
+    /// Tanpa nilai dan masing-masing sekali saja,
+    /// tidak boleh dua-duanya: bernilai, berulang,
+    /// dan dua-duanya ditolak invalid_progress di
+    /// real_main sebelum menulis, presedensi bentuk
+    /// menurut token malformed pertama seperti flag
+    /// lain, baru sesudahnya konflik --progress
+    /// bareng --quiet/-q ditolak
+    /// invalid_progress_quiet (--no-progress bareng
+    /// --quiet sah). Sah bareng --json (stdout satu
+    /// JSON murni, field progress tidak tampil di
+    /// JSON), --verbose, --color (baris kemajuan
+    /// tetap polos), --verify, dan --dry-run. Exit
+    /// code tidak berubah, dan kegagalan awal
+    /// sebelum pekerjaan mulai tidak mengeluarkan
+    /// baris kemajuan sama sekali.
+    progress: bool,
+    progress_dobel: bool,
+    progress_nilai: bool,
+    no_progress: bool,
+    no_progress_dobel: bool,
+    no_progress_nilai: bool,
+    progress_keduanya: bool,
     /// Bentuk/nilai salah pertama di antara
-    /// --color/--quiet/--verbose menurut urutan
-    /// tokennya (kontrak Aegir): "color_nilai",
+    /// --color/--quiet/--verbose/--progress/
+    /// --no-progress menurut urutan tokennya
+    /// (kontrak Aegir): "color_nilai",
     /// "color_dobel", "quiet_nilai", "quiet_dobel",
-    /// "verbose_nilai", atau "verbose_dobel".
-    /// Pengulangan --color malformed pada
-    /// kemunculan keduanya. Error bentuk dilaporkan
-    /// menurut token malformed pertama ini, baru
-    /// sesudahnya konflik (verbose+quiet,
-    /// quiet+json).
+    /// "verbose_nilai", "verbose_dobel",
+    /// "progress_nilai", "progress_dobel",
+    /// "no_progress_nilai", "no_progress_dobel",
+    /// atau "progress_keduanya". Pengulangan
+    /// --color malformed pada kemunculan keduanya,
+    /// dan --progress bareng --no-progress malformed
+    /// pada token kedua dari pasangan itu. Error
+    /// bentuk dilaporkan menurut token malformed
+    /// pertama ini, baru sesudahnya konflik
+    /// (verbose+quiet, progress+quiet, quiet+json).
     bentuk_salah_pertama: Option<&'static str>,
     message: Option<String>,
     /// Berkas pesan commit gabungan (--message-file/-F);
@@ -448,8 +490,8 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--color[=<always|auto|never>]] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--color[=<always|auto|never>]] [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - for stdin is not supported)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -479,6 +521,8 @@ fn usage() -> &'static str {
   -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
   -v, --verbose          Print extra diagnostics to stderr only: per source the repository, folder, branch, head commit, and commit count, plus the output folder and the merge commit (for --dry-run, the plan and a clear note that nothing will be written; for --verify, the checks that passed). Stdout is exactly the same as without the flag, human text and JSON alike, and the JSON schema is unchanged with no verbose field, so hiji --verbose, hiji -v, hiji --verbose --json, hiji --verify --verbose, and hiji --dry-run --verbose are all fine. Once only and without a value; --verbose=<anything>, -v<anything> (other than the combined -vq/-qv below), and repeating it are refused with invalid_verbose before anything is written, and combining it with --quiet/-q, including -vq and -qv, is refused with invalid_verbose_quiet (a wrongly shaped verbose is reported first). Errors still go to stderr with the same exit code, and a refused verbose flag prints no diagnostics of its own
   --color[=<always|auto|never>]  Colour the human output labels, like git --color: bare --color means --color=always, --color=never never colours, and the default --color=auto colours only when the destination is a terminal (stdout for the summary, stderr for verbose diagnostics and errors, judged separately), unless NO_COLOR is set (any value, including empty) or TERM=dumb, both of which switch auto off; --color=always wins over NO_COLOR and TERM=dumb. Only mode/status/error labels are coloured (the success word, Dry run, verify pass/fail, the verbose: prefix, and the error prefix); paths, names, hashes, and values stay plain and every colour is closed with a reset. With --json, stdout stays one pure JSON object with no ANSI codes and no color field, while verbose diagnostics on stderr follow the stderr colour decision. Combining it with --quiet, --verbose, --verify, or --dry-run is fine: hiji --color, hiji --color=always, hiji --color=never, hiji --verify --color=always, hiji --dry-run --color=never. A separate value word is not taken (write --color=always, not --color always). Once only; any other value (including empty or different capitalization) and repeating it are refused with invalid_color before anything is written
+  --progress             Show plain stage progress lines on stderr, like git --progress: one \"hiji: progress <stage>/<total> <label>\" line per stage (merge: validating inputs, initializing output repository, fetching sources, creating merge commit, finishing output, done; --verify: validating inputs, checking output repository, resolving sources, checking folders and merge commit, checking object integrity, done; --dry-run: validating inputs (dry-run), planning merge (dry-run), done (dry-run, nothing written)). Without the flag progress shows only when stderr is a terminal and --quiet is not given; --progress forces it even when stderr is a file or pipe. Lines are plain text with no ANSI codes and no carriage returns, even with --color=always, and the final done line appears only on success: a failure leaves the error as the last line, with no fake done. Stdout is unchanged, human text and JSON alike, and the JSON schema is unchanged with no progress field, so hiji --progress, hiji --progress --json, hiji --verify --progress, and hiji --dry-run --progress are all fine. Once only and without a value; --progress=<anything>, repeating it, and combining it with --no-progress are refused with invalid_progress before anything is written, and combining it with --quiet/-q is refused with invalid_progress_quiet (a wrongly shaped flag is reported first). An early failure prints no progress at all, and with --json its stdout stays one pure JSON object with the usual failures code and stderr stays empty
+  --no-progress          Never show stage progress lines, like git --no-progress, neither on a terminal nor to a file; stdout, JSON, and exit codes are unchanged and there is no progress field in JSON. Combining it with --quiet/-q, --verbose, --color, --verify, --dry-run, or --json is fine: hiji --no-progress, hiji --no-progress --quiet, hiji --verify --no-progress, hiji --dry-run --no-progress --json. Once only and without a value; --no-progress=<anything>, repeating it, and combining it with --progress are refused with invalid_progress before anything is written
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -565,6 +609,13 @@ fn parse_args() -> Result<Args, String> {
     let mut color_sudah = false;
     let mut color_dobel = false;
     let mut color_nilai_salah = false;
+    let mut progress = false;
+    let mut progress_dobel = false;
+    let mut progress_nilai = false;
+    let mut no_progress = false;
+    let mut no_progress_dobel = false;
+    let mut no_progress_nilai = false;
+    let mut progress_keduanya = false;
     let mut bentuk_salah_pertama: Option<&'static str> = None;
 
     let mut it = env::args().skip(1).peekable();
@@ -1095,6 +1146,55 @@ fn parse_args() -> Result<Args, String> {
                     }
                 }
             }
+            "--progress" => {
+                // Sekali saja dan tidak bareng
+                // --no-progress: pengulangan dan token
+                // kedua pasangan itu malformed di token
+                // ini, ditolak invalid_progress di
+                // real_main sebelum menulis.
+                if progress {
+                    progress_dobel = true;
+                    if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("progress_dobel"); }
+                } else if no_progress {
+                    progress = true;
+                    progress_keduanya = true;
+                    if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("progress_keduanya"); }
+                } else { progress = true; }
+            }
+            s if s.starts_with("--progress=") => {
+                // --progress tanpa nilai; bentuk
+                // bernilai dicatat supaya ditolak
+                // invalid_progress di real_main, bukan
+                // error parse polos.
+                if bentuk_salah_pertama.is_none() {
+                    bentuk_salah_pertama = Some(if progress { "progress_dobel" } else { "progress_nilai" });
+                }
+                if progress { progress_dobel = true; }
+                if no_progress { progress_keduanya = true; }
+                progress = true;
+                progress_nilai = true;
+            }
+            "--no-progress" => {
+                if no_progress {
+                    no_progress_dobel = true;
+                    if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("no_progress_dobel"); }
+                } else if progress {
+                    no_progress = true;
+                    progress_keduanya = true;
+                    if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("progress_keduanya"); }
+                } else { no_progress = true; }
+            }
+            s if s.starts_with("--no-progress=") => {
+                // --no-progress tanpa nilai; dicatat
+                // sama seperti --progress=<apa pun>.
+                if bentuk_salah_pertama.is_none() {
+                    bentuk_salah_pertama = Some(if no_progress { "no_progress_dobel" } else { "no_progress_nilai" });
+                }
+                if no_progress { no_progress_dobel = true; }
+                if progress { progress_keduanya = true; }
+                no_progress = true;
+                no_progress_nilai = true;
+            }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
             "--strict" => strict = true,
@@ -1182,6 +1282,13 @@ fn parse_args() -> Result<Args, String> {
         color,
         color_dobel,
         color_nilai_salah,
+        progress,
+        progress_dobel,
+        progress_nilai,
+        no_progress,
+        no_progress_dobel,
+        no_progress_nilai,
+        progress_keduanya,
         bentuk_salah_pertama,
         message,
         message_file,
@@ -4025,6 +4132,11 @@ fn kerjakan(
 ) -> Result<String, String> {
     let output = &args.output;
 
+    // Kemajuan gabung tahap 2 dari 6: tahap 1
+    // (validating inputs) dicetak pemanggil sesudah
+    // semua validasi dan cek output lolos, tahap 6
+    // (done) cuma sesudah fungsi ini sukses.
+    cetak_progress(args, 2, 6, "initializing output repository");
     let format_arg_init = format!("--object-format={}", args.object_format_efektif);
     // --bare: folder output adalah repo bare itu
     // sendiri (git init --bare memasang core.bare=true,
@@ -4093,6 +4205,7 @@ fn kerjakan(
     let branch_hasil = format!("refs/heads/{}", output_branch_efektif(args));
     git(&["symbolic-ref", "HEAD", &branch_hasil], Some(output))?;
 
+    cetak_progress(args, 3, 6, "fetching sources");
     let mut hasil: Vec<HasilRepo> = Vec::new();
     for (i, src) in args.sources.iter().enumerate() {
         let repo = normalkan_repo(&src.repo);
@@ -4105,6 +4218,7 @@ fn kerjakan(
         )?);
     }
 
+    cetak_progress(args, 4, 6, "creating merge commit");
     let tree = if args.bare {
         // Repo bare tidak punya index/folder kerja,
         // read-tree/write-tree menolak jalan di situ.
@@ -4337,6 +4451,7 @@ fn kerjakan(
         None => commit_gabung,
     };
 
+    cetak_progress(args, 5, 6, "finishing output");
     git(&["update-ref", "HEAD", &commit_gabung], Some(output))?;
     // Checkout hasil cuma buat repo berfolder kerja;
     // repo bare memang tidak punya checkout.
@@ -5309,6 +5424,11 @@ fn dry_run_json(
 /// Folder yang berubah sesudah gabung dilaporkan, bukan digagalkan.
 /// Ref sementara refs/hiji-verify/* dibersihkan lagi di akhir.
 fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
+    // Kemajuan verify tahap 2 dari 6: tahap 1
+    // (validating inputs) dicetak pemanggil sesudah
+    // semua validasi awal lolos, tahap 6 (done)
+    // cuma kalau verify benar-benar lolos.
+    cetak_progress(args, 2, 6, "checking output repository");
     let output = &args.output;
     if !output.is_dir() {
         let pesan = format!(
@@ -5359,6 +5479,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
 
     // Ambil head sumber sekarang (buat info bergerak/tidak dan
     // sebagai acuan cadangan hasil gabungan lama tanpa trailer).
+    cetak_progress(args, 3, 6, "resolving sources");
     let mut sekarang: Vec<Option<HasilRepo>> = Vec::new();
     for (i, src) in args.sources.iter().enumerate() {
         let repo = normalkan_repo(&src.repo);
@@ -5414,6 +5535,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         );
     }
 
+    cetak_progress(args, 4, 6, "checking folders and merge commit");
     let mut acuan: Vec<String> = Vec::new();
     for (i, src) in args.sources.iter().enumerate() {
         let Some(h) = &sekarang[i] else {
@@ -5687,6 +5809,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     // menutupi objek yang sebenarnya tidak terjangkau.
     // --no-reflogs: reflog ref sementara yang sudah dibersihkan
     // tidak boleh menggagalkan repo yang sebenarnya sehat.
+    cetak_progress(args, 5, 6, "checking object integrity");
     let mut fsck_ok = false;
     match git(
         &["fsck", "--full", "--no-progress", "--no-dangling", "--no-reflogs"],
@@ -5841,6 +5964,46 @@ fn cetak_verbose(args: &Args, baris: &[String]) {
         for b in baris {
             eprintln!("{label} {b}");
         }
+    }
+}
+
+/// Keputusan kemajuan murni: --progress memaksa,
+/// --no-progress mematikan, tanpa keduanya cuma
+/// kalau stderr terminal dan tidak --quiet (senyap
+/// memang berarti tidak ada baris kemajuan bawaan;
+/// --progress eksplisit bareng --quiet sudah
+/// ditolak invalid_progress_quiet lebih dulu).
+fn progress_aktif(progress: bool, no_progress: bool, quiet: bool, stderr_terminal: bool) -> bool {
+    if progress {
+        true
+    } else if no_progress {
+        false
+    } else {
+        stderr_terminal && !quiet
+    }
+}
+
+/// Satu baris kemajuan teks polos format Mani:
+/// tanpa ANSI, tanpa carriage return, label tahap
+/// apa adanya.
+fn baris_progress(tahap: u32, total: u32, label: &str) -> String {
+    format!("hiji: progress {tahap}/{total} {label}")
+}
+
+/// Cetak baris kemajuan ke stderr saja kalau
+/// keputusannya aktif; stdout manusia/JSON tidak
+/// disentuh sama sekali dan tidak ada field
+/// progress di JSON. Baris done cuma dicetak
+/// pemanggil sesudah pekerjaan benar-benar
+/// sukses, jadi gagal tidak pernah ber-done palsu.
+fn cetak_progress(args: &Args, tahap: u32, total: u32, label: &str) {
+    if progress_aktif(
+        args.progress,
+        args.no_progress,
+        args.quiet,
+        std::io::stderr().is_terminal(),
+    ) {
+        eprintln!("{}", baris_progress(tahap, total, label));
     }
 }
 
@@ -6017,17 +6180,20 @@ fn real_main() -> Result<String, String> {
 fn real_main_dalam(args: &mut Args) -> Result<String, String> {
 
     // Presedensi bentuk/nilai --color/--quiet/
-    // --verbose (kontrak kepala Aegir): error bentuk
+    // --verbose/--progress/--no-progress (kontrak
+    // kepala Aegir): error bentuk
     // dilaporkan menurut token malformed pertama,
     // pengulangan --color malformed pada kemunculan
     // keduanya, dan konflik baru sesudah bentuk
     // beres. Semuanya sebelum memeriksa apa pun,
     // output dan sumber belum disentuh, dan
     // kegagalan flag ini sendiri tidak mengeluarkan
-    // diagnostik verbose. Bareng --json kegagalan
-    // awal tetap satu objek JSON berkode di stdout
-    // tanpa field color/quiet/verbose; tanpa --json
-    // error manusia di stderr.
+    // diagnostik verbose dan tanpa baris kemajuan.
+    // Bareng --json kegagalan awal tetap satu objek
+    // JSON berkode di stdout tanpa field
+    // color/quiet/verbose/progress, stderr kosong,
+    // kemajuan belum mulai; tanpa --json error
+    // manusia di stderr.
     let bentuk_salah = args.bentuk_salah_pertama.or_else(|| {
         // Cadangan kalau ada penanda dobel/nilai yang
         // lolos pencatatan urutan token.
@@ -6043,6 +6209,16 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
             Some("quiet_dobel")
         } else if args.quiet_nilai {
             Some("quiet_nilai")
+        } else if args.progress_keduanya {
+            Some("progress_keduanya")
+        } else if args.progress_dobel {
+            Some("progress_dobel")
+        } else if args.progress_nilai {
+            Some("progress_nilai")
+        } else if args.no_progress_dobel {
+            Some("no_progress_dobel")
+        } else if args.no_progress_nilai {
+            Some("no_progress_nilai")
         } else {
             None
         }
@@ -6069,6 +6245,26 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
                 "invalid_quiet",
                 "waduh, --quiet/-q cuma boleh disebut sekali".to_string(),
             ),
+            "progress_nilai" => (
+                "invalid_progress",
+                "waduh, --progress tanpa nilai, pakai --progress saja".to_string(),
+            ),
+            "progress_dobel" => (
+                "invalid_progress",
+                "waduh, --progress cuma boleh disebut sekali".to_string(),
+            ),
+            "no_progress_nilai" => (
+                "invalid_progress",
+                "waduh, --no-progress tanpa nilai, pakai --no-progress saja".to_string(),
+            ),
+            "no_progress_dobel" => (
+                "invalid_progress",
+                "waduh, --no-progress cuma boleh disebut sekali".to_string(),
+            ),
+            "progress_keduanya" => (
+                "invalid_progress",
+                "waduh, --progress dan --no-progress tidak bisa bareng; pilih satu".to_string(),
+            ),
             _ => (
                 "invalid_quiet",
                 "waduh, --quiet/-q tanpa nilai, pakai --quiet atau -q saja".to_string(),
@@ -6079,16 +6275,28 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
 
     // Konflik sesudah bentuk: --verbose bareng
     // --quiet/-q (termasuk -vq/-qv) ditolak
-    // invalid_verbose_quiet, lalu --quiet bareng
-    // --json ditolak invalid_quiet_json supaya
-    // skema JSON tidak berubah. --color tidak
-    // berkonflik dengan apa pun: sah bareng
-    // --quiet/--verbose/--verify/--dry-run/--json.
+    // invalid_verbose_quiet, lalu --progress bareng
+    // --quiet/-q ditolak invalid_progress_quiet
+    // (--no-progress bareng --quiet sah), lalu
+    // --quiet bareng --json ditolak
+    // invalid_quiet_json supaya skema JSON tidak
+    // berubah. --color tidak berkonflik dengan
+    // apa pun: sah bareng
+    // --quiet/--verbose/--verify/--dry-run/--json,
+    // dan --progress/--no-progress sah bareng
+    // --json/--verbose/--color/--verify/--dry-run.
     if args.verbose && args.quiet {
         return Err(gagal_awal(
             &*args,
             "invalid_verbose_quiet",
             "waduh, --verbose/-v tidak bisa bareng --quiet/-q; pilih rincian di stderr atau senyap".to_string(),
+        ));
+    }
+    if args.progress && args.quiet {
+        return Err(gagal_awal(
+            &*args,
+            "invalid_progress_quiet",
+            "waduh, --progress tidak bisa bareng --quiet/-q; pilih kemajuan di stderr atau senyap, atau pakai --no-progress bareng --quiet".to_string(),
         ));
     }
     if args.quiet && args.json {
@@ -7196,7 +7404,18 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
     }
 
     if args.verify {
-        return verifikasi(&*args, &nama).map(|teks| senyap(&*args, teks));
+        // Kemajuan verify tahap 1 dari 6, sesudah
+        // semua validasi awal lolos; done cuma kalau
+        // verifikasi() benar-benar lolos, gagal
+        // galatnya tetap baris terakhir.
+        cetak_progress(&*args, 1, 6, "validating inputs");
+        return match verifikasi(&*args, &nama) {
+            Ok(teks) => {
+                cetak_progress(&*args, 6, 6, "done");
+                Ok(senyap(&*args, teks))
+            }
+            Err(e) => Err(e),
+        };
     }
 
     // Guard lama: output sama dengan atau di dalam
@@ -7215,8 +7434,19 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
     }
 
     if args.dry_run {
+        // Kemajuan dry-run 3 tahap, labelnya menyebut
+        // dry-run; done cuma sesudah rencana benar-
+        // benar jadi, dan tidak ada yang ditulis.
+        cetak_progress(&*args, 1, 3, "validating inputs (dry-run)");
+        cetak_progress(&*args, 2, 3, "planning merge (dry-run)");
         if args.json {
-            return dry_run_json(&*args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes);
+            return match dry_run_json(&*args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes) {
+                Ok(teks) => {
+                    cetak_progress(&*args, 3, 3, "done (dry-run, nothing written)");
+                    Ok(teks)
+                }
+                Err(e) => Err(e),
+            };
         }
         let baris: Vec<String> = args
             .sources
@@ -7423,6 +7653,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         if args.verbose {
             cetak_verbose(&*args, &verbose_dry_run(&*args, &nama));
         }
+        cetak_progress(&*args, 3, 3, "done (dry-run, nothing written)");
         return Ok(senyap(&*args, format!(
             "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
@@ -7540,8 +7771,16 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         })?;
     }
 
+    // Kemajuan gabung tahap 1 dari 6, sesudah semua
+    // validasi, cek output, dan editor lolos;
+    // tahap 2-5 dicetak kerjakan(), done cuma
+    // sesudah gabungan benar-benar jadi.
+    cetak_progress(&*args, 1, 6, "validating inputs");
     match kerjakan(&*args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes) {
-        Ok(ringkasan) => Ok(senyap(&*args, ringkasan)),
+        Ok(ringkasan) => {
+            cetak_progress(&*args, 6, 6, "done");
+            Ok(senyap(&*args, ringkasan))
+        }
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
             bersihkan(output, dibuat_baru);
@@ -7603,7 +7842,7 @@ mod tests {
         normalisasi_shared, izin_shared, shared_config_git, catatan_shared_windows,
         ref_format_sah, validasi_note, notes_json,
         editor_dipilih_dari, isi_awal_editor, proses_pesan_edit,
-        warna_aktif, ModeWarna,
+        warna_aktif, ModeWarna, progress_aktif, baris_progress,
     };
     use std::path::Path;
 
@@ -8776,6 +9015,29 @@ mod tests {
         assert!(!warna_aktif(ModeWarna::Auto, false, false, false));
         assert!(!warna_aktif(ModeWarna::Auto, true, true, false));
         assert!(!warna_aktif(ModeWarna::Auto, true, false, true));
+    }
+    #[test]
+    fn progress_keputusan_dan_format_baris() {
+        // --progress memaksa walau stderr berkas,
+        // --no-progress mematikan walau terminal.
+        assert!(progress_aktif(true, false, false, false));
+        assert!(!progress_aktif(false, true, false, true));
+        assert!(!progress_aktif(false, true, false, false));
+        // Tanpa flag cuma terminal dan tidak senyap.
+        assert!(progress_aktif(false, false, false, true));
+        assert!(!progress_aktif(false, false, false, false));
+        assert!(!progress_aktif(false, false, true, true));
+        // Format Mani polos: tanpa ANSI, tanpa CR.
+        assert_eq!(
+            baris_progress(1, 6, "validating inputs"),
+            "hiji: progress 1/6 validating inputs"
+        );
+        assert_eq!(
+            baris_progress(3, 3, "done (dry-run, nothing written)"),
+            "hiji: progress 3/3 done (dry-run, nothing written)"
+        );
+        assert!(!baris_progress(6, 6, "done").contains('\u{1b}'));
+        assert!(!baris_progress(6, 6, "done").contains('\r'));
     }
 
 }

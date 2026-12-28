@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.44.0](https://img.shields.io/badge/version-0.44.0-blueviolet)
+![Version: 0.45.0](https://img.shields.io/badge/version-0.45.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1391,6 +1391,57 @@ the first malformed token is reported; conflicts such as
 are fine. Without the flag and not on a terminal, the output
 is exactly as before, byte for byte.
 
+## Progress output
+
+Pass `--progress` to show plain stage progress lines on
+stderr, like `git --progress`, or `--no-progress` to never
+show them, like `git --no-progress`:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --progress
+hiji --output ./merged ./repo-a ./repo-b --no-progress
+hiji --output ./merged ./repo-a ./repo-b --progress --json
+hiji --verify ./merged ./repo-a ./repo-b --progress
+hiji --output ./merged ./repo-a ./repo-b --dry-run --progress
+hiji --output ./merged ./repo-a ./repo-b --no-progress --quiet
+```
+
+Without either flag, progress shows only when stderr is a
+terminal and `--quiet` is not given; `--progress` forces it
+even when stderr is a file or pipe, and `--no-progress`
+switches it off on a terminal and to a file alike. Without
+a flag and with stderr redirected, the output is exactly as
+before, byte for byte. Each stage is one plain line on
+stderr only, in the form `hiji: progress <stage>/<total>
+<label>`, with no ANSI codes and no carriage returns, even
+with `--color=always`. A merge reports `validating inputs`,
+`initializing output repository`, `fetching sources`,
+`creating merge commit`, `finishing output`, and `done`
+(6 stages); `--verify` reports `validating inputs`,
+`checking output repository`, `resolving sources`,
+`checking folders and merge commit`,
+`checking object integrity`, and `done` (6 stages); a
+`--dry-run` reports `validating inputs (dry-run)`,
+`planning merge (dry-run)`, and
+`done (dry-run, nothing written)` (3 stages). The final
+`done` line appears only on success: a failure leaves the
+error as the last line, with no fake `done`, and an early
+failure prints no progress at all. Stdout is unchanged,
+human text and JSON alike, exit codes are unchanged, and
+the JSON schema is unchanged with no `progress` field, so
+combining either flag with `--json`, `--verbose`,
+`--color`, `--verify`, or `--dry-run` is fine. Each flag
+is once only and without a value: `--progress=<anything>`,
+`--no-progress=<anything>`, repeating either flag, and
+combining `--progress` with `--no-progress` are refused
+with `invalid_progress` before anything is written, and
+combining `--progress` with `--quiet`/`-q` is refused with
+`invalid_progress_quiet` (a wrongly shaped flag is reported
+first; `--no-progress` with `--quiet` is fine). With
+`--json`, an early failure still prints one pure JSON
+object with the usual `failures` code on stdout and
+nothing on stderr.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -1544,7 +1595,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above. Add `--color[=<always|auto|never>]` to colour the human output labels; see "Colour output" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above. Add `--color[=<always|auto|never>]` to colour the human output labels; see "Colour output" above. Add `--progress` or `--no-progress` to show or hide plain stage progress lines on stderr; see "Progress output" above.
 
 Example:
 
