@@ -1538,6 +1538,48 @@ value, and combining `--retry` with `--verify`, fail with
 failure code `invalid_retry` before anything is checked or
 written. Verify a retry result without the flag, as usual.
 
+## Write a git bundle of the merged repository
+
+Pass `--bundle <file>` to also write a git bundle of the
+merged repository after the merge commit is created, so the
+result can be moved or cloned without a server. The equals
+form works too, and the flag may be given once only:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --bundle ./merged.bundle
+hiji ./repo-a ./repo-b ./merged --bundle=./merged.bundle --tag v1.0.0
+git clone ./merged.bundle ./merged-clone
+```
+
+The bundle contains `HEAD`, the output branch, and the
+`--tag` tag when one is made, with the full history behind
+them, so a clone from the bundle reaches every source head
+and passes `--verify` against the sources. Remotes, local
+config, and the repository description do not travel in the
+bundle. The destination must not exist yet, must not be a
+folder or symlink, its parent folder must exist, and it must
+not be inside the output folder or inside a local source.
+The bundle path is not recorded in the merge commit message
+or trailers, so a local path never leaks into the history.
+
+Warning: a bundle is a copy of the repository history and
+is not encrypted. Anyone who gets the file gets that
+history, so treat the bundle like the repository itself.
+
+In `--json` output the dry-run plan and the merge result
+always carry a top-level `bundle` field: the path exactly
+as given when `--bundle` was given, and `null` without the
+flag; verify JSON always reports `bundle:null`, because the
+bundle is not recorded in the history. `--dry-run` records
+the planned path and never creates the file. If writing the
+bundle fails, the partial bundle file is removed and the
+half-made output is cleaned up like other late failures, so
+the merge can simply be repeated. A missing or repeated
+value, an unusable destination, and combining `--bundle`
+with `--verify` fail with failure code `invalid_bundle`
+before anything is checked or written. Verify a bundled
+result without the flag, as usual.
+
 ## Fetch sources in parallel
 
 Pass `--jobs <n>` to fetch or copy the sources in parallel, at
