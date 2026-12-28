@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.0](https://img.shields.io/badge/version-0.55.0-blueviolet)
+![Version: 0.55.1](https://img.shields.io/badge/version-0.55.1-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1619,9 +1619,11 @@ started in while summaries and JSON show it exactly as
 given. One limit sits right here, not in a footnote: a
 bundle only proves the Git objects inside it. Submodule
 contents are not proven, because only the submodule commit
-pointer is recorded; the submodule repository still has to
-be fetched and checked on its own. Git LFS objects are not
-proven either, because the bundle carries the LFS pointer
+pointer (the gitlink) is recorded; verify detects and
+reports those gitlink entries, but the submodule
+repository still has to be fetched and checked on its
+own. Git LFS objects are not proven
+either, because the bundle carries the LFS pointer
 files, not the large files behind them, so a passing fsck
 does not mean the LFS objects are available.
 
@@ -1943,12 +1945,13 @@ normal after fetches, do not fail it). Passing verify means the
 merged histories, folders, and Git objects are intact; it does not
 cover submodule contents, which live outside the repository, or
 the Git LFS objects behind any pointer files in the merged tree:
-verify detects and reports Git LFS pointer files (a text warning
-naming each path, and the JSON `lfs_pointers` field below) because
-those objects are not downloaded or checked, so a passing verify
-is not proof the LFS objects are available or intact (see
-Limitations). The exit code is non-zero when
-anything is missing, so it can gate a script or CI step. Temporary
+verify detects and reports submodule entries (gitlinks) and Git
+LFS pointer files in the merged tree (a text warning naming each
+path, and the JSON `submodules` and `lfs_pointers` fields below)
+because those contents and objects are not downloaded or
+checked, so a passing verify is not proof the submodule contents
+or the LFS objects are available or intact (see
+Limitations). The exit code is non-zero when anything is missing, so it can gate a script or CI step. Temporary
 refs used during verification are removed afterwards.
 
 For scripts and CI, add `--json` to `--verify` to get one JSON
@@ -1966,7 +1969,13 @@ sorted order, `pointers` with each `path`, `oid`, `size`, and
 `verification: "not_verified"`, `truncated`, and `scan_complete`)
 and `invalid_lfs_pointers` for files with the exact Git LFS
 pointer header but a broken `oid` or `size`, which fail verify
-with code `invalid_lfs_pointer` with or without `--strict`. An empty source
+with code `invalid_lfs_pointer` with or without `--strict`. Verify
+JSON also always carries `submodules`, an array with one entry
+per submodule gitlink in the merged tree (`path`, the `commit`
+the gitlink points at, and `verification: "not_verified"`),
+sorted by path and empty (`[]`) when there are none; it is
+separate from `lfs_pointers`, and a gitlink is reported whether
+or not a `.gitmodules` file describes it. An empty source
 is reported as status `empty`, not a failure. The exit code is the
 same as text mode, and failures before verification can even start
 (missing output, not a repository) still print one JSON object.
@@ -1985,6 +1994,7 @@ stays human text, unchanged.
 
 ```bash
 hiji --verify ./merged ./repo-a ./repo-b --json | jq -e '.ok == true'
+hiji --verify ./merged ./repo-a ./repo-b --json | jq -e '.ok == true and (.submodules | length) == 0'
 ```
 
 Add `--strict` to `--verify` when CI should fail on drift, not just
@@ -1994,11 +2004,13 @@ report it: a folder that changed after the merge fails with
 with `trailer_missing` because drift cannot be proven either way.
 Strict also fails with `lfs_pointer_unverified` when the merged
 tree contains Git LFS pointer files, because their objects are
-not verified here; without `--strict` the same finding is only a
-warning. A healthy repository that uses Git LFS therefore fails
-strict verify on purpose, until its LFS objects are fetched and
-checked separately with Git LFS.
-An empty source still passes in strict mode (it is a legitimate
+not verified here, and with `submodule_gitlink_unverified` when
+the merged tree contains submodule entries (gitlinks), because
+their contents are not verified here; without `--strict` the
+same findings are only warnings. A healthy repository that uses
+Git LFS or submodules therefore fails strict verify on purpose,
+until its LFS objects and submodule contents are fetched and
+checked separately. An empty source still passes in strict mode (it is a legitimate
 state, reported as status `empty`), existing failure codes keep
 their meaning, and `--strict` without `--verify` is refused with
 `invalid_strict` before anything is checked. Verify JSON always
@@ -2125,7 +2137,21 @@ The tests check the contents of the folders, that every history is carried over,
 - Submodules: `.gitmodules` from the sources lands inside each source
   folder, so submodule paths and URLs need a manual review after a
   merge. Clone the result with `git clone --recurse-submodules` once
-  the paths point where you want them.
+  the paths point where you want them. `--verify` and
+  `--verify --bundle` detect and report submodule entries
+  (gitlinks, tree entries with mode `160000`) in the merged tree,
+  in both text and JSON output (the `submodules` array, always
+  present and empty when there are none), including gitlinks with
+  no matching `.gitmodules` entry; neither fetches nor checks the
+  submodule contents behind those entries, and the commit a
+  gitlink points at is not expected to exist in the merged
+  repository. A passing verification is therefore not proof the
+  submodule contents are available or intact: without `--strict`
+  the finding is only a warning, while `--strict` fails on it
+  with `submodule_gitlink_unverified`, and each submodule must be
+  fetched and checked separately before the merged result is
+  relied on. Detection covers gitlinks in the merged tree only,
+  not submodule contents or gitlinks elsewhere in history.
 - Git LFS: `--verify` and `--verify --bundle` only detect and
   report Git LFS pointer files in the merged tree, in both text
   and JSON output; neither downloads nor checks the existence,
