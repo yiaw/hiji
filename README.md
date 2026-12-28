@@ -1538,6 +1538,60 @@ value, and combining `--retry` with `--verify`, fail with
 failure code `invalid_retry` before anything is checked or
 written. Verify a retry result without the flag, as usual.
 
+## Fetch remote sources over IPv4 or IPv6 only
+
+Pass `--ipv4` (or `-4`) to fetch remote sources over IPv4
+only, or `--ipv6` (or `-6`) for IPv6 only, like
+`git fetch -4`/`-6`. Exactly one of the four forms may be
+given, once only and without a value:
+
+```bash
+hiji https://example.com/repo-a.git https://example.com/repo-b.git --output ./merged --ipv4 --json
+hiji https://example.com/repo-a.git ./repo-b ./merged -6
+hiji https://example.com/repo-a.git https://example.com/repo-b.git ./merged --ipv4 --dry-run
+```
+
+The limit applies to every fetch of a remote source, and
+also to resolving a remote source's branch and head before
+fetching. `git ls-remote` does not accept `-4`/`-6`, so
+hiji resolves those with a restricted fetch probe into a
+temporary repository instead of an unrestricted
+`ls-remote`; the probe is removed afterwards. `--timeout`,
+`--retry`, and `--jobs` keep applying to each attempt and
+source as usual, always with the same address family.
+
+Be honest about what it means: the flag only restricts how
+hiji itself fetches remote sources. It does not filter
+repository contents, history, or addresses written inside a
+repository, and it has no effect on local sources, which are
+fetched as usual. When every source is local, hiji warns
+once on stderr that the limit does not apply and carries
+on. A proxy, an external transport, a redirect, an SSH or
+credential helper, or lazy promisor fetching after a
+`--filter` merge can still resolve or connect outside this
+limit, so it is not an end-to-end guarantee about every
+connection a tool might make later. If a remote has no
+address in the chosen family, fetching it fails and hiji
+never silently falls back to the other family; the
+half-made output is cleaned up like other fetch failures.
+
+When at least one remote source was actually fetched under
+the limit, the merge commit records a `Hiji-IP-Version: 4`
+or `Hiji-IP-Version: 6` trailer next to the `Hiji-Source:`
+trailers; with only local sources no trailer is recorded.
+In `--json` output the dry-run plan and the merge result
+always carry a top-level `ip_version` field: the integer
+`4` or `6` when the flag was given, and `null` without it.
+Verify JSON always reports `ip_version:null`, because
+verify does not fetch under this flag. Repeating the flag
+(including the alias, such as `-4 --ipv4`), combining both
+families, a value form such as `--ipv4=true` or `-4=1`, a
+combined short form such as `-46`, and combining the flag
+with `--verify` fail with failure code
+`invalid_ip_version` before anything is checked or
+written. Verify an `--ipv4`/`--ipv6` result without the
+flag, as usual.
+
 ## Write a git bundle of the merged repository
 
 Pass `--bundle <file>` to also write a git bundle of the

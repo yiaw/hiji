@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.52.0" ] || gagal "version bukan hiji 0.52.0"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.52.0" ] || gagal "version bukan hiji 0.52.0"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.52.0" ] || gagal "version bukan hiji 0.52.0"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.52.0" ] || gagal "version bukan hiji 0.52.0"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.52.0" ] || gagal "version bukan hiji 0.52.0"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5354,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.52.0" ] || gagal "version bukan hiji 0.52.0"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,7 +5458,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.52.0" ] || gagal "version bukan hiji 0.52.0"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5537,7 +5537,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.52.0" ] || gagal "version bukan hiji 0.52.0"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5623,7 +5623,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.52.0" ] || gagal "version bukan hiji 0.52.0"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5690,7 +5690,142 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.52.0" ] || gagal "version bukan hiji 0.52.0"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+
+# 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
+# remote ke satu keluarga IP (run 28 Des 21.01,
+# tim Zeus+Aegir+Ra), json "ip_version",
+# trailer Hiji-IP-Version. Sumber file://
+# diperlakukan remote seperti tes 63/64.
+"$BIN" "$URL63A" "$URL63B" "$TMP/hasil-ip-dry" \
+  --ipv4 --dry-run --json > "$TMP/out66dry.json" \
+  || gagal "dry-run ipv4 gagal"
+grep -q '"ip_version":4' "$TMP/out66dry.json" \
+  || gagal "dry-run json ip_version salah"
+[ ! -e "$TMP/hasil-ip-dry" ] || gagal "dry-run ipv4 menulis output"
+"$BIN" "$URL63A" "$URL63B" "$TMP/hasil-ip4" \
+  --ipv4 --json > "$TMP/out66.json" || gagal "gabung ipv4 gagal"
+grep -q '"ip_version":4' "$TMP/out66.json" \
+  || gagal "json ip_version 4 salah"
+git -C "$TMP/hasil-ip4" log -1 --format=%B \
+  | grep -q "^Hiji-IP-Version: 4$" \
+  || gagal "trailer Hiji-IP-Version 4 tidak tercatat"
+"$BIN" --verify "$TMP/hasil-ip4" "$URL63A" "$URL63B" --json \
+  > "$TMP/out66verify.json" || gagal "verify hasil ipv4 gagal"
+grep -q '"ip_version":null' "$TMP/out66verify.json" \
+  || gagal "verify json ip_version harus null"
+"$BIN" "$URL63A" "$URL63B" "$TMP/hasil-ip6" \
+  -6 --json > "$TMP/out66b.json" || gagal "gabung -6 gagal"
+grep -q '"ip_version":6' "$TMP/out66b.json" \
+  || gagal "json ip_version 6 salah"
+git -C "$TMP/hasil-ip6" log -1 --format=%B \
+  | grep -q "^Hiji-IP-Version: 6$" \
+  || gagal "trailer Hiji-IP-Version 6 tidak tercatat"
+# tanpa flag: ip_version null, tanpa trailer
+grep -q '"ip_version":null' "$TMP/out65null.json" \
+  || gagal "json ip_version null salah"
+# semua sumber lokal: lolos, peringatan tepat
+# satu baris stderr, tanpa trailer
+"$BIN" "$TMP/repo-filter-a" "$TMP/repo-filter-b" "$TMP/hasil-ip-lokal" \
+  --ipv4 --json > "$TMP/out66lokal.json" 2> "$TMP/err66lokal.txt" \
+  || gagal "gabung ipv4 lokal gagal"
+grep -q '"ip_version":4' "$TMP/out66lokal.json" \
+  || gagal "json ip_version lokal salah"
+[ "$(grep -c "semua sumber lokal" "$TMP/err66lokal.txt")" = "1" ] \
+  || gagal "peringatan ipv4 semua lokal harus tepat satu baris"
+git -C "$TMP/hasil-ip-lokal" log -1 --format=%B \
+  | grep -q "Hiji-IP-Version" && gagal "ipv4 lokal tidak boleh bertrailer"
+"$BIN" "$TMP/repo-filter-a" "$TMP/repo-filter-b" "$TMP/hasil-ip-lokal-dry" \
+  -6 --dry-run --json > "$TMP/out66lokaldry.json" 2> "$TMP/err66lokaldry.txt" \
+  || gagal "dry-run -6 lokal gagal"
+grep -q '"ip_version":6' "$TMP/out66lokaldry.json" \
+  || gagal "dry-run json ip_version lokal salah"
+[ "$(grep -c "semua sumber lokal" "$TMP/err66lokaldry.txt")" = "1" ] \
+  || gagal "peringatan dry-run -6 semua lokal harus tepat satu baris"
+[ ! -e "$TMP/hasil-ip-lokal-dry" ] || gagal "dry-run -6 lokal menulis output"
+# campuran lokal+remote: trailer tercatat,
+# tanpa peringatan semua-lokal
+"$BIN" "$TMP/repo-filter-a" "$URL63B" "$TMP/hasil-ip-campur" \
+  -4 --json > "$TMP/out66campur.json" 2> "$TMP/err66campur.txt" \
+  || gagal "gabung ipv4 campuran gagal"
+grep -q '"ip_version":4' "$TMP/out66campur.json" \
+  || gagal "json ip_version campuran salah"
+grep -q "semua sumber lokal" "$TMP/err66campur.txt" \
+  && gagal "campuran tidak boleh diperingatkan semua lokal"
+git -C "$TMP/hasil-ip-campur" log -1 --format=%B \
+  | grep -q "^Hiji-IP-Version: 4$" \
+  || gagal "trailer campuran tidak tercatat"
+# bukti -4 diteruskan ke git remote tanpa
+# jaringan sungguhan: stub git di PATH
+# mencatat argv lalu meneruskan ke git asli.
+# Fetch/probe sumber file:// wajib memuat -4,
+# fetch sumber lokal dan impor staging jobs
+# tidak boleh memuat -4, dan tidak boleh ada
+# ls-remote ke sumber file:// (ls-remote
+# tidak menerima -4, probe fetch terbatas
+# yang dipakai). Ini membuktikan argumen
+# diteruskan, bukan membuktikan keluarga IP
+# koneksi jaringan sungguhan.
+mkdir -p "$TMP/stub66"
+cat > "$TMP/stub66/git" <<EOF66
+#!/bin/sh
+echo "\$@" >> "$TMP/gitlog66.txt"
+exec $(command -v git) "\$@"
+EOF66
+chmod +x "$TMP/stub66/git"
+PATH="$TMP/stub66:$PATH" "$BIN" "$TMP/repo-filter-a" "$URL63B" \
+  "$TMP/hasil-ip-stub" --ipv4 --jobs 2 --json \
+  > "$TMP/out66stub.json" 2> "$TMP/err66stub.txt" \
+  || gagal "gabung ipv4 stub git gagal"
+grep -q "^fetch .* -4 .* $URL63B " "$TMP/gitlog66.txt" \
+  || gagal "fetch remote tidak memuat -4"
+grep "^fetch " "$TMP/gitlog66.txt" | grep -F "$URL63B" \
+  | grep -qv " -4 " \
+  && gagal "ada fetch remote tanpa -4"
+grep "^fetch " "$TMP/gitlog66.txt" | grep -F "$TMP/repo-filter-a" \
+  | grep -q " -4 " \
+  && gagal "fetch sumber lokal tidak boleh memuat -4"
+grep "^fetch " "$TMP/gitlog66.txt" | grep "hiji-jobs" \
+  | grep -q " -4 " \
+  && gagal "impor staging lokal tidak boleh memuat -4"
+grep "^ls-remote " "$TMP/gitlog66.txt" | grep -qF "$URL63B" \
+  && gagal "ls-remote remote tanpa batas tidak boleh jalan"
+# flag rusak: invalid_ip_version, stdout JSON
+# murni berkode, tanpa menulis
+ip_buruk66() {
+  "$BIN" "$URL63A" "$URL63B" "$TMP/hasil-ip-buruk" \
+    "$@" --json > "$TMP/out66buruk.json" 2> "$TMP/err66buruk.txt" \
+    && gagal "ip tidak sah [$*] harusnya gagal"
+  grep -q '"code":"invalid_ip_version"' "$TMP/out66buruk.json" \
+    || gagal "ip tidak sah [$*] tidak berkode invalid_ip_version"
+  python3 -c "import json,sys; json.load(open(sys.argv[1]))" \
+    "$TMP/out66buruk.json" \
+    || gagal "ip tidak sah [$*] stdout bukan JSON murni"
+  [ ! -e "$TMP/hasil-ip-buruk" ] \
+    || gagal "ip tidak sah [$*] menulis output"
+}
+ip_buruk66 --ipv4 --ipv6
+ip_buruk66 -4 -6
+ip_buruk66 --ipv4 --ipv4
+ip_buruk66 -4 --ipv4
+ip_buruk66 --ipv6 -6
+ip_buruk66 --ipv4=1
+ip_buruk66 --ipv6=true
+ip_buruk66 -4=1
+ip_buruk66 -46
+ip_buruk66 -44
+ip_buruk66 --ipv4 --dry-run --ipv6
+"$BIN" --verify "$TMP/hasil-ip4" "$URL63A" "$URL63B" \
+  --ipv4 --json > "$TMP/out66vv.json" 2>/dev/null \
+  && gagal "verify bareng --ipv4 harusnya gagal"
+grep -q '"code":"invalid_ip_version"' "$TMP/out66vv.json" \
+  || gagal "verify bareng ipv4 tidak berkode invalid_ip_version"
+"$BIN" --help > "$TMP/help66.txt" || gagal "--help gagal"
+grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
+  || gagal "help tidak menyebut sintaks ipv4/ipv6"
+grep -q "invalid_ip_version" "$TMP/help66.txt" \
+  || gagal "help tidak menyebut invalid_ip_version"
+[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
 
 
 echo "SEMUA TES LULUS"
