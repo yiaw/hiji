@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.47.0" ] || gagal "version bukan hiji 0.47.0"
+[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.47.0" ] || gagal "version bukan hiji 0.47.0"
+[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.47.0" ] || gagal "version bukan hiji 0.47.0"
+[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.47.0" ] || gagal "version bukan hiji 0.47.0"
+[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,10 +5141,223 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.47.0" ] || gagal "version bukan hiji 0.47.0"
+[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth B berubah sesudah tes depth"
+
+# 61. --jobs <n>: sumber diambil paralel maks n
+# bersamaan, hasil identik --jobs 1 (parent,
+# trailer, folder, pesan urutan masukan), bawaan
+# 1, field jobs integer di dry-run+gabung JSON,
+# satu sumber gagal output bersih tanpa sukses
+# palsu, nilai rusak invalid_jobs sebelum
+# menulis, bareng --verify ditolak.
+for r in a b c d; do
+  mkdir -p "$TMP/repo-jobs-$r" && cd "$TMP/repo-jobs-$r" \
+    && git init -q -b main
+  for i in 1 2 3; do
+    echo "jobs $r $i" > isi.txt && git add . \
+      && git commit -qm "commit jobs $r $i"
+  done
+done
+# dry-run: json jobs integer, teks menyebut jobs,
+# tanpa menulis; tanpa flag jobs 1
+"$BIN" --output "$TMP/hasil-jobs-dry" \
+  "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  --jobs 4 --dry-run --json > "$TMP/out61dry.json" \
+  || gagal "dry-run jobs gagal"
+python3 - "$TMP/out61dry.json" <<'PYEOF61' || gagal "dry-run json jobs salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["jobs"] == 4, d
+PYEOF61
+[ ! -e "$TMP/hasil-jobs-dry" ] || gagal "dry-run jobs menulis output"
+"$BIN" --output "$TMP/hasil-jobs-dry" \
+  "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  --jobs=4 --dry-run > "$TMP/out61dry.txt" \
+  || gagal "dry-run jobs teks gagal"
+grep -q "jobs: 4" "$TMP/out61dry.txt" \
+  || gagal "dry-run teks jobs tidak menyebut jumlah"
+[ ! -e "$TMP/hasil-jobs-dry" ] || gagal "dry-run jobs teks menulis output"
+"$BIN" --output "$TMP/hasil-jobs-dry" \
+  "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  --dry-run --json > "$TMP/out61dry2.json" \
+  || gagal "dry-run tanpa jobs gagal"
+grep -q '"jobs":1' "$TMP/out61dry2.json" \
+  || gagal "dry-run json tanpa jobs bukan 1"
+# gabung jobs 1 vs jobs 4 tanggal sama: commit
+# gabungan, parent, trailer, folder identik
+"$BIN" --output "$TMP/hasil-jobs-1" \
+  "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  "$TMP/repo-jobs-c" "$TMP/repo-jobs-d" \
+  --jobs 1 --date "2026-12-28T16:01:00+07:00" --json \
+  > "$TMP/out61j1.json" || gagal "gabung jobs 1 gagal"
+"$BIN" --output "$TMP/hasil-jobs-4" \
+  "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  "$TMP/repo-jobs-c" "$TMP/repo-jobs-d" \
+  --jobs=4 --date "2026-12-28T16:01:00+07:00" --json \
+  > "$TMP/out61j4.json" || gagal "gabung jobs 4 gagal"
+python3 - "$TMP/out61j1.json" "$TMP/out61j4.json" <<'PYEOF61B' || gagal "json gabung jobs salah"
+import json, sys
+d1 = json.load(open(sys.argv[1]))
+d4 = json.load(open(sys.argv[2]))
+assert d1["ok"] is True and d1["jobs"] == 1, d1
+assert d4["ok"] is True and d4["jobs"] == 4, d4
+assert d1["merge_commit"] == d4["merge_commit"], (d1, d4)
+assert d1["sources"] == d4["sources"], (d1, d4)
+PYEOF61B
+[ "$(git -C "$TMP/hasil-jobs-1" rev-parse HEAD)" = \
+  "$(git -C "$TMP/hasil-jobs-4" rev-parse HEAD)" ] \
+  || gagal "commit gabungan jobs 4 tidak identik jobs 1"
+[ "$(git -C "$TMP/hasil-jobs-1" rev-list --parents -n 1 HEAD)" = \
+  "$(git -C "$TMP/hasil-jobs-4" rev-list --parents -n 1 HEAD)" ] \
+  || gagal "urutan parent jobs 4 tidak identik jobs 1"
+[ "$(git -C "$TMP/hasil-jobs-1" log -1 --format=%B)" = \
+  "$(git -C "$TMP/hasil-jobs-4" log -1 --format=%B)" ] \
+  || gagal "pesan/trailer jobs 4 tidak identik jobs 1"
+git -C "$TMP/hasil-jobs-4" log -1 --format=%B \
+  | grep -c "^Hiji-Source: " | grep -qx 4 \
+  || gagal "trailer Hiji-Source jobs 4 bukan 4"
+for r in a b c d; do
+  [ "$(cat "$TMP/hasil-jobs-4/repo-jobs-$r/isi.txt")" = "jobs $r 3" ] \
+    || gagal "folder jobs 4 repo-jobs-$r salah"
+done
+[ -z "$(find "$TMP/hasil-jobs-4/.git" -maxdepth 1 -name 'hiji-jobs-*')" ] \
+  || gagal "staging jobs tertinggal di .git hasil"
+"$BIN" --verify "$TMP/hasil-jobs-4" \
+  "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  "$TMP/repo-jobs-c" "$TMP/repo-jobs-d" --json \
+  > "$TMP/out61verify.json" || gagal "verify hasil jobs 4 gagal"
+grep -q '"ok":true' "$TMP/out61verify.json" \
+  || gagal "verify hasil jobs 4 tidak ok"
+# tanpa flag jobs 1 di json gabung, perilaku lama
+"$BIN" "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  "$TMP/hasil-jobs-tanpa" --json > "$TMP/out61tanpa.json" \
+  || gagal "gabung tanpa jobs gagal"
+grep -q '"jobs":1' "$TMP/out61tanpa.json" \
+  || gagal "json gabung tanpa jobs bukan 1"
+# verbose tetap stderr, stdout json murni
+"$BIN" "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  "$TMP/hasil-jobs-verbose" --jobs 2 --verbose --json \
+  > "$TMP/out61verbose.json" 2> "$TMP/err61verbose.txt" \
+  || gagal "gabung jobs verbose gagal"
+python3 - "$TMP/out61verbose.json" <<'PYEOF61C' || gagal "stdout jobs verbose bukan json murni"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["jobs"] == 2, d
+PYEOF61C
+grep -q "^verbose: jobs: 2" "$TMP/err61verbose.txt" \
+  || gagal "verbose jobs tidak di stderr"
+grep -q "verbose:" "$TMP/out61verbose.json" \
+  && gagal "verbose jobs bocor ke stdout"
+# depth + jobs: batas shallow tetap persis
+"$BIN" "$URL60A" "$URL60B" "$TMP/hasil-jobs-depth" \
+  --depth 2 --jobs 2 --json > "$TMP/out61depth.json" \
+  || gagal "gabung depth jobs gagal"
+grep -q '"depth":2,"jobs":2' "$TMP/out61depth.json" \
+  || gagal "json depth jobs salah"
+[ "$(git -C "$TMP/hasil-jobs-depth" rev-parse --is-shallow-repository)" = "true" ] \
+  || gagal "hasil depth jobs tidak shallow"
+[ "$(git -C "$TMP/hasil-jobs-depth" rev-list --count HEAD)" = "5" ] \
+  || gagal "hasil depth jobs jumlah commit bukan 5"
+"$BIN" --verify "$TMP/hasil-jobs-depth" "$URL60A" "$URL60B" \
+  > /dev/null || gagal "verify hasil depth jobs gagal"
+# satu sumber gagal di tengah: exit bukan nol,
+# error menyebut sumbernya, output dibersihkan
+# (folder kosong yang sudah ada tetap kosong),
+# tanpa sukses palsu di json
+mkdir -p "$TMP/hasil-jobs-gagal"
+"$BIN" --output "$TMP/hasil-jobs-gagal" \
+  "$TMP/repo-jobs-a" "$TMP/repo-jobs-tidak-ada" \
+  "$TMP/repo-jobs-b" --jobs 3 --json \
+  > "$TMP/out61gagal.json" 2> "$TMP/err61gagal.txt" \
+  && gagal "jobs sumber gagal harusnya gagal"
+python3 - "$TMP/out61gagal.json" <<'PYEOF61D' || gagal "json jobs gagal salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is False, d
+assert "repo-jobs-tidak-ada" in d["failures"][0]["message"], d
+PYEOF61D
+[ -z "$(ls -A "$TMP/hasil-jobs-gagal")" ] \
+  || gagal "output jobs gagal tidak dibersihkan"
+"$BIN" --output "$TMP/hasil-jobs-gagal-baru" \
+  "$TMP/repo-jobs-a" "$TMP/repo-jobs-tidak-ada" \
+  "$TMP/repo-jobs-b" --jobs 3 \
+  > /dev/null 2> "$TMP/err61gagal2.txt" \
+  && gagal "jobs sumber gagal manusia harusnya gagal"
+grep -q "repo-jobs-tidak-ada" "$TMP/err61gagal2.txt" \
+  || gagal "error jobs gagal tidak menyebut sumbernya"
+[ ! -e "$TMP/hasil-jobs-gagal-baru" ] \
+  || gagal "output jobs gagal baru tertinggal"
+# nilai tidak sah: invalid_jobs sebelum menulis,
+# stdout json murni, stderr kosong
+jobs_buruk61() {
+  "$BIN" "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+    "$TMP/hasil-jobs-buruk" \
+    "$@" --json > "$TMP/out61buruk.json" 2> "$TMP/err61buruk.txt" \
+    && gagal "jobs tidak sah [$*] harusnya gagal"
+  grep -q '"code":"invalid_jobs"' "$TMP/out61buruk.json" \
+    || gagal "jobs tidak sah [$*] tidak berkode invalid_jobs"
+  python3 -c "import json,sys; json.load(open(sys.argv[1]))" \
+    "$TMP/out61buruk.json" \
+    || gagal "jobs tidak sah [$*] stdout bukan json murni"
+  [ ! -s "$TMP/err61buruk.txt" ] \
+    || gagal "jobs tidak sah [$*] stderr tidak kosong saat json"
+  [ ! -e "$TMP/hasil-jobs-buruk" ] \
+    || gagal "jobs tidak sah [$*] menulis output"
+}
+jobs_buruk61 --jobs 0
+jobs_buruk61 --jobs 17
+jobs_buruk61 --jobs=-1
+jobs_buruk61 --jobs -1
+jobs_buruk61 --jobs 1.5
+jobs_buruk61 --jobs abc
+jobs_buruk61 --jobs=
+jobs_buruk61 --jobs 99999999999999999999
+jobs_buruk61 --jobs 2 --jobs=4
+# nilai hilang di akhir argumen
+"$BIN" "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  "$TMP/hasil-jobs-buruk" --json --jobs \
+  > "$TMP/out61buruk.json" 2>/dev/null \
+  && gagal "jobs tanpa nilai harusnya gagal"
+grep -q '"code":"invalid_jobs"' "$TMP/out61buruk.json" \
+  || gagal "jobs tanpa nilai tidak berkode invalid_jobs"
+[ ! -e "$TMP/hasil-jobs-buruk" ] || gagal "jobs tanpa nilai menulis output"
+# bareng --verify ditolak satu kode, pesan menyebut verify
+"$BIN" --verify "$TMP/hasil-jobs-4" \
+  "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  "$TMP/repo-jobs-c" "$TMP/repo-jobs-d" \
+  --jobs 2 --json > "$TMP/out61v.json" 2>/dev/null \
+  && gagal "verify bareng --jobs harusnya gagal"
+grep -q '"code":"invalid_jobs"' "$TMP/out61v.json" \
+  || gagal "verify bareng jobs tidak berkode invalid_jobs"
+grep -q -- "--verify" "$TMP/out61v.json" \
+  || gagal "verify bareng jobs pesan tidak menyebut verify"
+# manusia: exit bukan nol, pesan jelas di stderr
+"$BIN" "$TMP/repo-jobs-a" "$TMP/repo-jobs-b" \
+  "$TMP/hasil-jobs-buruk" --jobs 0 \
+  > /dev/null 2> "$TMP/err61manusia.txt" \
+  && gagal "jobs 0 manusia harusnya gagal"
+grep -q -- "--jobs butuh bilangan bulat 1 sampai 16" \
+  "$TMP/err61manusia.txt" \
+  || gagal "jobs 0 pesan manusia tidak jelas"
+[ ! -e "$TMP/hasil-jobs-buruk" ] || gagal "jobs 0 manusia menulis output"
+# help menyebut sintaks + contoh benar + kode
+"$BIN" --help > "$TMP/help61.txt" || gagal "--help gagal"
+grep -q -- "\[--jobs <n>\]" "$TMP/help61.txt" \
+  || gagal "help tidak menyebut sintaks jobs"
+grep -q "hiji --jobs 4" "$TMP/help61.txt" \
+  || gagal "help tidak ada contoh --jobs 4"
+grep -q "hiji --jobs=4" "$TMP/help61.txt" \
+  || gagal "help tidak ada contoh --jobs=4"
+grep -q "invalid_jobs" "$TMP/help61.txt" \
+  || gagal "help tidak menyebut invalid_jobs"
+[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
+for r in a b c d; do
+  [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
+    || gagal "repo jobs $r berubah sesudah tes jobs"
+done
 
 echo "SEMUA TES LULUS"

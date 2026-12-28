@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.47.0](https://img.shields.io/badge/version-0.47.0-blueviolet)
+![Version: 0.48.0](https://img.shields.io/badge/version-0.48.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1412,6 +1412,56 @@ source in the source repository first (`git fetch --unshallow`
 there, see "If a source is a shallow clone" below), then merge
 without `--depth`.
 
+## Fetch sources in parallel
+
+Pass `--jobs <n>` to fetch or copy the sources in parallel, at
+most `n` at a time. The equals form works too, the flag may be
+given once only, and `n` is a whole number from 1 to 16:
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b ./repo-c ./repo-d --jobs 4 --json
+hiji ./repo-a ./repo-b ./merged --jobs=2
+hiji --output ./merged ./repo-a ./repo-b --jobs 4 --dry-run
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
+The default is `--jobs 1`: one source at a time, exactly the
+behaviour from before this flag existed. With a higher number,
+up to that many sources are fetched at once, each into its own
+temporary staging repository inside the output git directory,
+and then imported into the output in the order the sources
+were given. The staging copies are removed before the merge
+finishes. The merged result is identical whatever the number
+is: merge-commit parents, `Hiji-Source:` trailers, folders,
+and message order all follow the input order, never the order
+the sources finished in, so `--jobs 4` and `--jobs 1` produce
+the same merge (with the same `--date`, even the same merge
+commit).
+
+Be honest about the limits: parallel fetching mainly helps
+when several remote sources are slow to reach. Local sources
+may not get any faster — the staging copy is extra work — and
+no time saving is promised. A parallel merge also needs
+temporary disk space for the staging copies on top of the
+result itself. If one source fails, the error names that
+source, the half-made output is cleaned up as usual, and the
+exit code is non-zero; there is no partial or fake success.
+`--depth`, `--bare`, `--separate-git-dir`, `--no-checkout`,
+and the other companion flags keep working with `--jobs`,
+including the shallow boundary a depth-limited remote fetch
+records.
+
+`--dry-run` is fine with `--jobs`: the plan names the number
+and fetches nothing. In `--json` output the dry-run plan and
+the merge result always carry a top-level `jobs` integer —
+the given number, or `1` without the flag — and stdout stays
+one pure JSON object; `--verbose` diagnostics stay on stderr
+and name the jobs count there. A missing, non-numeric, zero,
+negative, fractional, or over-16 value, repeating the flag,
+and combining it with `--verify` fail with failure code
+`invalid_jobs` before anything is checked or written.
+Verify a parallel merge result without the flag, as usual.
+
 ## Quiet output
 
 Pass `--quiet` (or `-q`) to suppress the human success summary,
@@ -1689,6 +1739,8 @@ history (see "Limit remote history depth" above).
 - The merge commit reflog entry on the output branch and `HEAD` can carry a custom message with `--reflog-message <text>` (also `--reflog-message=<text>`, once only), the manual-git equivalent of `GIT_REFLOG_ACTION` for the merge, readable with `git reflog show --format=%gs`; one line, at most 1024 characters after trimming, trimmed text stored and shown, empty or control-character text (including newline, carriage return, and tab) refused with `invalid_reflog_message`, as are repeating it and combining it with `--verify`. The explicit flag wins over an environment `GIT_REFLOG_ACTION`, only the merge commit entry gets the message (tag and notes reflogs do not), `--bare` still creates the branch and `HEAD` entries with it without persisting `core.logAllRefUpdates`, `--separate-git-dir` keeps the reflog in the separate git directory, `--tag` and `--note` still work, and without the flag behaviour is unchanged except merge and dry-run JSON gain `reflog_message:null`; `--verify` does not check the reflog.
 - Remote history can be limited with `--depth <n>` (also `--depth=<n>`, once only, 1 to 2147483647), like `git clone --depth`: `--depth 50` fetches the newest 50 levels of history from each remote source head, for runs such as CI that do not need the full history. Only remote sources are limited; a local source is fetched in full, is not cut or turned shallow, and hiji warns on stderr that the flag does not apply to it. The result is shallow and is not a complete history — older commits are simply absent, and no size or percentage saving is promised — and a remote or protocol that cannot serve a shallow fetch fails clearly instead of silently falling back to a full fetch. When the limit was actually applied to a remote fetch, the merge commit records a `Hiji-Depth: <n>` trailer and `--verify` reports the result honestly as shallow per source and in the headline, while a shallow output without that trailer still fails with `output_shallow`; verification never deepens the result. Merge, dry-run, and verify JSON always carry a top-level `depth` field (the positive integer, or `null` without the flag), and verify JSON marks each source `shallow`. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with `--verify` or `--unshallow` (hiji has no `--unshallow` flag) are refused with `invalid_depth` before anything is written, and a depth result is verified without the flag.
 
+- Sources can be fetched in parallel with `--jobs <n>` (also `--jobs=<n>`, once only, 1 to 16, default 1): at most `n` sources are fetched at once into temporary staging repositories and then imported in input order, so merge-commit parents, `Hiji-Source:` trailers, folders, and message order are identical to `--jobs 1`, never completion order. Parallel fetching mainly helps with several slow remote sources; local sources may not get any faster, no time saving is promised, and temporary disk space for the staging copies is needed on top of the result. One failing source names itself in the error, cleans the half-made output up, and exits non-zero. `--dry-run` records the plan and fetches nothing; dry-run and merge JSON always carry a `jobs` integer (1 without the flag) with stdout staying one pure JSON object, and `--verbose` stays on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with `--verify` are refused with `invalid_jobs` before anything is written, and a parallel result is verified without the flag.
+
 ## If a source is a shallow clone
 
 Hiji refuses shallow sources, because a cut history cannot prove a
@@ -1730,7 +1782,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--reflog-message <text>` to set the reflog message of the merge commit entry; see "Set the reflog message of the merge commit" above. Add `--depth <n>` to limit how much history is fetched from remote sources; see "Limit remote history depth" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above. Add `--color[=<always|auto|never>]` to colour the human output labels; see "Colour output" above. Add `--progress` or `--no-progress` to show or hide plain stage progress lines on stderr; see "Progress output" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--reflog-message <text>` to set the reflog message of the merge commit entry; see "Set the reflog message of the merge commit" above. Add `--depth <n>` to limit how much history is fetched from remote sources; see "Limit remote history depth" above. Add `--jobs <n>` to fetch sources in parallel, at most `n` at a time, with an identical result; see "Fetch sources in parallel" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above. Add `--color[=<always|auto|never>]` to colour the human output labels; see "Colour output" above. Add `--progress` or `--no-progress` to show or hide plain stage progress lines on stderr; see "Progress output" above.
 
 Example:
 

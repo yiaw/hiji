@@ -540,10 +540,39 @@ struct Args {
     depth_dobel: bool,
     depth_hilang: bool,
     unshallow: bool,
+    /// Pengambilan sumber paralel (--jobs <n> /
+    /// --jobs=<n>, run 28 Des 16.01): nilai mentah
+    /// flag, dinormalkan di real_main jadi bilangan
+    /// bulat 1..=16. Bawaan 1: sumber diambil satu
+    /// per satu persis perilaku lama. Di atas 1,
+    /// maks n sumber diambil bersamaan, masing-
+    /// masing ke repo staging sementara sendiri
+    /// (fetch konkuren ke repo output yang sama
+    /// berebut shallow.lock/FETCH_HEAD dan bisa
+    /// gagal), lalu hasilnya diimpor ke output
+    /// berurutan menurut urutan masukan, jadi
+    /// parent commit gabungan, trailer
+    /// Hiji-Source, folder, dan urutan pesan persis
+    /// sama dengan --jobs 1, bukan urutan selesai.
+    /// Satu sumber gagal: error menyebut sumber
+    /// itu (yang pertama menurut urutan masukan),
+    /// staging dibersihkan, dan output setengah
+    /// jadi dibersihkan pemanggil seperti biasa,
+    /// tanpa sukses palsu. Berulang dicatat
+    /// jobs_dobel, nilai hilang jobs_hilang,
+    /// keduanya ditolak invalid_jobs di real_main
+    /// sebelum menulis, sama seperti nilai di luar
+    /// 1..=16 dan bareng --verify. --dry-run sah:
+    /// rencana menyebut jobs-nya, tidak mengambil
+    /// apa pun. JSON dry-run dan gabung selalu
+    /// membawa jobs integer (bawaan 1).
+    jobs: Option<String>,
+    jobs_dobel: bool,
+    jobs_hilang: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--jobs <n>] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--jobs <n>] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - for stdin is not supported)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -573,6 +602,7 @@ fn usage() -> &'static str {
   --note <text>          Git note attached to the merge commit, repeatable, also --note=<text>; every --note is one line and becomes its own paragraph, in flag order, in a single git note on the merge commit at refs/notes/commits, readable with git notes show in the merged repository, attached after the merge commit and before any tag, without changing the merge commit, its message, or its trailers. Exact duplicate notes collapse to one paragraph, first occurrence kept, and the limits count after that collapse: at most 16 notes, each at most 2000 characters and 8000 characters in total; empty or whitespace-only notes, control characters (including newline and tab, so one --note is always one line), and a note starting with Hiji-Source: are refused. Text starting with a dash uses the --note=<text> form. The note commit follows the merge commit committer identity and date, like --tag. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --ref-format, --template), because the notes ref lives in the resulting git directory. A branch push does not carry the notes ref along: push refs/notes/commits separately when publishing. Refused notes and combining --note with --verify fail with invalid_note before anything is checked or written, and a git notes failure mid-merge fails with note_failed and cleans the half-made output (and separate git directory) up. Verify a result with notes without this flag, as usual; --verify does not check or require notes (not with --verify)
   --reflog-message <text>  Reflog message for the merge commit entry on the output branch and HEAD in the merged repository, the manual-git equivalent of setting GIT_REFLOG_ACTION for the merge; also --reflog-message=<text>, once only. One line, at most 1024 characters after trimming, must not be empty or whitespace only, and no control characters (including newline, carriage return, and tab); leading and trailing whitespace is trimmed and the trimmed text is what is stored and shown. Text starting with a dash uses the --reflog-message=<text> form. Read it back with git reflog show --format=%gs in the merged repository. The explicit flag wins over a GIT_REFLOG_ACTION already set in the environment, and only the merge commit reflog entry gets this message: tag and notes reflogs do not. With --bare the branch and HEAD reflog entries are still created with this message (without the flag a bare result keeps git's default of no reflogs), with --separate-git-dir the reflog lives in the separate git directory, and --tag and --note still work. --dry-run shows the planned message and writes nothing. Without the flag behaviour is exactly as before, except merge and dry-run JSON gain a reflog_message:null field. Repeating it, an empty or over-long or control-character text, a dash-leading text in the separate-word form, and combining it with --verify are refused with invalid_reflog_message before anything is written: hiji --reflog-message \"merge for release\", hiji --reflog-message=-penting, hiji --dry-run --reflog-message \"merge for release\" are all fine. --verify does not check the reflog (not with --verify)\n
   --depth <n>            Limit how much history is fetched from remote sources, like git clone --depth: also --depth=<n>, once only, a positive whole number from 1 to 2147483647, so --depth 50 fetches the newest 50 levels of history from each remote source head. Only remote sources are limited: a local source is fetched in full, is not cut, and is not turned shallow, and hiji warns on stderr that --depth does not apply to it. The result of a depth-limited remote fetch is shallow and is NOT a complete history: older commits that were not fetched are simply not in the merged repository, and no size or percentage saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Depth: <n> trailer, and --verify then reports the result honestly as shallow (dangkal) instead of claiming complete history; a shallow output without that trailer still fails verification as before. If a remote or protocol cannot serve a shallow fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a depth:null field; with it, merge and dry-run JSON carry the positive integer. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with --verify or --unshallow are refused with invalid_depth before anything is written: hiji --depth 50, hiji --depth=50, and hiji --dry-run --depth 50 are all fine. Hiji has no --unshallow flag: deepen a shallow source in the source repository first (git fetch --unshallow there), then merge without --depth for full history. Verify a depth result without this flag, as usual (not with --verify)\n
+  --jobs <n>             Fetch or copy the sources in parallel, at most <n> at a time; also --jobs=<n>, once only, a whole number from 1 to 16, so --jobs 4 fetches up to four sources at once. The default is 1, which fetches one source at a time exactly as before. The merged result is identical whatever <n> is: merge-commit parents, Hiji-Source trailers, folders, and message order all follow the order the sources were given, never the order they finished in. Each source is fetched into its own temporary staging repository inside the output git directory and then imported into the output in input order, and the staging copies are removed before the merge finishes, so a parallel merge needs temporary disk space for those copies on top of the result itself. Parallel fetching mainly helps when several remote sources are slow to reach; local sources may not get any faster, and no time saving is promised. If one source fails, the error names that source, the half-made output is cleaned up, and the exit code is non-zero, with no fake success. --dry-run only records the planned number and fetches nothing. In --json output the dry-run plan and the merge result always carry a jobs integer (1 without the flag), and stdout stays one pure JSON object; --verbose diagnostics stay on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with --verify are refused with invalid_jobs before anything is written: hiji --jobs 4, hiji --jobs=4, and hiji --dry-run --jobs 4 are all fine. Verify a parallel merge result without this flag, as usual (not with --verify)\n
   -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
   -v, --verbose          Print extra diagnostics to stderr only: per source the repository, folder, branch, head commit, and commit count, plus the output folder and the merge commit (for --dry-run, the plan and a clear note that nothing will be written; for --verify, the checks that passed). Stdout is exactly the same as without the flag, human text and JSON alike, and the JSON schema is unchanged with no verbose field, so hiji --verbose, hiji -v, hiji --verbose --json, hiji --verify --verbose, and hiji --dry-run --verbose are all fine. Once only and without a value; --verbose=<anything>, -v<anything> (other than the combined -vq/-qv below), and repeating it are refused with invalid_verbose before anything is written, and combining it with --quiet/-q, including -vq and -qv, is refused with invalid_verbose_quiet (a wrongly shaped verbose is reported first). Errors still go to stderr with the same exit code, and a refused verbose flag prints no diagnostics of its own
   --color[=<always|auto|never>]  Colour the human output labels, like git --color: bare --color means --color=always, --color=never never colours, and the default --color=auto colours only when the destination is a terminal (stdout for the summary, stderr for verbose diagnostics and errors, judged separately), unless NO_COLOR is set (any value, including empty) or TERM=dumb, both of which switch auto off; --color=always wins over NO_COLOR and TERM=dumb. Only mode/status/error labels are coloured (the success word, Dry run, verify pass/fail, the verbose: prefix, and the error prefix); paths, names, hashes, and values stay plain and every colour is closed with a reset. With --json, stdout stays one pure JSON object with no ANSI codes and no color field, while verbose diagnostics on stderr follow the stderr colour decision. Combining it with --quiet, --verbose, --verify, or --dry-run is fine: hiji --color, hiji --color=always, hiji --color=never, hiji --verify --color=always, hiji --dry-run --color=never. A separate value word is not taken (write --color=always, not --color always). Once only; any other value (including empty or different capitalization) and repeating it are refused with invalid_color before anything is written
@@ -657,6 +687,9 @@ fn parse_args() -> Result<Args, String> {
     let mut depth_dobel = false;
     let mut depth_hilang = false;
     let mut unshallow = false;
+    let mut jobs: Option<String> = None;
+    let mut jobs_dobel = false;
+    let mut jobs_hilang = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -1150,6 +1183,28 @@ fn parse_args() -> Result<Args, String> {
             s if s.starts_with("--unshallow=") => {
                 unshallow = true;
             }
+            "--jobs" => {
+                // Sama seperti --depth: nilai hilang
+                // dicatat supaya ditolak invalid_jobs
+                // di real_main, bukan error parse
+                // polos, dan token berikutnya selalu
+                // diambil jadi nilai, termasuk yang
+                // diawali strip, supaya negatif dan
+                // bukan angka ditolak kode yang sama.
+                match it.next() {
+                    Some(v) => {
+                        if jobs.is_some() { jobs_dobel = true; } else { jobs = Some(v); }
+                    }
+                    None => {
+                        if jobs.is_some() { jobs_dobel = true; }
+                        jobs_hilang = true;
+                    }
+                }
+            }
+            s if s.starts_with("--jobs=") => {
+                let v = s["--jobs=".len()..].to_string();
+                if jobs.is_some() { jobs_dobel = true; } else { jobs = Some(v); }
+            }
             "--verbose" | "-v" => {
                 if verbose {
                     verbose_dobel = true;
@@ -1469,6 +1524,9 @@ fn parse_args() -> Result<Args, String> {
         depth_dobel,
         depth_hilang,
         unshallow,
+        jobs,
+        jobs_dobel,
+        jobs_hilang,
     })
 }
 
@@ -3849,6 +3907,40 @@ fn depth_json(nilai: Option<u64>) -> String {
     nilai.map(|n| n.to_string()).unwrap_or_else(|| "null".to_string())
 }
 
+/// Nilai --jobs yang sah: bilangan bulat desimal
+/// 1..=16, tanpa tanda, spasi, pecahan, atau
+/// karakter lain. Nol, negatif, bukan angka,
+/// pecahan, dan di atas 16 semuanya ditolak
+/// sebelum apa pun diperiksa/ditulis. Nilai tidak
+/// digemakan di pesan error supaya karakter
+/// kontrol dari masukan tidak ikut bocor.
+fn validasi_jobs(teks: &str) -> Result<u32, String> {
+    let rusak = || {
+        "waduh, --jobs butuh bilangan bulat 1 sampai 16, mis. --jobs 4 buat mengambil maks 4 sumber bersamaan"
+            .to_string()
+    };
+    if teks.is_empty() || !teks.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(rusak());
+    }
+    match teks.parse::<u32>() {
+        Ok(n) if (1..=16).contains(&n) => Ok(n),
+        _ => Err(rusak()),
+    }
+}
+
+/// Jobs efektif sesudah normalisasi real_main:
+/// 1 tanpa flag (perilaku lama persis, satu
+/// sumber sekali jalan), n dengan --jobs n.
+/// Field "jobs" JSON dry-run dan gabung selalu
+/// integer ini, bawaan 1.
+fn jobs_efektif(args: &Args) -> u32 {
+    args.jobs
+        .as_deref()
+        .and_then(|v| v.parse::<u32>().ok())
+        .filter(|n| (1..=16).contains(n))
+        .unwrap_or(1)
+}
+
 /// Sumber ini lokal atau remote buat --depth:
 /// folder lokal yang ada berarti lokal (diambil
 /// penuh, tidak dipotong); selain itu remote
@@ -4363,6 +4455,201 @@ fn fetch_repo(
     })
 }
 
+/// Ambil semua sumber ke repo output, hasil
+/// sejajar urutan masukan. --jobs 1 (bawaan)
+/// persis jalur lama: fetch_repo satu per satu
+/// langsung ke output. Di atas 1, maks n sumber
+/// diambil bersamaan, masing-masing ke repo
+/// staging bare sementara sendiri di dalam
+/// direktori git output: fetch konkuren ke repo
+/// yang sama berebut shallow.lock dan FETCH_HEAD
+/// dan terbukti bisa gagal, jadi tidak dipakai.
+/// Sesudah semua staging selesai, tiap sumber
+/// diimpor ke output berurutan menurut urutan
+/// masukan (fetch dari staging-nya, dengan
+/// --depth yang sama bila depth memang diterapkan
+/// ke sumber remote itu, supaya batas shallow
+/// hasil persis sama), jadi parent commit
+/// gabungan, trailer Hiji-Source, folder, dan
+/// urutan pesan identik dengan --jobs 1, bukan
+/// urutan selesai. Satu sumber gagal: semua
+/// pekerja ditunggu selesai, error yang pertama
+/// menurut urutan masukan dikembalikan (menyebut
+/// sumbernya), staging dibersihkan, dan output
+/// setengah jadi dibersihkan pemanggil, tanpa
+/// sukses palsu. Staging selalu dibersihkan
+/// sebelum fungsi ini kembali, sukses maupun
+/// gagal.
+fn ambil_sumber(args: &Args) -> Result<Vec<HasilRepo>, String> {
+    let output = &args.output;
+    let jobs = jobs_efektif(args);
+    if jobs <= 1 || args.sources.len() <= 1 {
+        let mut hasil: Vec<HasilRepo> = Vec::new();
+        for (i, src) in args.sources.iter().enumerate() {
+            let repo = normalkan_repo(&src.repo);
+            hasil.push(fetch_repo(
+                output,
+                &repo,
+                &src.branch,
+                &format!("{}", i + 1),
+                args.log.is_some(),
+                depth_efektif(args),
+            )?);
+        }
+        return Ok(hasil);
+    }
+
+    let git_dir = if args.bare {
+        output.to_path_buf()
+    } else if let Some(git_dir_abs) = &args.separate_git_dir_abs {
+        git_dir_abs.clone()
+    } else {
+        output.join(".git")
+    };
+    let cap = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let staging = git_dir.join(format!("hiji-jobs-{}-{cap}", std::process::id()));
+    let bersihkan_staging = |staging: &Path| -> Result<(), String> {
+        fs::remove_dir_all(staging).map_err(|e| {
+            format!(
+                "waduh, staging pengambilan paralel {} gagal dibersihkan: {e}",
+                staging.display()
+            )
+        })
+    };
+    if let Err(e) = fs::create_dir_all(&staging) {
+        return Err(format!(
+            "waduh, staging pengambilan paralel {} gagal dibuat: {e}",
+            staging.display()
+        ));
+    }
+
+    // Pekerja terbatas: n utas, tiap utas mengambil
+    // indeks sumber berikutnya yang belum dikerjakan,
+    // jadi yang jalan bersamaan tidak pernah lebih
+    // dari n dan sumber lambat tidak menahan antrean
+    // di belakangnya. Hasil disimpan per indeks.
+    let jumlah = args.sources.len();
+    let berikut = std::sync::atomic::AtomicUsize::new(0);
+    let slot: std::sync::Mutex<Vec<Option<Result<HasilRepo, String>>>> =
+        std::sync::Mutex::new((0..jumlah).map(|_| None).collect());
+    let pekerja = (jobs as usize).min(jumlah);
+    let format_arg = format!("--object-format={}", args.object_format_efektif);
+    std::thread::scope(|lingkup| {
+        for _ in 0..pekerja {
+            lingkup.spawn(|| loop {
+                let i = berikut.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                if i >= jumlah {
+                    break;
+                }
+                let src = &args.sources[i];
+                let repo = normalkan_repo(&src.repo);
+                let label = format!("{}", i + 1);
+                let stage_i = staging.join(&label);
+                let hasil_i = (|| -> Result<HasilRepo, String> {
+                    git(
+                        &[
+                            "init",
+                            "--quiet",
+                            "--bare",
+                            &format_arg,
+                            &stage_i.to_string_lossy(),
+                        ],
+                        None,
+                    )
+                    .map_err(|e| {
+                        format!(
+                            "waduh, gagal mengambil repo {label} '{}': staging paralel gagal disiapkan: {e}",
+                            src.repo
+                        )
+                    })?;
+                    fetch_repo(
+                        &stage_i,
+                        &repo,
+                        &src.branch,
+                        &label,
+                        args.log.is_some(),
+                        depth_efektif(args),
+                    )
+                })();
+                slot.lock().expect("slot hasil jobs")[i] = Some(hasil_i);
+            });
+        }
+    });
+
+    let mut hasil: Vec<HasilRepo> = Vec::new();
+    let mut slot = slot.into_inner().expect("slot hasil jobs");
+    for (i, isi) in slot.drain(..).enumerate() {
+        match isi {
+            Some(Ok(h)) => hasil.push(h),
+            Some(Err(e)) => {
+                let _ = bersihkan_staging(&staging);
+                return Err(e);
+            }
+            None => {
+                let _ = bersihkan_staging(&staging);
+                return Err(format!(
+                    "waduh, gagal mengambil repo {} '{}': pekerja paralelnya tidak selesai",
+                    i + 1,
+                    args.sources[i].repo
+                ));
+            }
+        }
+    }
+
+    // Impor berurutan urutan masukan: ref sementara
+    // refs/hiji/<label> yang sama seperti jalur
+    // --jobs 1, commit head yang sama, dan batas
+    // shallow yang sama buat sumber remote
+    // ber-depth.
+    let impor = || -> Result<(), String> {
+        for (i, src) in args.sources.iter().enumerate() {
+            let Some(commit) = &hasil[i].commit else {
+                continue;
+            };
+            let label = format!("{}", i + 1);
+            let refspec = format!("+refs/hiji/{label}:refs/hiji/{label}");
+            let stage_i = staging.join(&label);
+            let stage_str = stage_i.to_string_lossy().to_string();
+            let depth_remote = depth_efektif(args)
+                .filter(|_| !sumber_lokal(&normalkan_repo(&src.repo)));
+            let depth_arg;
+            let mut fetch_args: Vec<&str> = vec!["fetch", "--quiet", "--no-tags"];
+            if let Some(n) = depth_remote {
+                depth_arg = format!("--depth={n}");
+                fetch_args.push(&depth_arg);
+            }
+            fetch_args.push(&stage_str);
+            fetch_args.push(&refspec);
+            git(&fetch_args, Some(output)).map_err(|e| {
+                format!("waduh, gagal mengambil repo {label} '{}': {e}", src.repo)
+            })?;
+            let terimpor = git(
+                &["rev-parse", &format!("refs/hiji/{label}^{{commit}}")],
+                Some(output),
+            )
+            .map_err(|e| {
+                format!("waduh, gagal mengambil repo {label} '{}': {e}", src.repo)
+            })?;
+            if terimpor != *commit {
+                return Err(format!(
+                    "waduh, gagal mengambil repo {label} '{}': head hasil impor paralel tidak sama dengan head sumber",
+                    src.repo
+                ));
+            }
+        }
+        Ok(())
+    };
+    if let Err(e) = impor() {
+        let _ = bersihkan_staging(&staging);
+        return Err(e);
+    }
+    bersihkan_staging(&staging)?;
+    Ok(hasil)
+}
+
 /// Blok Hiji-Log badan pesan commit gabungan (kontrak
 /// Aegir): urutan sumber = urutan argumen, commit
 /// terbaru dulu, n per sumber dari commit lokal yang
@@ -4505,18 +4792,11 @@ fn kerjakan(
     // peringatkan di stderr sebelum fetch, stdout
     // manusia/JSON tetap persis bentuknya.
     peringatan_depth_lokal(args);
-    let mut hasil: Vec<HasilRepo> = Vec::new();
-    for (i, src) in args.sources.iter().enumerate() {
-        let repo = normalkan_repo(&src.repo);
-        hasil.push(fetch_repo(
-            output,
-            &repo,
-            &src.branch,
-            &format!("{}", i + 1),
-            args.log.is_some(),
-            depth_efektif(args),
-        )?);
-    }
+    // --jobs: bawaan 1 jalur lama persis; di atas
+    // itu sumber diambil paralel terbatas lalu
+    // diimpor urutan masukan (ambil_sumber), hasil
+    // identik dengan --jobs 1.
+    let hasil: Vec<HasilRepo> = ambil_sumber(args)?;
 
     cetak_progress(args, 4, 6, "creating merge commit");
     let tree = if args.bare {
@@ -5138,6 +5418,13 @@ fn kerjakan(
                 "depth: {n} (remote sources only, local sources fetched in full; result is shallow, not complete history)"
             ));
         }
+        if args.jobs.is_some() {
+            verbose_baris.push(format!(
+                "jobs: {} (sources fetched at most {} at a time, merged in input order)",
+                jobs_efektif(args),
+                jobs_efektif(args)
+            ));
+        }
         verbose_baris.push(format!("merge commit: {commit_gabung}"));
         cetak_verbose(args, &verbose_baris);
     }
@@ -5167,7 +5454,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"jobs\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -5221,6 +5508,7 @@ fn kerjakan(
             notes_json(notes),
             reflog_message_json(args),
             depth_json(depth_efektif(args)),
+            jobs_efektif(args),
             gpg_sign_json(args),
             signing_format_json(args),
             sumber_json.join(",")
@@ -5462,13 +5750,25 @@ fn kerjakan(
         ),
         None => String::new(),
     };
+    // Baris jobs cuma tampil dengan --jobs supaya
+    // keluaran teks tanpa flag tetap persis lama;
+    // urutan gabungan tetap urutan masukan.
+    let jobs_baris = if args.jobs.is_some() {
+        format!(
+            "\n- jobs: {} (sumber diambil maks {} bersamaan, digabung urutan masukan, hasil sama dengan --jobs 1)",
+            jobs_efektif(args),
+            jobs_efektif(args)
+        )
+    } else {
+        String::new()
+    };
     let frasa_riwayat = if hasil_shallow {
         "riwayat yang terambil bisa ditelusuri pakai git log, sebatas batas depth di atas"
     } else {
         "riwayat lama bisa ditelusuri pakai git log"
     };
     Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, {frasa_riwayat}{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}{reflog_baris}{depth_baris}{allow_empty_message_baris}{edit_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, {frasa_riwayat}{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}{reflog_baris}{depth_baris}{jobs_baris}{allow_empty_message_baris}{edit_baris}\n\nprogram ini tidak push. {petunjuk}",
         if args.bare { " bare" } else { "" },
         output.display(),
         baris.join("\n"),
@@ -5781,6 +6081,13 @@ fn dry_run_json(
             "depth: {n} (remote sources only, local sources fetched in full; planned result is shallow, not complete history)"
         ));
     }
+    if args.jobs.is_some() {
+        verbose_baris.push(format!(
+            "jobs: {} (sources would be fetched at most {} at a time, merged in input order; dry-run fetches nothing)",
+            jobs_efektif(args),
+            jobs_efektif(args)
+        ));
+    }
     verbose_baris.push("merge commit: not created (dry-run, nothing written)".to_string());
     cetak_verbose(args, &verbose_baris);
     // --depth tidak diterapkan ke sumber lokal:
@@ -5788,7 +6095,7 @@ fn dry_run_json(
     peringatan_depth_lokal(args);
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"jobs\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -5841,6 +6148,7 @@ fn dry_run_json(
         notes_json(notes),
         reflog_message_json(args),
         depth_json(depth_efektif(args)),
+        jobs_efektif(args),
         gpg_sign_json(args),
         signing_format_json(args),
         sumber_json.join(","),
@@ -6659,6 +6967,13 @@ fn verbose_dry_run(args: &Args, nama: &[String]) -> Vec<String> {
             "depth: {n} (remote sources only, local sources fetched in full; planned result is shallow, not complete history)"
         ));
     }
+    if args.jobs.is_some() {
+        baris.push(format!(
+            "jobs: {} (sources would be fetched at most {} at a time, merged in input order; dry-run fetches nothing)",
+            jobs_efektif(args),
+            jobs_efektif(args)
+        ));
+    }
     baris.push("merge commit: not created (dry-run, nothing written)".to_string());
     baris
 }
@@ -6955,6 +7270,49 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
             match validasi_depth(teks) {
                 Ok(n) => args.depth = Some(n.to_string()),
                 Err(e) => return Err(gagal_awal(&*args, "invalid_depth", e)),
+            }
+        }
+    }
+
+    // --jobs cuma buat gabung/dry-run; bareng
+    // --verify, berulang, nilai hilang, dan nilai
+    // di luar bilangan bulat 1..=16 (bukan angka,
+    // nol, negatif, pecahan, di atas 16) semuanya
+    // ditolak invalid_jobs sebelum memeriksa apa
+    // pun, output dan sumber belum disentuh sama
+    // sekali, mengikuti preseden --depth persis.
+    // Nilai dinormalkan jadi desimal persis supaya
+    // JSON integer, pengambilan paralel, dan
+    // ringkasan memakai angka yang sama. Tanpa
+    // flag jobs efektif 1, perilaku lama persis.
+    // Verify hasil --jobs tanpa flag ini jalan
+    // seperti biasa: hasilnya identik --jobs 1.
+    if args.jobs.is_some() || args.jobs_dobel || args.jobs_hilang {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_jobs",
+                "waduh, --jobs cuma buat gabung atau --dry-run, bukan --verify; verify hasil --jobs tanpa --jobs saja, hasilnya sama dengan --jobs 1".to_string(),
+            ));
+        }
+        if args.jobs_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_jobs",
+                "waduh, --jobs cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.jobs_hilang {
+            return Err(gagal_awal(
+                &args,
+                "invalid_jobs",
+                "waduh, --jobs butuh bilangan bulat 1 sampai 16, mis. --jobs 4 buat mengambil maks 4 sumber bersamaan".to_string(),
+            ));
+        }
+        if let Some(teks) = &args.jobs {
+            match validasi_jobs(teks) {
+                Ok(n) => args.jobs = Some(n.to_string()),
+                Err(e) => return Err(gagal_awal(&*args, "invalid_jobs", e)),
             }
         }
     }
@@ -8277,6 +8635,19 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
             ),
             None => String::new(),
         };
+        // Baris jobs cuma tampil dengan --jobs
+        // supaya teks dry-run tanpa flag tetap
+        // persis lama; dry-run tidak mengambil
+        // sumber apa pun.
+        let jobs_baris = if args.jobs.is_some() {
+            format!(
+                "\n  jobs: {} (sumber akan diambil maks {} bersamaan, digabung urutan masukan; dry-run tidak mengambil apa pun)",
+                jobs_efektif(&*args),
+                jobs_efektif(&*args)
+            )
+        } else {
+            String::new()
+        };
         let frasa_riwayat = if depth_efektif(&*args).is_some() {
             "merge commit with remote history limited by --depth, not complete history"
         } else {
@@ -8299,7 +8670,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         peringatan_depth_lokal(&*args);
         cetak_progress(&*args, 3, 3, "done (dry-run, nothing written)");
         return Ok(senyap(&*args, format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, {frasa_riwayat}){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, {frasa_riwayat}){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
@@ -8332,6 +8703,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
             notes_baris,
             reflog_baris,
             depth_baris,
+            jobs_baris,
         )));
     }
 
@@ -8487,7 +8859,7 @@ mod tests {
         validasi_description, output_di_dalam_sumber, Source,
         normalisasi_shared, izin_shared, shared_config_git, catatan_shared_windows,
         ref_format_sah, validasi_note, notes_json, validasi_reflog_message,
-        validasi_depth, baca_depth_trailer, depth_json,
+        validasi_depth, baca_depth_trailer, depth_json, validasi_jobs,
         editor_dipilih_dari, isi_awal_editor, proses_pesan_edit,
         warna_aktif, ModeWarna, progress_aktif, baris_progress,
     };
@@ -9697,6 +10069,25 @@ mod tests {
         // JSON: integer positif atau null.
         assert_eq!(depth_json(Some(50)), "50");
         assert_eq!(depth_json(None), "null");
+    }
+
+    #[test]
+    fn jobs_validasi_1_sampai_16() {
+        // Sah: 1..=16 desimal, nol di depan
+        // dinormalkan jadi angkanya.
+        assert_eq!(validasi_jobs("1").unwrap(), 1);
+        assert_eq!(validasi_jobs("4").unwrap(), 4);
+        assert_eq!(validasi_jobs("04").unwrap(), 4);
+        assert_eq!(validasi_jobs("16").unwrap(), 16);
+        // Rusak: kosong, nol, negatif, pecahan,
+        // bukan angka, tanda plus, spasi, di atas
+        // 16, dan meluap.
+        for rusak in [
+            "", "0", "00", "-1", "-16", "1.5", "4.0", "abc", "4a", "a4",
+            "+4", " 4", "4 ", "4 0", "17", "100", "99999999999999999999",
+        ] {
+            assert!(validasi_jobs(rusak).is_err(), "{rusak:?}");
+        }
     }
 
     #[test]
