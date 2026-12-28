@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
+[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
+[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
+[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
+[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
+[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5256,7 +5256,7 @@ grep -q "verbose:" "$TMP/out61verbose.json" \
 "$BIN" "$URL60A" "$URL60B" "$TMP/hasil-jobs-depth" \
   --depth 2 --jobs 2 --json > "$TMP/out61depth.json" \
   || gagal "gabung depth jobs gagal"
-grep -q '"depth":2,"jobs":2' "$TMP/out61depth.json" \
+grep -q '"depth":2,"filter":null,"jobs":2' "$TMP/out61depth.json" \
   || gagal "json depth jobs salah"
 [ "$(git -C "$TMP/hasil-jobs-depth" rev-parse --is-shallow-repository)" = "true" ] \
   || gagal "hasil depth jobs tidak shallow"
@@ -5354,10 +5354,110 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.48.0" ] || gagal "version bukan hiji 0.48.0"
+[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
 done
+
+# 62. --filter <spec>: partial clone sumber remote
+# saja (padanan git clone --filter), daftar putih
+# blob:none/tree:0/blob:limit=<ukuran>, trailer
+# Hiji-Filter + promisor, verify parsial jujur,
+# json selalu "filter": string atau null.
+for r in a b; do
+  mkdir -p "$TMP/repo-filter-$r" && cd "$TMP/repo-filter-$r" \
+    && git init -q -b main \
+    && git config user.email "tes@hiji" && git config user.name "Tes" \
+    && echo "lama $r" > isi.txt && git add . \
+    && git commit -qm "commit filter $r lama" \
+    && echo "baru $r" > isi.txt && git commit -qam "commit filter $r baru" \
+    && git config uploadpack.allowFilter true || gagal "fixture filter $r gagal"
+done
+URL62A="file://$TMP/repo-filter-a"
+URL62B="file://$TMP/repo-filter-b"
+"$BIN" "$URL62A" "$URL62B" "$TMP/hasil-filter-dry" \
+  --filter=blob:none --dry-run --json > "$TMP/out62dry.json" \
+  || gagal "dry-run filter gagal"
+grep -q '"filter":"blob:none"' "$TMP/out62dry.json" \
+  || gagal "dry-run json filter salah"
+[ ! -e "$TMP/hasil-filter-dry" ] || gagal "dry-run filter menulis output"
+"$BIN" "$URL62A" "$URL62B" "$TMP/hasil-filter-dry" \
+  --filter blob:limit=1m --dry-run > "$TMP/out62dry.txt" \
+  || gagal "dry-run filter teks gagal"
+grep -q "filter: blob:limit=1m" "$TMP/out62dry.txt" \
+  || gagal "dry-run teks filter tidak menyebut spec"
+[ ! -e "$TMP/hasil-filter-dry" ] || gagal "dry-run filter teks menulis output"
+"$BIN" "$URL62A" "$URL62B" "$TMP/hasil-filter-dry" \
+  --dry-run --json > "$TMP/out62dry2.json" \
+  || gagal "dry-run tanpa filter gagal"
+grep -q '"filter":null' "$TMP/out62dry2.json" \
+  || gagal "dry-run json tanpa filter bukan null"
+# gabung remote file:// berfilter: trailer +
+# promisor tercatat, verify parsial + json filter
+"$BIN" "$URL62A" "$URL62B" "$TMP/hasil-filter" \
+  --filter=blob:none --no-checkout --json > "$TMP/out62.json" \
+  || gagal "gabung filter gagal"
+grep -q '"filter":"blob:none"' "$TMP/out62.json" \
+  || gagal "gabung json filter salah"
+git -C "$TMP/hasil-filter" log -1 --format=%B \
+  | grep -q "^Hiji-Filter: blob:none$" \
+  || gagal "trailer Hiji-Filter tidak tercatat"
+[ "$(git -C "$TMP/hasil-filter" config remote.hiji-promisor-1.promisor)" = "true" ] \
+  || gagal "promisor sumber 1 tidak tercatat"
+[ "$(git -C "$TMP/hasil-filter" config remote.hiji-promisor-1.partialclonefilter)" = "blob:none" ] \
+  || gagal "partialclonefilter sumber 1 salah"
+"$BIN" --verify "$TMP/hasil-filter" "$URL62A" "$URL62B" \
+  --json > "$TMP/out62v.json" || gagal "verify hasil filter gagal"
+grep -q '"filter":"blob:none"' "$TMP/out62v.json" \
+  || gagal "verify json filter salah"
+"$BIN" --verify "$TMP/hasil-filter" "$URL62A" "$URL62B" \
+  > "$TMP/out62v.txt" || gagal "verify teks hasil filter gagal"
+grep -q "parsial" "$TMP/out62v.txt" \
+  || gagal "verify teks tidak mengaku parsial"
+# sumber lokal: peringatan stderr, tanpa trailer
+"$BIN" "$TMP/repo-filter-a" "$TMP/repo-filter-b" \
+  "$TMP/hasil-filter-lokal" --filter=tree:0 \
+  > /dev/null 2> "$TMP/err62lokal.txt" \
+  || gagal "gabung filter lokal gagal"
+grep -q "tidak diterapkan ke sumber lokal" "$TMP/err62lokal.txt" \
+  || gagal "peringatan filter lokal tidak tampil"
+git -C "$TMP/hasil-filter-lokal" log -1 --format=%B \
+  | grep -q "Hiji-Filter" && gagal "filter lokal tidak boleh bertrailer"
+# spec rusak: satu kode invalid_filter, tanpa menulis
+filter_buruk62() {
+  "$BIN" "$URL62A" "$URL62B" "$TMP/hasil-filter-buruk" \
+    "$@" --json > "$TMP/out62buruk.json" 2> "$TMP/err62buruk.txt" \
+    && gagal "filter tidak sah [$*] harusnya gagal"
+  grep -q '"code":"invalid_filter"' "$TMP/out62buruk.json" \
+    || gagal "filter tidak sah [$*] tidak berkode invalid_filter"
+  [ ! -e "$TMP/hasil-filter-buruk" ] \
+    || gagal "filter tidak sah [$*] menulis output"
+}
+filter_buruk62 --filter=
+filter_buruk62 --filter ngarang
+filter_buruk62 --filter blob:all
+filter_buruk62 --filter tree:1
+filter_buruk62 --filter blob:limit=0
+filter_buruk62 --filter blob:limit=1x
+filter_buruk62 --filter=--upload-pack=evil
+filter_buruk62 --filter blob:none --filter=tree:0
+"$BIN" "$URL62A" "$URL62B" "$TMP/hasil-filter-buruk" \
+  --json --filter > "$TMP/out62buruk.json" 2>/dev/null \
+  && gagal "filter tanpa nilai harusnya gagal"
+grep -q '"code":"invalid_filter"' "$TMP/out62buruk.json" \
+  || gagal "filter tanpa nilai tidak berkode invalid_filter"
+[ ! -e "$TMP/hasil-filter-buruk" ] || gagal "filter tanpa nilai menulis output"
+"$BIN" --verify "$TMP/hasil-filter" "$URL62A" "$URL62B" \
+  --filter=blob:none --json > "$TMP/out62vv.json" 2>/dev/null \
+  && gagal "verify bareng --filter harusnya gagal"
+grep -q '"code":"invalid_filter"' "$TMP/out62vv.json" \
+  || gagal "verify bareng filter tidak berkode invalid_filter"
+"$BIN" --help > "$TMP/help62.txt" || gagal "--help gagal"
+grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
+  || gagal "help tidak menyebut sintaks filter"
+grep -q "invalid_filter" "$TMP/help62.txt" \
+  || gagal "help tidak menyebut invalid_filter"
+[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
 
 echo "SEMUA TES LULUS"

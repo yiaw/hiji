@@ -1412,6 +1412,52 @@ source in the source repository first (`git fetch --unshallow`
 there, see "If a source is a shallow clone" below), then merge
 without `--depth`.
 
+## Fetch remote sources as a partial clone
+
+Pass `--filter <spec>` to fetch remote sources as a partial
+clone, like `git clone --filter`. The equals form works too,
+the flag may be given once only, and the same spec applies to
+every remote source. Supported specs are exactly `blob:none`
+(no blobs up front), `tree:0` (no trees or blobs up front),
+and `blob:limit=<size>` (skip blobs larger than `<size>`, a
+positive whole number with an optional `k`, `m`, or `g`
+suffix):
+
+```bash
+hiji https://example.com/repo-a.git https://example.com/repo-b.git --output ./merged --filter=blob:none --json
+hiji https://example.com/repo-a.git ./repo-b ./merged --filter blob:limit=1m
+hiji https://example.com/repo-a.git https://example.com/repo-b.git ./merged --filter=blob:none --dry-run
+```
+
+Be honest about what it means: a filtered result is partial
+and is **not** complete. Objects that were filtered out are
+missing until something needs them, and then git fetches
+them lazily from the promisor remote hiji records for each
+filtered source (`hiji-promisor-<n>` in the result's local
+config), so checkout and history browsing can need network
+access to that source and can fail offline. No size or time
+saving is promised. Only remote sources are filtered: a
+local source is fetched in full, and hiji warns on stderr
+that `--filter` does not apply to it. When the filter was
+actually applied to a remote fetch, the merge commit records
+a `Hiji-Filter: <spec>` trailer next to the `Hiji-Source:`
+trailers, and `--verify` then reports the result honestly as
+partial (`parsial, filter <spec>, bukan isi utuh`) instead of
+claiming completeness. If a remote or protocol cannot serve
+a filtered fetch, the merge fails clearly and never silently
+falls back to a full fetch.
+
+In `--json` output the dry-run plan, the merge result, and
+the verify result always carry a top-level `filter` field:
+the spec string when `--filter` was given (or, for verify,
+when the `Hiji-Filter:` trailer is recorded), and `null`
+without the flag. Without `--filter`, behaviour is exactly
+as before, except that this `filter:null` field is present.
+An unknown, empty, or repeated spec, and combining
+`--filter` with `--verify`, fail with failure code
+`invalid_filter` before anything is checked or written.
+Verify a filtered result without the flag, as usual.
+
 ## Fetch sources in parallel
 
 Pass `--jobs <n>` to fetch or copy the sources in parallel, at
