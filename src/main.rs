@@ -2,13 +2,25 @@ use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 use std::process::{Command, ExitCode, Stdio};
 
 struct Source {
     repo: String,
     nama: Option<String>,
     branch: Option<String>,
+}
+
+/// Mode warna keluaran manusia (--color, run 28 Des
+/// 12.01, tim Zeus+Aegir+Ra, kontrak kepala Aegir,
+/// masukan Hephaestus/Gefjun): Auto bawaan, Always
+/// dari --color telanjang atau --color=always,
+/// Never dari --color=never.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ModeWarna {
+    Auto,
+    Always,
+    Never,
 }
 
 struct Args {
@@ -65,6 +77,43 @@ struct Args {
     verbose: bool,
     verbose_dobel: bool,
     verbose_nilai: bool,
+    /// Warna keluaran manusia (--color[=<always|auto|
+    /// never>], run 28 Des 12.01, kontrak kepala
+    /// Aegir, masukan Hephaestus/Gefjun): telanjang
+    /// berarti always seperti git, nilai lain dan
+    /// pengulangan ditolak invalid_color sebelum
+    /// menulis. Bawaan auto: warna hanya kalau
+    /// keluaran tujuannya terminal (stdout buat
+    /// ringkasan, stderr buat verbose/error dinilai
+    /// terpisah), NO_COLOR ada (nilai apa pun,
+    /// termasuk kosong) atau TERM=dumb mematikan
+    /// auto, sedangkan always menang atas keduanya.
+    /// Yang diwarnai cuma label mode/status/error
+    /// (beres, Dry run, verify lolos/GAGAL, verbose:,
+    /// waduh), data seperti path/nama/hash/nilai
+    /// tetap polos, kode invalid_... tetap teks
+    /// polos yang bisa dicari mesin, dan tiap kode
+    /// ANSI ditutup reset sebelum data sesudahnya.
+    /// Bareng --json stdout JSON murni tanpa ANSI
+    /// dan tanpa field color; bareng --quiet/
+    /// --verbose/--verify/--dry-run sah (quiet tetap
+    /// menekan ringkasan, error stderr tetap bisa
+    /// berwarna). Tanpa flag dan bukan terminal
+    /// perilaku lama persis byte-for-byte.
+    color: ModeWarna,
+    color_dobel: bool,
+    color_nilai_salah: bool,
+    /// Bentuk/nilai salah pertama di antara
+    /// --color/--quiet/--verbose menurut urutan
+    /// tokennya (kontrak Aegir): "color_nilai",
+    /// "color_dobel", "quiet_nilai", "quiet_dobel",
+    /// "verbose_nilai", atau "verbose_dobel".
+    /// Pengulangan --color malformed pada
+    /// kemunculan keduanya. Error bentuk dilaporkan
+    /// menurut token malformed pertama ini, baru
+    /// sesudahnya konflik (verbose+quiet,
+    /// quiet+json).
+    bentuk_salah_pertama: Option<&'static str>,
     message: Option<String>,
     /// Berkas pesan commit gabungan (--message-file/-F);
     /// isinya dibaca dan divalidasi sebelum menulis lalu
@@ -399,8 +448,8 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--verbose] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--color[=<always|auto|never>]] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--color[=<always|auto|never>]] [--dry-run] [--json]
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - for stdin is not supported)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -429,6 +478,7 @@ fn usage() -> &'static str {
   --note <text>          Git note attached to the merge commit, repeatable, also --note=<text>; every --note is one line and becomes its own paragraph, in flag order, in a single git note on the merge commit at refs/notes/commits, readable with git notes show in the merged repository, attached after the merge commit and before any tag, without changing the merge commit, its message, or its trailers. Exact duplicate notes collapse to one paragraph, first occurrence kept, and the limits count after that collapse: at most 16 notes, each at most 2000 characters and 8000 characters in total; empty or whitespace-only notes, control characters (including newline and tab, so one --note is always one line), and a note starting with Hiji-Source: are refused. Text starting with a dash uses the --note=<text> form. The note commit follows the merge commit committer identity and date, like --tag. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --ref-format, --template), because the notes ref lives in the resulting git directory. A branch push does not carry the notes ref along: push refs/notes/commits separately when publishing. Refused notes and combining --note with --verify fail with invalid_note before anything is checked or written, and a git notes failure mid-merge fails with note_failed and cleans the half-made output (and separate git directory) up. Verify a result with notes without this flag, as usual; --verify does not check or require notes (not with --verify)
   -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
   -v, --verbose          Print extra diagnostics to stderr only: per source the repository, folder, branch, head commit, and commit count, plus the output folder and the merge commit (for --dry-run, the plan and a clear note that nothing will be written; for --verify, the checks that passed). Stdout is exactly the same as without the flag, human text and JSON alike, and the JSON schema is unchanged with no verbose field, so hiji --verbose, hiji -v, hiji --verbose --json, hiji --verify --verbose, and hiji --dry-run --verbose are all fine. Once only and without a value; --verbose=<anything>, -v<anything> (other than the combined -vq/-qv below), and repeating it are refused with invalid_verbose before anything is written, and combining it with --quiet/-q, including -vq and -qv, is refused with invalid_verbose_quiet (a wrongly shaped verbose is reported first). Errors still go to stderr with the same exit code, and a refused verbose flag prints no diagnostics of its own
+  --color[=<always|auto|never>]  Colour the human output labels, like git --color: bare --color means --color=always, --color=never never colours, and the default --color=auto colours only when the destination is a terminal (stdout for the summary, stderr for verbose diagnostics and errors, judged separately), unless NO_COLOR is set (any value, including empty) or TERM=dumb, both of which switch auto off; --color=always wins over NO_COLOR and TERM=dumb. Only mode/status/error labels are coloured (the success word, Dry run, verify pass/fail, the verbose: prefix, and the error prefix); paths, names, hashes, and values stay plain and every colour is closed with a reset. With --json, stdout stays one pure JSON object with no ANSI codes and no color field, while verbose diagnostics on stderr follow the stderr colour decision. Combining it with --quiet, --verbose, --verify, or --dry-run is fine: hiji --color, hiji --color=always, hiji --color=never, hiji --verify --color=always, hiji --dry-run --color=never. A separate value word is not taken (write --color=always, not --color always). Once only; any other value (including empty or different capitalization) and repeating it are refused with invalid_color before anything is written
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -511,6 +561,11 @@ fn parse_args() -> Result<Args, String> {
     let mut verbose = false;
     let mut verbose_dobel = false;
     let mut verbose_nilai = false;
+    let mut color = ModeWarna::Auto;
+    let mut color_sudah = false;
+    let mut color_dobel = false;
+    let mut color_nilai_salah = false;
+    let mut bentuk_salah_pertama: Option<&'static str> = None;
 
     let mut it = env::args().skip(1).peekable();
     while let Some(arg) = it.next() {
@@ -935,48 +990,110 @@ fn parse_args() -> Result<Args, String> {
                 notes.push(s["--note=".len()..].to_string());
             }
             "--verbose" | "-v" => {
-                if verbose { verbose_dobel = true; } else { verbose = true; }
+                if verbose {
+                    verbose_dobel = true;
+                    if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("verbose_dobel"); }
+                } else { verbose = true; }
             }
             "-vq" | "-qv" => {
                 // Gabungan sah dibaca sebagai dua flag:
                 // konfliknya ditolak invalid_verbose_quiet
                 // di real_main, bukan nilai menempel.
-                if verbose { verbose_dobel = true; } else { verbose = true; }
-                if quiet { quiet_dobel = true; } else { quiet = true; }
+                // Pengulangan komponennya malformed pada
+                // token ini, urut hurufnya.
+                let urut: [bool; 2] = if arg == "-vq" { [true, false] } else { [false, true] };
+                for komponen_verbose in urut {
+                    if komponen_verbose {
+                        if verbose {
+                            verbose_dobel = true;
+                            if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("verbose_dobel"); }
+                        } else { verbose = true; }
+                    } else if quiet {
+                        quiet_dobel = true;
+                        if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("quiet_dobel"); }
+                    } else { quiet = true; }
+                }
             }
             s if s.starts_with("--verbose=") => {
                 // --verbose tanpa nilai; bentuk bernilai
                 // dicatat supaya ditolak invalid_verbose
                 // di real_main, bukan error parse polos.
+                if bentuk_salah_pertama.is_none() {
+                    bentuk_salah_pertama = Some(if verbose { "verbose_dobel" } else { "verbose_nilai" });
+                }
                 verbose = true;
                 verbose_nilai = true;
             }
             "-vv" => {
                 // -v berulang dalam satu token.
+                if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("verbose_dobel"); }
                 verbose = true;
                 verbose_dobel = true;
             }
             s if s.starts_with("-v") && s.len() > 2 => {
                 // -v menempel nilai juga tanpa nilai;
                 // dicatat sama seperti --verbose=<apa pun>.
+                if bentuk_salah_pertama.is_none() {
+                    bentuk_salah_pertama = Some(if verbose { "verbose_dobel" } else { "verbose_nilai" });
+                }
                 verbose = true;
                 verbose_nilai = true;
             }
             "--quiet" | "-q" => {
-                if quiet { quiet_dobel = true; } else { quiet = true; }
+                if quiet {
+                    quiet_dobel = true;
+                    if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("quiet_dobel"); }
+                } else { quiet = true; }
             }
             s if s.starts_with("--quiet=") => {
                 // --quiet tanpa nilai; bentuk bernilai
                 // dicatat supaya ditolak invalid_quiet
                 // di real_main, bukan error parse polos.
+                if bentuk_salah_pertama.is_none() {
+                    bentuk_salah_pertama = Some(if quiet { "quiet_dobel" } else { "quiet_nilai" });
+                }
                 quiet = true;
                 quiet_nilai = true;
             }
             s if s.starts_with("-q") && s.len() > 2 => {
                 // -q menempel nilai juga tanpa nilai;
                 // dicatat sama seperti --quiet=<apa pun>.
+                if bentuk_salah_pertama.is_none() {
+                    bentuk_salah_pertama = Some(if quiet { "quiet_dobel" } else { "quiet_nilai" });
+                }
                 quiet = true;
                 quiet_nilai = true;
+            }
+            "--color" => {
+                // Telanjang berarti always, seperti git.
+                // Pengulangan malformed pada kemunculan
+                // kedua ini; mode pertama tetap berlaku
+                // buat mewarnai errornya sendiri.
+                if color_sudah {
+                    color_dobel = true;
+                    if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("color_dobel"); }
+                } else {
+                    color_sudah = true;
+                    color = ModeWarna::Always;
+                }
+            }
+            s if s.starts_with("--color=") => {
+                let nilai = &s["--color=".len()..];
+                if color_sudah {
+                    color_dobel = true;
+                    if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("color_dobel"); }
+                } else {
+                    color_sudah = true;
+                    match nilai {
+                        "always" => color = ModeWarna::Always,
+                        "auto" => color = ModeWarna::Auto,
+                        "never" => color = ModeWarna::Never,
+                        _ => {
+                            color_nilai_salah = true;
+                            if bentuk_salah_pertama.is_none() { bentuk_salah_pertama = Some("color_nilai"); }
+                        }
+                    }
+                }
             }
             "--dry-run" => dry_run = true,
             "--verify" => verify = true,
@@ -1062,6 +1179,10 @@ fn parse_args() -> Result<Args, String> {
         verbose,
         verbose_dobel,
         verbose_nilai,
+        color,
+        color_dobel,
+        color_nilai_salah,
+        bentuk_salah_pertama,
         message,
         message_file,
         message_template,
@@ -5709,10 +5830,96 @@ fn verbose_sumber(
 /// tidak buat kegagalan flag verbose sendiri.
 fn cetak_verbose(args: &Args, baris: &[String]) {
     if args.verbose {
+        // Label verbose: ikut keputusan warna stderr;
+        // isi diagnostik (path/nama/hash) tetap polos
+        // dan reset menutup warna sebelum isinya.
+        let label = if warna_stderr(args) {
+            "\u{1b}[1;36mverbose:\u{1b}[0m"
+        } else {
+            "verbose:"
+        };
         for b in baris {
-            eprintln!("verbose: {b}");
+            eprintln!("{label} {b}");
         }
     }
+}
+
+/// Keputusan warna murni: always selalu, never tidak
+/// pernah, auto cuma kalau tujuannya terminal dan
+/// NO_COLOR tidak ada dan TERM bukan dumb.
+fn warna_aktif(mode: ModeWarna, terminal: bool, no_color_ada: bool, term_dumb: bool) -> bool {
+    match mode {
+        ModeWarna::Always => true,
+        ModeWarna::Never => false,
+        ModeWarna::Auto => terminal && !no_color_ada && !term_dumb,
+    }
+}
+
+fn warna_stdout(args: &Args) -> bool {
+    warna_aktif(
+        args.color,
+        std::io::stdout().is_terminal(),
+        env::var_os("NO_COLOR").is_some(),
+        env::var("TERM").map(|t| t == "dumb").unwrap_or(false),
+    )
+}
+
+fn warna_stderr(args: &Args) -> bool {
+    warna_aktif(
+        args.color,
+        std::io::stderr().is_terminal(),
+        env::var_os("NO_COLOR").is_some(),
+        env::var("TERM").map(|t| t == "dumb").unwrap_or(false),
+    )
+}
+
+/// Warnai label status di awal ringkasan manusia
+/// stdout saja; JSON (diawali {) dan teks kosong
+/// (--quiet) tidak disentuh, data sesudah label
+/// tetap polos.
+fn warnai_ringkasan(args: &Args, teks: String) -> String {
+    if teks.is_empty() || teks.starts_with('{') || !warna_stdout(args) {
+        return teks;
+    }
+    if let Some(sisa) = teks.strip_prefix("beres") {
+        return format!("\u{1b}[1;32mberes\u{1b}[0m{sisa}");
+    }
+    if let Some(sisa) = teks.strip_prefix("Dry run") {
+        return format!("\u{1b}[1;33mDry run\u{1b}[0m{sisa}");
+    }
+    if teks.starts_with("verify") {
+        if let Some(pos) = teks.find(" lolos") {
+            let akhir = pos + " lolos".len();
+            return format!("\u{1b}[1;32m{}\u{1b}[0m{}", &teks[..akhir], &teks[akhir..]);
+        }
+    }
+    teks
+}
+
+/// Warnai awalan error manusia di stderr saja; JSON
+/// berkode (diawali {), usage, dan version tidak
+/// disentuh, kode invalid_... di dalam JSON tetap
+/// teks polos, dan data sesudah label tetap polos.
+/// Error tanpa label dikenal dapat label error:
+/// berwarna di depan pesannya yang utuh.
+fn warnai_error(args: &Args, teks: String) -> String {
+    if teks.starts_with('{')
+        || teks.starts_with("Usage:")
+        || teks.starts_with("hiji ")
+        || !warna_stderr(args)
+    {
+        return teks;
+    }
+    if let Some(sisa) = teks.strip_prefix("waduh") {
+        return format!("\u{1b}[1;31mwaduh\u{1b}[0m{sisa}");
+    }
+    if teks.starts_with("verify") {
+        if let Some(pos) = teks.find(" GAGAL") {
+            let akhir = pos + " GAGAL".len();
+            return format!("\u{1b}[1;31m{}\u{1b}[0m{}", &teks[..akhir], &teks[akhir..]);
+        }
+    }
+    format!("\u{1b}[1;31merror:\u{1b}[0m {teks}")
 }
 
 /// Rincian sumber buat --dry-run manusia --verbose:
@@ -5795,78 +6002,101 @@ fn senyap(args: &Args, teks: String) -> String {
 
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+    // Pewarnaan terpusat di titik keluar: ringkasan
+    // manusia stdout dan error manusia stderr saja,
+    // JSON/usage/version persis lama. Verbose sudah
+    // dicetak di dalam dengan keputusan stderr yang
+    // sama. Tanpa warna teksnya tidak berubah sama
+    // sekali.
+    match real_main_dalam(&mut args) {
+        Ok(teks) => Ok(warnai_ringkasan(&args, teks)),
+        Err(teks) => Err(warnai_error(&args, teks)),
+    }
+}
 
-    // --verbose/-v: bentuk bernilai dan berulang
-    // ditolak invalid_verbose, bareng --quiet/-q
-    // ditolak invalid_verbose_quiet, semuanya
-    // sebelum memeriksa apa pun, output dan sumber
-    // belum disentuh (kontrak Aegir/Ra/Kratos/Ran/
-    // Vor). Presedensi: bentuk verbose yang salah
-    // dilaporkan lebih dulu, konflik quiet
-    // sesudahnya, jadi blok ini sebelum blok quiet
-    // (gabungan verbose+quiet+json berkode
-    // invalid_verbose_quiet, bukan
-    // invalid_quiet_json). Bareng --json, --verify,
-    // dan --dry-run sah: diagnostiknya ke stderr
-    // saja, stdout dan skema JSON tidak berubah.
-    // Kegagalan flag ini sendiri tidak mengeluarkan
-    // diagnostik verbose apa pun.
-    if args.verbose || args.verbose_dobel || args.verbose_nilai {
-        if args.verbose_dobel {
-            return Err(gagal_awal(
-                &args,
+fn real_main_dalam(args: &mut Args) -> Result<String, String> {
+
+    // Presedensi bentuk/nilai --color/--quiet/
+    // --verbose (kontrak kepala Aegir): error bentuk
+    // dilaporkan menurut token malformed pertama,
+    // pengulangan --color malformed pada kemunculan
+    // keduanya, dan konflik baru sesudah bentuk
+    // beres. Semuanya sebelum memeriksa apa pun,
+    // output dan sumber belum disentuh, dan
+    // kegagalan flag ini sendiri tidak mengeluarkan
+    // diagnostik verbose. Bareng --json kegagalan
+    // awal tetap satu objek JSON berkode di stdout
+    // tanpa field color/quiet/verbose; tanpa --json
+    // error manusia di stderr.
+    let bentuk_salah = args.bentuk_salah_pertama.or_else(|| {
+        // Cadangan kalau ada penanda dobel/nilai yang
+        // lolos pencatatan urutan token.
+        if args.color_nilai_salah {
+            Some("color_nilai")
+        } else if args.color_dobel {
+            Some("color_dobel")
+        } else if args.verbose_dobel {
+            Some("verbose_dobel")
+        } else if args.verbose_nilai {
+            Some("verbose_nilai")
+        } else if args.quiet_dobel {
+            Some("quiet_dobel")
+        } else if args.quiet_nilai {
+            Some("quiet_nilai")
+        } else {
+            None
+        }
+    });
+    if let Some(jenis) = bentuk_salah {
+        let (kode, pesan) = match jenis {
+            "color_nilai" => (
+                "invalid_color",
+                "waduh, --color nilainya cuma always, auto, atau never, pakai --color=<always|auto|never> atau --color saja buat always".to_string(),
+            ),
+            "color_dobel" => (
+                "invalid_color",
+                "waduh, --color cuma boleh disebut sekali".to_string(),
+            ),
+            "verbose_dobel" => (
                 "invalid_verbose",
                 "waduh, --verbose/-v cuma boleh disebut sekali".to_string(),
-            ));
-        }
-        if args.verbose_nilai {
-            return Err(gagal_awal(
-                &args,
+            ),
+            "verbose_nilai" => (
                 "invalid_verbose",
                 "waduh, --verbose/-v tanpa nilai, pakai --verbose atau -v saja".to_string(),
-            ));
-        }
-        if args.quiet || args.quiet_dobel || args.quiet_nilai {
-            return Err(gagal_awal(
-                &args,
-                "invalid_verbose_quiet",
-                "waduh, --verbose/-v tidak bisa bareng --quiet/-q; pilih rincian di stderr atau senyap".to_string(),
-            ));
-        }
-    }
-
-    // --quiet/-q: bentuk bernilai dan berulang
-    // ditolak invalid_quiet, bareng --json ditolak
-    // invalid_quiet_json, semuanya sebelum
-    // memeriksa apa pun, output dan sumber belum
-    // disentuh (kontrak kepala Aegir). Presedensi:
-    // bentuk quiet yang salah dilaporkan lebih
-    // dulu, konflik JSON sesudahnya. Bareng
-    // --verify dan --dry-run sah: yang ditekan
-    // cuma ringkasan sukses manusia, error dan
-    // exit code tidak berubah.
-    if args.quiet || args.quiet_dobel || args.quiet_nilai {
-        if args.quiet_dobel {
-            return Err(gagal_awal(
-                &args,
+            ),
+            "quiet_dobel" => (
                 "invalid_quiet",
                 "waduh, --quiet/-q cuma boleh disebut sekali".to_string(),
-            ));
-        }
-        if args.quiet_nilai {
-            return Err(gagal_awal(
-                &args,
+            ),
+            _ => (
                 "invalid_quiet",
                 "waduh, --quiet/-q tanpa nilai, pakai --quiet atau -q saja".to_string(),
-            ));
-        }
-        if args.json {
-            return Err(gagal_awal(
-                &args,
-                "invalid_quiet_json",
-                "waduh, --quiet/-q tidak bisa bareng --json; pilih senyap manusia atau satu objek JSON".to_string(),
-            ));
-        }
+            ),
+        };
+        return Err(gagal_awal(&*args, kode, pesan));
+    }
+
+    // Konflik sesudah bentuk: --verbose bareng
+    // --quiet/-q (termasuk -vq/-qv) ditolak
+    // invalid_verbose_quiet, lalu --quiet bareng
+    // --json ditolak invalid_quiet_json supaya
+    // skema JSON tidak berubah. --color tidak
+    // berkonflik dengan apa pun: sah bareng
+    // --quiet/--verbose/--verify/--dry-run/--json.
+    if args.verbose && args.quiet {
+        return Err(gagal_awal(
+            &*args,
+            "invalid_verbose_quiet",
+            "waduh, --verbose/-v tidak bisa bareng --quiet/-q; pilih rincian di stderr atau senyap".to_string(),
+        ));
+    }
+    if args.quiet && args.json {
+        return Err(gagal_awal(
+            &*args,
+            "invalid_quiet_json",
+            "waduh, --quiet/-q tidak bisa bareng --json; pilih senyap manusia atau satu objek JSON".to_string(),
+        ));
     }
 
     // --edit cuma buat gabung/dry-run; bareng
@@ -5980,7 +6210,7 @@ fn real_main() -> Result<String, String> {
         }
         match validasi_note(&args.notes) {
             Ok(n) => n,
-            Err(e) => return Err(gagal_awal(&args, "invalid_note", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_note", e)),
         }
     } else {
         Vec::new()
@@ -6083,7 +6313,7 @@ fn real_main() -> Result<String, String> {
         if let Some(mode) = &args.shared {
             match normalisasi_shared(mode) {
                 Ok(normal) => args.shared = Some(normal),
-                Err(e) => return Err(gagal_awal(&args, "invalid_shared", e)),
+                Err(e) => return Err(gagal_awal(&*args, "invalid_shared", e)),
             }
         }
     }
@@ -6163,12 +6393,12 @@ fn real_main() -> Result<String, String> {
                 "waduh, --separate-git-dir cuma boleh disebut sekali".to_string(),
             ));
         }
-        match validasi_separate_git_dir(&args) {
+        match validasi_separate_git_dir(&*args) {
             Ok((git_dir_abs, sudah_ada)) => {
                 args.separate_git_dir_abs = Some(git_dir_abs);
                 args.separate_git_dir_sudah_ada = sudah_ada;
             }
-            Err(e) => return Err(gagal_awal(&args, "invalid_separate_git_dir", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_separate_git_dir", e)),
         }
     }
 
@@ -6225,7 +6455,7 @@ fn real_main() -> Result<String, String> {
         }
         if let Some(template) = &args.template {
             if let Err(e) = validasi_template(template, &args.output) {
-                return Err(gagal_awal(&args, "invalid_template", e));
+                return Err(gagal_awal(&*args, "invalid_template", e));
             }
         }
     }
@@ -6261,7 +6491,7 @@ fn real_main() -> Result<String, String> {
         }
         if let Some(teks) = &args.description {
             if let Err(e) = validasi_description(teks) {
-                return Err(gagal_awal(&args, "invalid_description", e));
+                return Err(gagal_awal(&*args, "invalid_description", e));
             }
         }
     }
@@ -6348,7 +6578,7 @@ fn real_main() -> Result<String, String> {
     } else {
         match validasi_config(&args.configs) {
             Ok(c) => c,
-            Err(e) => return Err(gagal_awal(&args, "invalid_config", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_config", e)),
         }
     };
 
@@ -6373,7 +6603,7 @@ fn real_main() -> Result<String, String> {
         }
         if let Some(mode) = &args.cleanup {
             if let Err(e) = validasi_cleanup(mode) {
-                return Err(gagal_awal(&args, "invalid_cleanup", e));
+                return Err(gagal_awal(&*args, "invalid_cleanup", e));
             }
         }
     }
@@ -6399,7 +6629,7 @@ fn real_main() -> Result<String, String> {
         }
         if let Some(nilai) = &args.log {
             if let Err(e) = validasi_log(nilai) {
-                return Err(gagal_awal(&args, "invalid_log", e));
+                return Err(gagal_awal(&*args, "invalid_log", e));
             }
         }
     }
@@ -6431,7 +6661,7 @@ fn real_main() -> Result<String, String> {
     } else {
         match validasi_trailer(&args.trailers) {
             Ok(t) => t,
-            Err(e) => return Err(gagal_awal(&args, "invalid_trailer", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_trailer", e)),
         }
     };
 
@@ -6462,14 +6692,14 @@ fn real_main() -> Result<String, String> {
                 config_git,
             ) {
                 Ok(v) => v,
-                Err(e) => return Err(gagal_awal(&args, "invalid_signoff", e)),
+                Err(e) => return Err(gagal_awal(&*args, "invalid_signoff", e)),
             }
         } else {
             None
         };
         match validasi_signoff(&args.signoffs, berlaku.as_deref()) {
             Ok(v) => v,
-            Err(e) => return Err(gagal_awal(&args, "invalid_signoff", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_signoff", e)),
         }
     };
 
@@ -6486,7 +6716,7 @@ fn real_main() -> Result<String, String> {
     } else {
         match validasi_co_author(&args.co_authors) {
             Ok(v) => v,
-            Err(e) => return Err(gagal_awal(&args, "invalid_co_author", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_co_author", e)),
         }
     };
 
@@ -6540,7 +6770,7 @@ fn real_main() -> Result<String, String> {
                 } else {
                     "invalid_message_template"
                 };
-                return Err(gagal_awal(&args, kode, e));
+                return Err(gagal_awal(&*args, kode, e));
             }
         }
     }
@@ -6569,7 +6799,7 @@ fn real_main() -> Result<String, String> {
             args.allow_empty_message,
         ) {
             Ok(bersih) => args.message = Some(bersih),
-            Err(e) => return Err(gagal_awal(&args, "invalid_message_file", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_message_file", e)),
         }
     }
 
@@ -6595,12 +6825,12 @@ fn real_main() -> Result<String, String> {
             // Pesan mentah dipertahankan buat --cleanup;
             // trim lama tidak boleh memotong verbatim.
             if let Err(e) = periksa_pesan(m, true) {
-                return Err(gagal_awal(&args, "invalid_message", e));
+                return Err(gagal_awal(&*args, "invalid_message", e));
             }
         } else {
             match validasi_pesan(m, args.allow_empty_message) {
                 Ok(bersih) => args.message = Some(bersih),
-                Err(e) => return Err(gagal_awal(&args, "invalid_message", e)),
+                Err(e) => return Err(gagal_awal(&*args, "invalid_message", e)),
             }
         }
     }
@@ -6645,7 +6875,7 @@ fn real_main() -> Result<String, String> {
         }
         match validasi_identitas("--author", a) {
             Ok((nama, email)) => args.author = Some(format!("{nama} <{email}>")),
-            Err(e) => return Err(gagal_awal(&args, "invalid_author", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_author", e)),
         }
     }
 
@@ -6662,7 +6892,7 @@ fn real_main() -> Result<String, String> {
         }
         match validasi_identitas("--committer", c) {
             Ok((nama, email)) => args.committer = Some(format!("{nama} <{email}>")),
-            Err(e) => return Err(gagal_awal(&args, "invalid_committer", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_committer", e)),
         }
     }
 
@@ -6679,7 +6909,7 @@ fn real_main() -> Result<String, String> {
         }
         match validasi_tanggal(d, "--date") {
             Ok((normal, _, _)) => args.date = Some(normal),
-            Err(e) => return Err(gagal_awal(&args, "invalid_date", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_date", e)),
         }
     }
 
@@ -6713,7 +6943,7 @@ fn real_main() -> Result<String, String> {
                 Ok((normal, _, _)) => {
                     if slot == 0 { args.author_date = Some(normal) } else { args.committer_date = Some(normal) }
                 }
-                Err(e) => return Err(gagal_awal(&args, kode, e)),
+                Err(e) => return Err(gagal_awal(&*args, kode, e)),
             }
         } else if !args.verify {
             if let Some(d) = &args.date {
@@ -6724,7 +6954,7 @@ fn real_main() -> Result<String, String> {
                     Ok((normal, _, _)) => {
                         if slot == 0 { args.author_date = Some(normal) } else { args.committer_date = Some(normal) }
                     }
-                    Err(e) => return Err(gagal_awal(&args, kode, e)),
+                    Err(e) => return Err(gagal_awal(&*args, kode, e)),
                 }
             }
         }
@@ -6754,8 +6984,8 @@ fn real_main() -> Result<String, String> {
                 "waduh, --gpg-sign/--no-gpg-sign cuma buat gabung atau --dry-run, bukan --verify".to_string(),
             ));
         }
-        if let Err(e) = validasi_gpg_sign(&args) {
-            return Err(gagal_awal(&args, "invalid_gpg_key", e));
+        if let Err(e) = validasi_gpg_sign(&*args) {
+            return Err(gagal_awal(&*args, "invalid_gpg_key", e));
         }
     }
 
@@ -6772,7 +7002,7 @@ fn real_main() -> Result<String, String> {
             ));
         }
         if let Err(e) = validasi_output_branch(b) {
-            return Err(gagal_awal(&args, "invalid_output_branch", e));
+            return Err(gagal_awal(&*args, "invalid_output_branch", e));
         }
     }
 
@@ -6790,7 +7020,7 @@ fn real_main() -> Result<String, String> {
             ));
         }
         if let Err(e) = validasi_origin(origin) {
-            return Err(gagal_awal(&args, "invalid_origin", e));
+            return Err(gagal_awal(&*args, "invalid_origin", e));
         }
         let kunci_origin = origin
             .trim_end_matches('/')
@@ -6824,7 +7054,7 @@ fn real_main() -> Result<String, String> {
     } else {
         match validasi_remote(&args.remotes, args.origin.is_some()) {
             Ok(r) => r,
-            Err((kode, e)) => return Err(gagal_awal(&args, kode, e)),
+            Err((kode, e)) => return Err(gagal_awal(&*args, kode, e)),
         }
     };
 
@@ -6855,7 +7085,7 @@ fn real_main() -> Result<String, String> {
         }
         if let Some(pesan) = &args.tag_message {
             if let Err(e) = validasi_tag_message(pesan) {
-                return Err(gagal_awal(&args, "invalid_tag_message", e));
+                return Err(gagal_awal(&*args, "invalid_tag_message", e));
             }
         }
     }
@@ -6880,8 +7110,8 @@ fn real_main() -> Result<String, String> {
             ));
         }
         if let Some(tag) = &args.tag {
-            if let Err(e) = validasi_tag(tag, output_branch_efektif(&args)) {
-                return Err(gagal_awal(&args, "invalid_tag", e));
+            if let Err(e) = validasi_tag(tag, output_branch_efektif(&*args)) {
+                return Err(gagal_awal(&*args, "invalid_tag", e));
             }
         }
     }
@@ -6907,7 +7137,7 @@ fn real_main() -> Result<String, String> {
         }
         if let Some(enc) = &args.encoding {
             if let Err(e) = validasi_encoding(enc) {
-                return Err(gagal_awal(&args, "invalid_encoding", e));
+                return Err(gagal_awal(&*args, "invalid_encoding", e));
             }
         }
     }
@@ -6943,7 +7173,7 @@ fn real_main() -> Result<String, String> {
             .clone()
             .unwrap_or_else(|| nama_default(&src.repo));
         if let Err(e) = validasi_nama(&calon, &format!("{}", i + 1)) {
-            return Err(gagal_awal(&args, "invalid_folder_name", e));
+            return Err(gagal_awal(&*args, "invalid_folder_name", e));
         }
         if nama.contains(&calon) {
             if eksplisit {
@@ -6966,7 +7196,7 @@ fn real_main() -> Result<String, String> {
     }
 
     if args.verify {
-        return verifikasi(&args, &nama).map(|teks| senyap(&args, teks));
+        return verifikasi(&*args, &nama).map(|teks| senyap(&*args, teks));
     }
 
     // Guard lama: output sama dengan atau di dalam
@@ -6986,7 +7216,7 @@ fn real_main() -> Result<String, String> {
 
     if args.dry_run {
         if args.json {
-            return dry_run_json(&args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes);
+            return dry_run_json(&*args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes);
         }
         let baris: Vec<String> = args
             .sources
@@ -7044,7 +7274,7 @@ fn real_main() -> Result<String, String> {
             Some(f) => format!("\n  signing format: {f}"),
             None => String::new(),
         };
-        let branch_baris = format!("\n  output branch: {}", output_branch_efektif(&args));
+        let branch_baris = format!("\n  output branch: {}", output_branch_efektif(&*args));
         let tag_baris = match &args.tag {
             Some(tag) => format!("\n  tag: {tag} (annotated, pointing at the merge commit)"),
             None => String::new(),
@@ -7061,7 +7291,7 @@ fn real_main() -> Result<String, String> {
             Some(mode) => format!("\n  cleanup: {mode}"),
             None => String::new(),
         };
-        let log_baris = match log_efektif(&args) {
+        let log_baris = match log_efektif(&*args) {
             Some(n) => format!("\n  log: {n} newest commits per source in the merge message"),
             None => String::new(),
         };
@@ -7191,9 +7421,9 @@ fn real_main() -> Result<String, String> {
         // flag (verbose_dry_run sebisa-bisanya, sumber
         // tidak teresolusi dilaporkan apa adanya).
         if args.verbose {
-            cetak_verbose(&args, &verbose_dry_run(&args, &nama));
+            cetak_verbose(&*args, &verbose_dry_run(&*args, &nama));
         }
-        return Ok(senyap(&args, format!(
+        return Ok(senyap(&*args, format!(
             "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
@@ -7288,7 +7518,7 @@ fn real_main() -> Result<String, String> {
             .unwrap_or_else(|| format!("Hiji: gabung repo {}", nama.join(" dan ")));
         let hasil_edit = match jalankan_editor(&pesan_awal) {
             Ok(teks) => teks,
-            Err(e) => return Err(gagal_awal(&args, "edit_failed", e)),
+            Err(e) => return Err(gagal_awal(&*args, "edit_failed", e)),
         };
         match proses_pesan_edit(
             &hasil_edit,
@@ -7296,7 +7526,7 @@ fn real_main() -> Result<String, String> {
             args.allow_empty_message,
         ) {
             Ok(efektif) => args.message = Some(efektif),
-            Err(e) => return Err(gagal_awal(&args, "invalid_message", e)),
+            Err(e) => return Err(gagal_awal(&*args, "invalid_message", e)),
         }
     }
 
@@ -7310,8 +7540,8 @@ fn real_main() -> Result<String, String> {
         })?;
     }
 
-    match kerjakan(&args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes) {
-        Ok(ringkasan) => Ok(senyap(&args, ringkasan)),
+    match kerjakan(&*args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes) {
+        Ok(ringkasan) => Ok(senyap(&*args, ringkasan)),
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
             bersihkan(output, dibuat_baru);
@@ -7373,6 +7603,7 @@ mod tests {
         normalisasi_shared, izin_shared, shared_config_git, catatan_shared_windows,
         ref_format_sah, validasi_note, notes_json,
         editor_dipilih_dari, isi_awal_editor, proses_pesan_edit,
+        warna_aktif, ModeWarna,
     };
     use std::path::Path;
 
@@ -8534,4 +8765,17 @@ mod tests {
             ""
         );
     }
+    #[test]
+    fn warna_keputusan_auto_always_never() {
+        // always menang atas bukan-terminal, NO_COLOR,
+        // dan TERM=dumb; never tidak pernah.
+        assert!(warna_aktif(ModeWarna::Always, false, true, true));
+        assert!(!warna_aktif(ModeWarna::Never, true, false, false));
+        // auto cuma terminal tanpa NO_COLOR/TERM=dumb.
+        assert!(warna_aktif(ModeWarna::Auto, true, false, false));
+        assert!(!warna_aktif(ModeWarna::Auto, false, false, false));
+        assert!(!warna_aktif(ModeWarna::Auto, true, true, false));
+        assert!(!warna_aktif(ModeWarna::Auto, true, false, true));
+    }
+
 }

@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.43.0](https://img.shields.io/badge/version-0.43.0-blueviolet)
+![Version: 0.44.0](https://img.shields.io/badge/version-0.44.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1349,6 +1349,48 @@ prints no diagnostics of its own, errors still go to stderr
 with the same exit code as without the flag, and verbose
 never claims success for work that did not finish.
 
+## Colour output
+
+Pass `--color` to colour the human output labels, like
+`git --color`. Bare `--color` means `--color=always`;
+`--color=never` never colours; the default `--color=auto`
+colours only when the destination is a terminal, with stdout
+(the summary) and stderr (verbose diagnostics and errors)
+judged separately. `NO_COLOR` set to any value, including
+empty, or `TERM=dumb` switches `auto` off, while
+`--color=always` wins over both. A separate value word is not
+taken: write `--color=always`, not `--color always`.
+
+```bash
+hiji --output ./merged ./repo-a ./repo-b --color
+hiji --output ./merged ./repo-a ./repo-b --color=always
+hiji --output ./merged ./repo-a ./repo-b --color=never
+hiji --verify ./merged ./repo-a ./repo-b --color=always
+hiji --output ./merged ./repo-a ./repo-b --dry-run --color=never
+hiji --output ./merged ./repo-a ./repo-b --verbose --color=always
+hiji --output ./merged ./repo-a ./repo-b --quiet --color=always
+```
+
+Only mode/status/error labels are coloured: the success word,
+`Dry run`, the verify pass/fail header, the `verbose:` prefix,
+and the error prefix. Paths, names, hashes, and values stay
+plain, every colour is closed with a reset before the data
+after it, and failure codes such as `invalid_color` stay plain
+machine-searchable text. With `--json`, stdout stays one pure
+JSON object with no ANSI codes and no `color` field, while
+verbose diagnostics on stderr follow the stderr colour
+decision. Combining `--color` with `--quiet`, `--verbose`,
+`--verify`, or `--dry-run` is fine: `--quiet` still suppresses
+the summary, and a quiet failure's error on stderr can still
+be coloured. Once only: any other value (including empty or
+different capitalization) and repeating the flag are refused
+with `invalid_color` before anything is written. When several
+of `--color`, `--quiet`, and `--verbose` are wrongly shaped,
+the first malformed token is reported; conflicts such as
+`--verbose` with `--quiet` are reported only after the shapes
+are fine. Without the flag and not on a terminal, the output
+is exactly as before, byte for byte.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -1502,7 +1544,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above. Add `--color[=<always|auto|never>]` to colour the human output labels; see "Colour output" above.
 
 Example:
 

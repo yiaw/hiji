@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.43.0" ] || gagal "version bukan hiji 0.43.0"
+[ "$("$BIN" --version)" = "hiji 0.44.0" ] || gagal "version bukan hiji 0.44.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4290,5 +4290,190 @@ grep -q "^verbose: " "$TMP/err56polosburuk.txt" \
   || gagal "repo A berubah sesudah tes verbose"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo B berubah sesudah tes verbose"
+
+# 57. --color (run 28 Des 12.01, kontrak Aegir, Hephaestus/Gefjun/Osiris)
+# helper byte ESC 0x1b persis
+ada_esc57() { python3 -c 'import sys; sys.exit(0 if b"\x1b" in open(sys.argv[1],"rb").read() else 1)' "$1"; }
+tanpa_esc57() { python3 -c 'import sys; sys.exit(1 if b"\x1b" in open(sys.argv[1],"rb").read() else 0)' "$1"; }
+# tanpa flag vs never vs auto (dialihkan ke berkas, bukan terminal):
+# byte-for-byte sama; NO_COLOR kosong + auto juga polos
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57-dry" --dry-run \
+  > "$TMP/out57polos.txt" 2>/dev/null || gagal "dry-run polos pembanding color gagal"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57-dry" --dry-run --color=never \
+  > "$TMP/out57never.txt" 2>/dev/null || gagal "dry-run --color=never gagal"
+cmp -s "$TMP/out57polos.txt" "$TMP/out57never.txt" \
+  || gagal "dry-run --color=never beda dari tanpa flag"
+env -u NO_COLOR TERM=xterm "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/hasil-color57-dry" --dry-run --color=auto \
+  > "$TMP/out57auto.txt" 2>/dev/null || gagal "dry-run --color=auto gagal"
+cmp -s "$TMP/out57polos.txt" "$TMP/out57auto.txt" \
+  || gagal "dry-run auto bukan terminal beda dari tanpa flag"
+NO_COLOR= "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57-dry" \
+  --dry-run --color=auto > "$TMP/out57nocolor.txt" 2>/dev/null \
+  || gagal "dry-run auto NO_COLOR kosong gagal"
+cmp -s "$TMP/out57polos.txt" "$TMP/out57nocolor.txt" \
+  || gagal "dry-run auto NO_COLOR kosong tidak polos"
+TERM=dumb "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57-dry" \
+  --dry-run --color=auto > "$TMP/out57dumb.txt" 2>/dev/null \
+  || gagal "dry-run auto TERM=dumb gagal"
+tanpa_esc57 "$TMP/out57dumb.txt" || gagal "auto TERM=dumb masih berwarna"
+[ ! -e "$TMP/hasil-color57-dry" ] || gagal "dry-run color menulis output"
+# always menang NO_COLOR dan TERM=dumb; label Dry run berwarna,
+# reset menutup sebelum data, path tetap polos
+NO_COLOR=1 TERM=dumb "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/hasil-color57-dry" --dry-run --color=always \
+  > "$TMP/out57always.txt" 2>/dev/null || gagal "dry-run --color=always gagal"
+ada_esc57 "$TMP/out57always.txt" || gagal "always kalah dari NO_COLOR/TERM=dumb"
+python3 - "$TMP/out57always.txt" "$TMP/hasil-color57-dry" <<'PYEOF57' || gagal "label Dry run always salah"
+import sys
+d = open(sys.argv[1], "rb").read()
+assert d.startswith(b"\x1b[1;33mDry run\x1b[0m - nothing will be written."), d[:80]
+assert sys.argv[2].encode() in d
+assert b"\x1b" not in d.split(b"\n", 1)[1].replace(b"\x1b[0m", b""), d
+PYEOF57
+# --color telanjang berarti always
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57-dry" --dry-run --color \
+  > "$TMP/out57telanjang.txt" 2>/dev/null || gagal "dry-run --color telanjang gagal"
+ada_esc57 "$TMP/out57telanjang.txt" || gagal "--color telanjang bukan always"
+# gabung always + verbose: ringkasan stdout dan verbose stderr
+# sama-sama ber-ESC, label saja, data polos sesudah reset
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57" \
+  --color=always --verbose > "$TMP/out57.txt" 2> "$TMP/err57.txt" \
+  || gagal "gabung --color=always --verbose gagal"
+python3 - "$TMP/out57.txt" "$TMP/err57.txt" "$TMP/hasil-color57" <<'PYEOF57B' || gagal "gabung always label/data salah"
+import sys
+out = open(sys.argv[1], "rb").read()
+err = open(sys.argv[2], "rb").read()
+assert out.startswith(b"\x1b[1;32mberes\x1b[0m, repo gabungan jadi di "), out[:80]
+assert sys.argv[3].encode() in out
+for line in err.splitlines():
+    assert line.startswith(b"\x1b[1;36mverbose:\x1b[0m "), line
+assert b"merge commit: " in err
+PYEOF57B
+"$BIN" --verify "$TMP/hasil-color57" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify hasil color gagal"
+git -C "$TMP/hasil-color57" fsck --full > /dev/null \
+  || gagal "fsck hasil color gagal"
+# verify+color: always berlabel, never persis tanpa flag
+"$BIN" --verify "$TMP/hasil-color57" "$TMP/repo-a" "$TMP/repo-b" \
+  > "$TMP/out57vpolos.txt" 2>/dev/null || gagal "verify polos pembanding color gagal"
+"$BIN" --verify "$TMP/hasil-color57" "$TMP/repo-a" "$TMP/repo-b" --color=never \
+  > "$TMP/out57vnever.txt" 2>/dev/null || gagal "verify --color=never gagal"
+cmp -s "$TMP/out57vpolos.txt" "$TMP/out57vnever.txt" \
+  || gagal "verify never beda dari tanpa flag"
+"$BIN" --verify "$TMP/hasil-color57" "$TMP/repo-a" "$TMP/repo-b" --color=always \
+  > "$TMP/out57v.txt" 2>/dev/null || gagal "verify --color=always gagal"
+python3 - "$TMP/out57v.txt" <<'PYEOF57C' || gagal "verify always label salah"
+import sys
+d = open(sys.argv[1], "rb").read()
+assert d.startswith(b"\x1b[1;32mverify lolos\x1b[0m, "), d[:80]
+PYEOF57C
+# verify gagal always: header GAGAL berwarna di stderr
+"$BIN" --verify "$TMP/hasil-color57" "$TMP/repo-a" "$TMP/repo-b" \
+  --nama-a salah57 --color=always \
+  > "$TMP/out57vgagal.txt" 2> "$TMP/err57vgagal.txt" \
+  && gagal "verify always nama folder salah harusnya gagal"
+python3 - "$TMP/err57vgagal.txt" <<'PYEOF57D' || gagal "verify gagal always label salah"
+import sys
+d = open(sys.argv[1], "rb").read()
+assert d.startswith(b"\x1b[1;31mverify GAGAL\x1b[0m buat "), d[:80]
+PYEOF57D
+# json+always+verbose: stdout JSON murni tanpa ESC/field color,
+# verbose stderr tetap berwarna
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57json" \
+  --color=always --verbose --json > "$TMP/out57.json" 2> "$TMP/err57json.txt" \
+  || gagal "gabung --color=always --verbose --json gagal"
+tanpa_esc57 "$TMP/out57.json" || gagal "json always mengandung ESC"
+python3 - "$TMP/out57.json" <<'PYEOF57E' || gagal "json color tidak murni/ada field color"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and "color" not in d, d
+PYEOF57E
+ada_esc57 "$TMP/err57json.txt" || gagal "verbose json always stderr tidak berwarna"
+# quiet+color: sukses diam, gagal error stderr tetap berwarna
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57quiet" \
+  --quiet --color=always > "$TMP/out57q.txt" 2> "$TMP/err57q.txt" \
+  || gagal "gabung --quiet --color=always gagal"
+[ ! -s "$TMP/out57q.txt" ] || gagal "quiet+color stdout tidak kosong"
+[ ! -s "$TMP/err57q.txt" ] || gagal "quiet+color sukses stderr tidak kosong"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57quiet" \
+  --quiet --color=always > "$TMP/out57qgagal.txt" 2> "$TMP/err57qgagal.txt" \
+  && gagal "quiet+color ke output berisi harusnya gagal"
+[ ! -s "$TMP/out57qgagal.txt" ] || gagal "quiet+color gagal stdout tidak kosong"
+python3 - "$TMP/err57qgagal.txt" <<'PYEOF57F' || gagal "quiet+color error tidak berwarna polos datanya"
+import sys
+d = open(sys.argv[1], "rb").read()
+assert d.startswith(b"\x1b[1;31mwaduh\x1b[0m, folder output "), d[:80]
+PYEOF57F
+# nilai ngarang/kosong/kapital dan berulang: invalid_color
+# sebelum menulis, json murni berkode tanpa field color
+color57_buruk() {
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57-buruk" \
+    "$@" --json > "$TMP/out57buruk.json" 2> "$TMP/err57buruk.txt" \
+    && gagal "bentuk --color salah [$*] harusnya gagal"
+  tanpa_esc57 "$TMP/out57buruk.json" || gagal "json invalid_color [$*] mengandung ESC"
+  python3 - "$TMP/out57buruk.json" <<'PYEOF57G' || gagal "bentuk salah tidak berkode invalid_color"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is False and "color" not in d, d
+assert d["failures"][0]["code"] == "invalid_color", d
+PYEOF57G
+  [ ! -s "$TMP/err57buruk.txt" ] || gagal "invalid_color [$*] stderr tidak kosong bareng json"
+  [ ! -e "$TMP/hasil-color57-buruk" ] || gagal "bentuk salah [$*] menulis output"
+}
+color57_buruk --color=ngarang
+color57_buruk --color=
+color57_buruk --color=ALWAYS
+color57_buruk --color=always --color=never
+color57_buruk --color --color
+color57_buruk --color=never --color=always
+color57_buruk --verify --color=ngarang
+# presedensi bentuk menurut token malformed pertama, konflik
+# sesudah bentuk beres
+color57_kode() {
+  kode57="$1"; shift
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57-buruk" \
+    "$@" --json > "$TMP/out57kode.json" 2>/dev/null \
+    && gagal "presedensi [$*] harusnya gagal"
+  grep -q "\"code\":\"$kode57\"" "$TMP/out57kode.json" \
+    || gagal "presedensi [$*] tidak berkode $kode57"
+  [ ! -e "$TMP/hasil-color57-buruk" ] || gagal "presedensi [$*] menulis output"
+}
+color57_kode invalid_color --color=ngarang --quiet=true
+color57_kode invalid_quiet --quiet=true --color=ngarang
+color57_kode invalid_verbose --verbose=true --color=ngarang
+color57_kode invalid_color --color=always --color=never --quiet=true
+color57_kode invalid_quiet --quiet=true --color=always --color=never
+color57_kode invalid_verbose_quiet --color=always --verbose --quiet
+color57_kode invalid_quiet_json --color=always --quiet
+# tanpa json: nilai ngarang error polos, berulang sesudah always
+# error berwarna tapi teks sesudah label tetap bisa dicari
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57-buruk" --color=ngarang \
+  > "$TMP/out57polosburuk.txt" 2> "$TMP/err57polosburuk.txt" \
+  && gagal "--color=ngarang tanpa json harusnya gagal"
+tanpa_esc57 "$TMP/err57polosburuk.txt" || gagal "--color=ngarang error ikut berwarna"
+grep -q "waduh, --color nilainya cuma always, auto, atau never" \
+  "$TMP/err57polosburuk.txt" || gagal "--color=ngarang pesan salah"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-color57-buruk" \
+  --color=always --color=never \
+  > /dev/null 2> "$TMP/err57dobel.txt" \
+  && gagal "--color berulang tanpa json harusnya gagal"
+python3 - "$TMP/err57dobel.txt" <<'PYEOF57H' || gagal "error berulang always tidak berwarna"
+import sys
+d = open(sys.argv[1], "rb").read()
+assert d.startswith(b"\x1b[1;31mwaduh\x1b[0m, --color cuma boleh disebut sekali"), d[:90]
+PYEOF57H
+[ ! -e "$TMP/hasil-color57-buruk" ] || gagal "color buruk menulis output"
+# help menyebut sintaks benar
+"$BIN" --help > "$TMP/help57.txt" || gagal "--help gagal"
+grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
+  || gagal "help tidak menyebut sintaks --color"
+grep -q "hiji --color=always" "$TMP/help57.txt" \
+  || gagal "help tidak ada contoh --color=always"
+[ "$("$BIN" --version)" = "hiji 0.44.0" ] || gagal "version bukan hiji 0.44.0"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes color"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes color"
 
 echo "SEMUA TES LULUS"
