@@ -1612,7 +1612,8 @@ and passes `--verify` against the sources. Remotes, local
 config, and the repository description do not travel in the
 bundle. The destination must not exist yet, must not be a
 folder or symlink, its parent folder must exist, and it must
-not be inside the output folder or inside a local source.
+not be inside the output folder, inside a local source, or
+inside the `--template` folder.
 The bundle path is not recorded in the merge commit message
 or trailers, so a local path never leaks into the history.
 
@@ -1690,6 +1691,22 @@ running `hiji ../repo-a ../repo-b merged --jobs 2` from a
 neighbouring folder merges those two sources into `./merged`.
 The output path is shown in summaries and in the JSON `output`
 field exactly as given, not rewritten to an absolute path.
+
+The same rule covers the file and folder arguments: relative
+paths supplied to `--message-file`, `--message-template`,
+`--template`, `--bundle`, and `--separate-git-dir` are resolved
+from the current working directory where `hiji` is invoked, not
+from a source repository or the output directory, including
+when `--jobs` is greater than 1. JSON output and the human
+summary preserve each of those path arguments in its original
+form. For example, from a neighbouring folder,
+`hiji ../repo-a ../repo-b merged --jobs 2 --message-file notes/message.txt --json`
+reads `notes/message.txt` under the invocation folder and
+reports it as `notes/message.txt`. A symlink given to
+`--message-file` or `--message-template` is followed and the
+file is read once before anything is written; `--template`
+and the `--bundle` destination keep refusing symlinks, as
+described in their sections.
 
 ## Quiet output
 

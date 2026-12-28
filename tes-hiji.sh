@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5354,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,7 +5458,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5537,7 +5537,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5623,7 +5623,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5690,7 +5690,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5825,7 +5825,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 
 
 
@@ -5935,7 +5935,198 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
 cd "$TMP"
+
+# 68. path relatif argumen berkas/folder (0.53.2,
+# matriks Ymir): 5 argumen x --jobs 1/2 dari cwd A,
+# sumber di folder B, argumen relatif terhadap A.
+# JSON/ringkasan menampilkan bentuk asli persis,
+# bukan path absolut. Kombinasi jobs 2 memakai
+# empat argumen yang bisa bareng (--message-file
+# dan --message-template memang tidak boleh
+# bareng, jadi kombinasi lima sekaligus mustahil;
+# keduanya tercakup baris matriksnya sendiri).
+# Bug yang diperbaiki run ini: output di dalam
+# --template yang ditulis ../A/tpl/out atau lewat
+# symlink induk dulu lolos guard saling-di-dalam,
+# dan --bundle di dalam folder --template dulu
+# ikut tersalin ke direktori git hasil.
+mkdir -p "$TMP/rel68/A/catatan" "$TMP/rel68/A/tpl/hooks" "$TMP/rel68/B"
+for r in a b; do
+  mkdir -p "$TMP/rel68/B/sumber-$r" && cd "$TMP/rel68/B/sumber-$r" \
+    && git init -q -b main \
+    && echo "rel68 $r" > isi.txt && git add . \
+    && git commit -qm "commit rel68 $r" \
+    || gagal "fixture rel68 $r gagal"
+done
+printf 'Pesan berkas A68\n' > "$TMP/rel68/A/catatan/pesan.txt"
+printf 'Pesan template A68\n' > "$TMP/rel68/A/catatan/templat.txt"
+printf '#!/bin/sh\necho hook-A68\n' > "$TMP/rel68/A/tpl/hooks/pre-commit"
+chmod +x "$TMP/rel68/A/tpl/hooks/pre-commit"
+printf 'deskripsi template A68\n' > "$TMP/rel68/A/tpl/description"
+# umpan bernama sama di folder sumber B: tidak
+# boleh terbaca menggantikan berkas di A
+printf 'UMPAN B68\n' > "$TMP/rel68/B/pesan.txt"
+cd "$TMP/rel68/A"
+for J68 in 1 2; do
+  "$BIN" ../B/sumber-a ../B/sumber-b "out-mf$J68" --jobs "$J68" \
+    --message-file catatan/pesan.txt --json \
+    > "out68mf$J68.json" || gagal "message-file relatif jobs $J68 gagal"
+  [ "$(git -C "out-mf$J68" log -1 --format=%s)" = "Pesan berkas A68" ] \
+    || gagal "message-file relatif jobs $J68 isinya bukan dari A"
+  "$BIN" ../B/sumber-a ../B/sumber-b "out-mt$J68" --jobs "$J68" \
+    --message-template catatan/templat.txt --json \
+    > "out68mt$J68.json" || gagal "message-template relatif jobs $J68 gagal"
+  [ "$(git -C "out-mt$J68" log -1 --format=%s)" = "Pesan template A68" ] \
+    || gagal "message-template relatif jobs $J68 isinya bukan dari A"
+  "$BIN" ../B/sumber-a ../B/sumber-b "out-tpl$J68" --jobs "$J68" \
+    --template tpl --json \
+    > "out68tpl$J68.json" || gagal "template relatif jobs $J68 gagal"
+  grep -q "hook-A68" "out-tpl$J68/.git/hooks/pre-commit" \
+    && [ "$(cat "out-tpl$J68/.git/description")" = "deskripsi template A68" ] \
+    || gagal "template relatif jobs $J68 tidak tersalin dari A"
+  "$BIN" ../B/sumber-a ../B/sumber-b "out-bun$J68" --jobs "$J68" \
+    --bundle "berkas$J68.bundle" --json \
+    > "out68bun$J68.json" || gagal "bundle relatif jobs $J68 gagal"
+  [ -f "berkas$J68.bundle" ] \
+    && [ ! -e "../B/berkas$J68.bundle" ] \
+    && [ ! -e "out-bun$J68/berkas$J68.bundle" ] \
+    || gagal "bundle relatif jobs $J68 tidak jadi relatif terhadap A"
+  "$BIN" ../B/sumber-a ../B/sumber-b "out-sep$J68" --jobs "$J68" \
+    --separate-git-dir "gitdir$J68" --json \
+    > "out68sep$J68.json" || gagal "separate-git-dir relatif jobs $J68 gagal"
+  [ -d "gitdir$J68" ] && [ ! -e "../B/gitdir$J68" ] \
+    && grep -q "^gitdir: $TMP/rel68/A/gitdir$J68\$" "out-sep$J68/.git" \
+    && [ "$(git -C "out-sep$J68" log -1 --format=%s)" = \
+      "Hiji: gabung repo sumber-a dan sumber-b" ] \
+    || gagal "separate-git-dir relatif jobs $J68 tidak terhubung dari A"
+done
+python3 - <<'PYEOF68' || gagal "json matriks relatif68 salah"
+import json
+for j in (1, 2):
+    mf = json.load(open(f"out68mf{j}.json"))
+    assert mf["message_file"] == "catatan/pesan.txt" and mf["jobs"] == j, mf
+    mt = json.load(open(f"out68mt{j}.json"))
+    assert mt["message_template"] == "catatan/templat.txt" and mt["jobs"] == j, mt
+    tpl = json.load(open(f"out68tpl{j}.json"))
+    assert tpl["template"] == "tpl" and tpl["jobs"] == j, tpl
+    bun = json.load(open(f"out68bun{j}.json"))
+    assert bun["bundle"] == f"berkas{j}.bundle" and bun["jobs"] == j, bun
+    sep = json.load(open(f"out68sep{j}.json"))
+    assert sep["separate_git_dir"] == f"gitdir{j}" and sep["jobs"] == j, sep
+PYEOF68
+# kombinasi jobs 2 + dry-run + ringkasan manusia:
+# bentuk asli tampil, dry-run tidak menulis apa pun
+"$BIN" ../B/sumber-a ../B/sumber-b out-combo68 --jobs 2 \
+  --message-file catatan/pesan.txt --template tpl \
+  --bundle combo68.bundle --separate-git-dir gitdir-combo68 \
+  --dry-run --json > out68dry.json \
+  || gagal "dry-run kombinasi relatif68 gagal"
+python3 - <<'PYEOF68B' || gagal "json dry-run kombinasi68 salah"
+import json
+d = json.load(open("out68dry.json"))
+assert d["dry_run"] is True and d["jobs"] == 2, d
+assert d["message_file"] == "catatan/pesan.txt", d
+assert d["template"] == "tpl" and d["bundle"] == "combo68.bundle", d
+assert d["separate_git_dir"] == "gitdir-combo68", d
+PYEOF68B
+[ ! -e out-combo68 ] && [ ! -e combo68.bundle ] \
+  && [ ! -e gitdir-combo68 ] \
+  || gagal "dry-run kombinasi68 menulis sesuatu"
+"$BIN" ../B/sumber-a ../B/sumber-b out-combo68 --jobs 2 \
+  --message-file catatan/pesan.txt --template tpl \
+  --bundle combo68.bundle --separate-git-dir gitdir-combo68 \
+  > out68teks.txt || gagal "kombinasi relatif68 teks gagal"
+grep -q "template tpl tersalin ke git-dir terpisah" out68teks.txt \
+  && grep -q "git-dir terpisah di gitdir-combo68" out68teks.txt \
+  && grep -q "bundle: combo68.bundle" out68teks.txt \
+  || gagal "ringkasan kombinasi68 tidak menampilkan bentuk asli"
+# hook dicek sebelum git -C: wrapper git mesin ini
+# memindahkan folder hooks repo yang disentuhnya
+grep -q "hook-A68" gitdir-combo68/hooks/pre-commit \
+  && [ -f combo68.bundle ] \
+  && [ "$(git -C out-combo68 log -1 --format=%s)" = "Pesan berkas A68" ] \
+  || gagal "hasil kombinasi68 tidak lengkap"
+# symlink: berkas pesan diikuti (dibaca sekali),
+# --template dan tujuan --bundle tetap menolak
+ln -s catatan/pesan.txt taut-pesan68.txt
+ln -s catatan/templat.txt taut-templat68.txt
+ln -s tpl taut-tpl68
+ln -s tidak-ada-target68 taut-bundle68.bundle
+"$BIN" ../B/sumber-a ../B/sumber-b out-sym-mf68 --jobs 2 \
+  --message-file taut-pesan68.txt --json > out68symmf.json \
+  || gagal "message-file symlink gagal"
+[ "$(git -C out-sym-mf68 log -1 --format=%s)" = "Pesan berkas A68" ] \
+  || gagal "message-file symlink isinya salah"
+"$BIN" ../B/sumber-a ../B/sumber-b out-sym-mt68 --jobs 2 \
+  --message-template taut-templat68.txt --json > out68symmt.json \
+  || gagal "message-template symlink gagal"
+[ "$(git -C out-sym-mt68 log -1 --format=%s)" = "Pesan template A68" ] \
+  || gagal "message-template symlink isinya salah"
+"$BIN" ../B/sumber-a ../B/sumber-b out-sym-tpl68 --jobs 2 \
+  --template taut-tpl68 --json > out68symtpl.json 2>/dev/null \
+  && gagal "template symlink harusnya gagal"
+grep -q '"code":"invalid_template"' out68symtpl.json \
+  && [ ! -e out-sym-tpl68 ] \
+  || gagal "template symlink tidak berkode invalid_template"
+"$BIN" ../B/sumber-a ../B/sumber-b out-sym-bun68 --jobs 2 \
+  --bundle taut-bundle68.bundle --json > out68symbun.json 2>/dev/null \
+  && gagal "bundle symlink harusnya gagal"
+grep -q '"code":"invalid_bundle"' out68symbun.json \
+  && [ ! -e out-sym-bun68 ] && [ -L taut-bundle68.bundle ] \
+  || gagal "bundle symlink tidak berkode invalid_bundle"
+# regresi bug guard template: output di dalam
+# template lewat ejaan ../ dan symlink induk
+mkdir -p tpl68b && printf 'x\n' > tpl68b/description
+"$BIN" ../B/sumber-a ../B/sumber-b ../A/tpl68b/out --jobs 2 \
+  --template tpl68b --json > out68guard.json 2>/dev/null \
+  && gagal "output di dalam template via ../ harusnya gagal"
+grep -q '"code":"invalid_template"' out68guard.json \
+  && [ ! -e tpl68b/out ] \
+  || gagal "guard template ../ tidak berkode invalid_template"
+ln -s tpl68b taut-tpl68b
+"$BIN" ../B/sumber-a ../B/sumber-b taut-tpl68b/out --jobs 2 \
+  --template tpl68b --json > out68guard2.json 2>/dev/null \
+  && gagal "output di dalam template via symlink induk harusnya gagal"
+grep -q '"code":"invalid_template"' out68guard2.json \
+  && [ ! -e tpl68b/out ] \
+  || gagal "guard template symlink induk tidak berkode invalid_template"
+# regresi bug bundle di dalam template: dulu ikut
+# tersalin ke direktori git hasil
+"$BIN" ../B/sumber-a ../B/sumber-b out-bun-tpl68 --jobs 2 \
+  --template tpl --bundle tpl/x68.bundle --json \
+  > out68buntpl.json 2>/dev/null \
+  && gagal "bundle di dalam template harusnya gagal"
+grep -q '"code":"invalid_bundle"' out68buntpl.json \
+  && [ ! -e out-bun-tpl68 ] && [ ! -e tpl/x68.bundle ] \
+  || gagal "bundle di dalam template tidak berkode invalid_bundle"
+# path relatif tidak ada / induk hilang: gagal
+# berkode sebelum menulis output
+"$BIN" ../B/sumber-a ../B/sumber-b out-hilang68 --jobs 2 \
+  --message-file tidak-ada68.txt --json > out68hilang.json 2>/dev/null \
+  && gagal "message-file hilang harusnya gagal"
+grep -q '"code":"invalid_message_file"' out68hilang.json \
+  && [ ! -e out-hilang68 ] \
+  || gagal "message-file hilang tidak berkode invalid_message_file"
+"$BIN" ../B/sumber-a ../B/sumber-b out-hilang68 --jobs 2 \
+  --bundle tidak-ada68/x.bundle --json > out68hilang2.json 2>/dev/null \
+  && gagal "bundle induk hilang harusnya gagal"
+grep -q '"code":"invalid_bundle"' out68hilang2.json \
+  && [ ! -e out-hilang68 ] \
+  || gagal "bundle induk hilang tidak berkode invalid_bundle"
+"$BIN" ../B/sumber-a ../B/sumber-b out-hilang68 --jobs 2 \
+  --separate-git-dir tidak-ada68/gitdir --json \
+  > out68hilang3.json 2>/dev/null \
+  && gagal "separate-git-dir induk hilang harusnya gagal"
+grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
+  && [ ! -e out-hilang68 ] \
+  || gagal "separate induk hilang tidak berkode invalid_separate_git_dir"
+"$BIN" --help > help68.txt || gagal "--help gagal"
+grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
+  || gagal "help tidak mendokumentasikan path relatif argumen berkas"
+[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+cd "$TMP"
+
 
 echo "SEMUA TES LULUS"
