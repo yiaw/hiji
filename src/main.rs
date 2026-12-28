@@ -788,14 +788,14 @@ fn usage() -> &'static str {
   --note <text>          Git note attached to the merge commit, repeatable, also --note=<text>; every --note is one line and becomes its own paragraph, in flag order, in a single git note on the merge commit at refs/notes/commits, readable with git notes show in the merged repository, attached after the merge commit and before any tag, without changing the merge commit, its message, or its trailers. Exact duplicate notes collapse to one paragraph, first occurrence kept, and the limits count after that collapse: at most 16 notes, each at most 2000 characters and 8000 characters in total; empty or whitespace-only notes, control characters (including newline and tab, so one --note is always one line), and a note starting with Hiji-Source: are refused. Text starting with a dash uses the --note=<text> form. The note commit follows the merge commit committer identity and date, like --tag. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --ref-format, --template), because the notes ref lives in the resulting git directory. A branch push does not carry the notes ref along: push refs/notes/commits separately when publishing. Refused notes and combining --note with --verify fail with invalid_note before anything is checked or written, and a git notes failure mid-merge fails with note_failed and cleans the half-made output (and separate git directory) up. Verify a result with notes without this flag, as usual; --verify does not check or require notes (not with --verify)
   --reflog-message <text>  Reflog message for the merge commit entry on the output branch and HEAD in the merged repository, the manual-git equivalent of setting GIT_REFLOG_ACTION for the merge; also --reflog-message=<text>, once only. One line, at most 1024 characters after trimming, must not be empty or whitespace only, and no control characters (including newline, carriage return, and tab); leading and trailing whitespace is trimmed and the trimmed text is what is stored and shown. Text starting with a dash uses the --reflog-message=<text> form. Read it back with git reflog show --format=%gs in the merged repository. The explicit flag wins over a GIT_REFLOG_ACTION already set in the environment, and only the merge commit reflog entry gets this message: tag and notes reflogs do not. With --bare the branch and HEAD reflog entries are still created with this message (without the flag a bare result keeps git's default of no reflogs), with --separate-git-dir the reflog lives in the separate git directory, and --tag and --note still work. --dry-run shows the planned message and writes nothing. Without the flag behaviour is exactly as before, except merge and dry-run JSON gain a reflog_message:null field. Repeating it, an empty or over-long or control-character text, a dash-leading text in the separate-word form, and combining it with --verify are refused with invalid_reflog_message before anything is written: hiji --reflog-message \"merge for release\", hiji --reflog-message=-penting, hiji --dry-run --reflog-message \"merge for release\" are all fine. --verify does not check the reflog (not with --verify)\n
   --depth <n>            Limit how much history is fetched from remote sources, like git clone --depth: also --depth=<n>, once only, a positive whole number from 1 to 2147483647, so --depth 50 fetches the newest 50 levels of history from each remote source head. Only remote sources are limited: a local source is fetched in full, is not cut, and is not turned shallow, and hiji warns on stderr that --depth does not apply to it. The result of a depth-limited remote fetch is shallow and is NOT a complete history: older commits that were not fetched are simply not in the merged repository, and no size or percentage saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Depth: <n> trailer, and --verify then reports the result honestly as shallow (dangkal) instead of claiming complete history; a shallow output without that trailer still fails verification as before. If a remote or protocol cannot serve a shallow fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a depth:null field; with it, merge and dry-run JSON carry the positive integer. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with --verify or --unshallow are refused with invalid_depth before anything is written: hiji --depth 50, hiji --depth=50, and hiji --dry-run --depth 50 are all fine. Hiji has no --unshallow flag: deepen a shallow source in the source repository first (git fetch --unshallow there), then merge without --depth for full history. Verify a depth result without this flag, as usual (not with --verify)\n
-  --filter <spec>        Fetch remote sources as a partial clone, like git clone --filter: also --filter=<spec>, once only. Supported specs are exactly blob:none (no blobs up front), tree:0 (no trees or blobs up front), and blob:limit=<size> (skip blobs larger than <size>, a positive whole number with an optional k, m, or g suffix, for example blob:limit=1m); anything else is refused with invalid_filter before anything is written, and the spec is never passed to git unchecked. The same spec applies to every remote source; a local source is fetched in full and hiji warns on stderr that --filter does not apply to it. A filtered result is partial and is NOT complete: objects that were filtered out are missing until something needs them, and then git fetches them lazily from the promisor remote hiji records for each filtered source, so checkout and history browsing can need network access to that source and can fail offline. No size or time saving is promised. When the filter was actually applied to a remote fetch, the merge commit records a Hiji-Filter: <spec> trailer and --verify reports the result honestly as partial instead of claiming completeness. If a remote or protocol cannot serve a filtered fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a filter:null field; with it, merge and dry-run JSON carry the spec string. A missing, empty, unknown, or repeated value, and combining it with --verify, are refused with invalid_filter before anything is written: hiji --filter=blob:none, hiji --filter blob:none, and hiji --dry-run --filter=blob:none are all fine. Verify a filtered result without this flag, as usual (not with --verify)\n  --jobs <n>             Fetch or copy the sources in parallel, at most <n> at a time; also --jobs=<n>, once only, a whole number from 1 to 16, so --jobs 4 fetches up to four sources at once. The default is 1, which fetches one source at a time exactly as before. The merged result is identical whatever <n> is: merge-commit parents, Hiji-Source trailers, folders, and message order all follow the order the sources were given, never the order they finished in. Each source is fetched into its own temporary staging repository inside the output git directory and then imported into the output in input order, and the staging copies are removed before the merge finishes, so a parallel merge needs temporary disk space for those copies on top of the result itself. Parallel fetching mainly helps when several remote sources are slow to reach; local sources may not get any faster, and no time saving is promised. If one source fails, the error names that source, the half-made output is cleaned up, and the exit code is non-zero, with no fake success. --dry-run only records the planned number and fetches nothing. In --json output the dry-run plan and the merge result always carry a jobs integer (1 without the flag), and stdout stays one pure JSON object; --verbose diagnostics stay on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with --verify are refused with invalid_jobs before anything is written: hiji --jobs 4, hiji --jobs=4, and hiji --dry-run --jobs 4 are all fine. Relative source and output paths are resolved from the folder hiji is started in, whatever the --jobs value, and so are relative --message-file, --message-template, --template, --bundle, and --separate-git-dir paths: they are resolved once from that starting folder, never from a source repository or the output folder. Every one of those paths is shown in summaries and JSON exactly as given, not rewritten to an absolute path. A symlink given to --message-file or --message-template is followed and the file is read once before anything is written; --template and the --bundle destination keep refusing symlinks. Verify a parallel merge result without this flag, as usual (not with --verify)\n  --timeout <seconds>    Limit how long fetching each remote source may take: also --timeout=<seconds>, once only, a whole number of seconds from 1 to 86400, so --timeout 30 gives each remote source at most 30 seconds, counted from when that source's fetch starts, not a total across sources, so it stays deterministic with --jobs. A fetch that runs past the limit is aborted, the error names the source and the limit, the half-made output is cleaned up, and hiji never silently retries without the limit. Local sources are not limited and hiji warns on stderr that --timeout does not apply to them. The timeout only aborts a fetch that takes too long; it does not make fetching faster and no time saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Timeout: <seconds> trailer. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a timeout:null field; with it, merge and dry-run JSON carry the integer. A missing, non-numeric, zero, negative, fractional, or over-86400 value, repeating the flag, and combining it with --verify are refused with invalid_timeout before anything is written: hiji --timeout 30, hiji --timeout=30, and hiji --dry-run --timeout 30 are all fine. Verify a timeout result without this flag, as usual (not with --verify)\n  --retry <n>            Retry fetching a remote source that fails temporarily: also --retry=<n>, once only, a whole number from 0 to 5, meaning n extra attempts after the first, so --retry 2 tries at most three times in total and --retry 0 is one attempt exactly as without the flag. Only temporary remote failures are retried (connection dropped, temporary DNS failure, fetch timeout, server error), with a rising wait of 1, 3, 7, 15, then 31 seconds between attempts, logged one line per retry on stderr so stdout JSON stays pure; --timeout still limits each attempt on its own. Failures that cannot succeed on a retry (authentication refused, repository or branch not found, shallow source) are never retried, and local sources are never retried either: hiji warns on stderr that --retry does not apply to them. Retrying does not make fetching faster and no time saving is promised; if every attempt fails, hiji fails naming the source and the number of attempts, the half-made output is cleaned up, and there is no fake success. The merged result is identical to a merge that succeeded first time: same parents, trailers, folders, and source order. When the flag was applied to a remote source, the merge commit records a Hiji-Retry: <n> trailer (including an explicit 0). Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a retry:null field; with it, merge and dry-run JSON carry the integer and verify JSON reads it back from the trailer. A missing, non-numeric, negative, fractional, over-5, or repeated value, and combining it with --verify, are refused with invalid_retry before anything is written: hiji --retry 2, hiji --retry=2, and hiji --dry-run --retry 2 are all fine. Verify a retry result without this flag, as usual (not with --verify)\n  -4, --ipv4 / -6, --ipv6  Fetch remote sources over IPv4 only (-4, --ipv4) or IPv6 only (-6, --ipv6), like git fetch -4/-6: exactly one of the four forms, once only, without a value, so hiji --ipv4 <remote-a> <remote-b> <output> and hiji -6 --json <remote-a> <remote-b> <output> are fine, while repeating it (including the alias, such as -4 --ipv4), combining both families, a value form such as --ipv4=true or -4=1, a combined short form such as -46, and combining it with --verify are refused with invalid_ip_version before anything is written. The limit applies to every fetch of a remote source and to resolving a remote source's branch and head before fetching: git ls-remote does not accept -4/-6, so hiji resolves those with a restricted fetch probe into a temporary repository instead of an unrestricted ls-remote, and --timeout, --retry, and --jobs keep applying to each attempt and source as usual. Local sources are not affected and are fetched as usual; when every source is local hiji warns once on stderr that the limit does not apply and carries on, and no Hiji-IP-Version trailer is recorded. When at least one remote source was actually fetched under the limit, the merge commit records a Hiji-IP-Version: 4 or Hiji-IP-Version: 6 trailer. Be honest about the limit: it only restricts how hiji itself fetches remote sources; it does not filter repository contents, history, or addresses written inside a repository, and a proxy, an external transport, a redirect, an SSH or credential helper, or lazy promisor fetching after a --filter merge can still resolve or connect outside this limit. If a remote has no address in the chosen family the fetch fails and hiji never silently falls back to the other family. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an ip_version:null field; with it, merge and dry-run JSON carry the integer 4 or 6, and verify JSON always reports ip_version:null because verify does not fetch under this flag. Verify an --ipv4/--ipv6 result without this flag, as usual (not with --verify)\n  --bundle <file>        Also write a git bundle of the merged repository to <file> after the merge commit is created, so the result can be moved or cloned without a server: also --bundle=<file>, once only. The bundle contains HEAD, the output branch, and the --tag tag when one is made, with the full history behind them, so git clone <file> gives a repository whose history reaches every source head. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside a local source, or inside the --template folder; anything else is refused with invalid_bundle before anything is written. The bundle path is not recorded in the merge commit message or trailers, so a local path never leaks into the history. Warning: a bundle is a copy of the repository history and is not encrypted; anyone who gets the file gets that history, so treat it like the repository itself. Without the flag behaviour is exactly as before, except merge, dry-run, and folder-verify JSON gain a bundle:null field; with it, merge and dry-run JSON carry the path exactly as given, bundle-verify JSON carries it too with output null, and --dry-run never creates the file. If writing the bundle fails, the partial bundle file is removed and the half-made output is cleaned up like other late failures, so the merge can simply be repeated. Repeating the flag and a missing value are refused with invalid_bundle before anything is written. With --verify and no positional arguments or --output, --bundle instead checks an existing bundle file directly, without a manual clone: hiji --verify --bundle <file> imports the bundle into a temporary bare repository (no checkout, no network, no hooks; the temporary repository is removed afterwards), proves the merge commit in the result ref history (HEAD when present, otherwise the single branch, otherwise the single tag), that its parents match the Hiji-Source trailers per source in order, that every source history is reachable, whether each source folder matches or changed, and that git fsck --full passes. The bundle file is only read and never changed, a symlink to it is followed like other explicit input files, and a relative path is resolved once from the starting folder while summaries and JSON show it exactly as given. Verify JSON keeps the usual verify shape with bundle set to that path and output null; each source entry carries folder, branch, and commit from the trailer with repo and moved null, because the bundle does not record where the sources live now. A missing file fails with bundle_not_found, a file that is not a git bundle (including a folder) with bundle_invalid, a damaged or truncated bundle with bundle_corrupt, a bundle that needs prerequisite commits outside the file with bundle_prerequisite_missing, and a sound bundle without Hiji-Source trailers (for example one made before trailers existed) with trailer_missing; none of them passes partially, and the exit code is the same non-zero as a failed folder verify. Positional arguments, --output, --dry-run, and --nama/--branch with this form are refused with invalid_bundle, and merge-only flags keep their usual verify refusals. Passing proves the bundle contents are consistent; it does not prove who made it, because trailers are claims inside the commit, and it does not cover submodule contents, the Git LFS objects behind any pointer files, or symlink targets: Git LFS pointer files, submodule entries (gitlinks), and symlinks (mode 120000) in the bundle tree are detected and reported exactly like folder verify (text warning, JSON lfs_pointers, submodules, and symlinks), but the objects and contents they reference are not downloaded or checked for existence or integrity and symlink targets are not followed, so a passing bundle is not proof its LFS objects, submodule contents, or symlink targets are available (see the README Limitations)\n
+  --filter <spec>        Fetch remote sources as a partial clone, like git clone --filter: also --filter=<spec>, once only. Supported specs are exactly blob:none (no blobs up front), tree:0 (no trees or blobs up front), and blob:limit=<size> (skip blobs larger than <size>, a positive whole number with an optional k, m, or g suffix, for example blob:limit=1m); anything else is refused with invalid_filter before anything is written, and the spec is never passed to git unchecked. The same spec applies to every remote source; a local source is fetched in full and hiji warns on stderr that --filter does not apply to it. A filtered result is partial and is NOT complete: objects that were filtered out are missing until something needs them, and then git fetches them lazily from the promisor remote hiji records for each filtered source, so checkout and history browsing can need network access to that source and can fail offline. No size or time saving is promised. When the filter was actually applied to a remote fetch, the merge commit records a Hiji-Filter: <spec> trailer and --verify reports the result honestly as partial instead of claiming completeness. If a remote or protocol cannot serve a filtered fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a filter:null field; with it, merge and dry-run JSON carry the spec string. A missing, empty, unknown, or repeated value, and combining it with --verify, are refused with invalid_filter before anything is written: hiji --filter=blob:none, hiji --filter blob:none, and hiji --dry-run --filter=blob:none are all fine. Verify a filtered result without this flag, as usual (not with --verify)\n  --jobs <n>             Fetch or copy the sources in parallel, at most <n> at a time; also --jobs=<n>, once only, a whole number from 1 to 16, so --jobs 4 fetches up to four sources at once. The default is 1, which fetches one source at a time exactly as before. The merged result is identical whatever <n> is: merge-commit parents, Hiji-Source trailers, folders, and message order all follow the order the sources were given, never the order they finished in. Each source is fetched into its own temporary staging repository inside the output git directory and then imported into the output in input order, and the staging copies are removed before the merge finishes, so a parallel merge needs temporary disk space for those copies on top of the result itself. Parallel fetching mainly helps when several remote sources are slow to reach; local sources may not get any faster, and no time saving is promised. If one source fails, the error names that source, the half-made output is cleaned up, and the exit code is non-zero, with no fake success. --dry-run only records the planned number and fetches nothing. In --json output the dry-run plan and the merge result always carry a jobs integer (1 without the flag), and stdout stays one pure JSON object; --verbose diagnostics stay on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with --verify are refused with invalid_jobs before anything is written: hiji --jobs 4, hiji --jobs=4, and hiji --dry-run --jobs 4 are all fine. Relative source and output paths are resolved from the folder hiji is started in, whatever the --jobs value, and so are relative --message-file, --message-template, --template, --bundle, and --separate-git-dir paths: they are resolved once from that starting folder, never from a source repository or the output folder. Every one of those paths is shown in summaries and JSON exactly as given, not rewritten to an absolute path. A symlink given to --message-file or --message-template is followed and the file is read once before anything is written; --template and the --bundle destination keep refusing symlinks. Verify a parallel merge result without this flag, as usual (not with --verify)\n  --timeout <seconds>    Limit how long fetching each remote source may take: also --timeout=<seconds>, once only, a whole number of seconds from 1 to 86400, so --timeout 30 gives each remote source at most 30 seconds, counted from when that source's fetch starts, not a total across sources, so it stays deterministic with --jobs. A fetch that runs past the limit is aborted, the error names the source and the limit, the half-made output is cleaned up, and hiji never silently retries without the limit. Local sources are not limited and hiji warns on stderr that --timeout does not apply to them. The timeout only aborts a fetch that takes too long; it does not make fetching faster and no time saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Timeout: <seconds> trailer. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a timeout:null field; with it, merge and dry-run JSON carry the integer. A missing, non-numeric, zero, negative, fractional, or over-86400 value, repeating the flag, and combining it with --verify are refused with invalid_timeout before anything is written: hiji --timeout 30, hiji --timeout=30, and hiji --dry-run --timeout 30 are all fine. Verify a timeout result without this flag, as usual (not with --verify)\n  --retry <n>            Retry fetching a remote source that fails temporarily: also --retry=<n>, once only, a whole number from 0 to 5, meaning n extra attempts after the first, so --retry 2 tries at most three times in total and --retry 0 is one attempt exactly as without the flag. Only temporary remote failures are retried (connection dropped, temporary DNS failure, fetch timeout, server error), with a rising wait of 1, 3, 7, 15, then 31 seconds between attempts, logged one line per retry on stderr so stdout JSON stays pure; --timeout still limits each attempt on its own. Failures that cannot succeed on a retry (authentication refused, repository or branch not found, shallow source) are never retried, and local sources are never retried either: hiji warns on stderr that --retry does not apply to them. Retrying does not make fetching faster and no time saving is promised; if every attempt fails, hiji fails naming the source and the number of attempts, the half-made output is cleaned up, and there is no fake success. The merged result is identical to a merge that succeeded first time: same parents, trailers, folders, and source order. When the flag was applied to a remote source, the merge commit records a Hiji-Retry: <n> trailer (including an explicit 0). Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a retry:null field; with it, merge and dry-run JSON carry the integer and verify JSON reads it back from the trailer. A missing, non-numeric, negative, fractional, over-5, or repeated value, and combining it with --verify, are refused with invalid_retry before anything is written: hiji --retry 2, hiji --retry=2, and hiji --dry-run --retry 2 are all fine. Verify a retry result without this flag, as usual (not with --verify)\n  -4, --ipv4 / -6, --ipv6  Fetch remote sources over IPv4 only (-4, --ipv4) or IPv6 only (-6, --ipv6), like git fetch -4/-6: exactly one of the four forms, once only, without a value, so hiji --ipv4 <remote-a> <remote-b> <output> and hiji -6 --json <remote-a> <remote-b> <output> are fine, while repeating it (including the alias, such as -4 --ipv4), combining both families, a value form such as --ipv4=true or -4=1, a combined short form such as -46, and combining it with --verify are refused with invalid_ip_version before anything is written. The limit applies to every fetch of a remote source and to resolving a remote source's branch and head before fetching: git ls-remote does not accept -4/-6, so hiji resolves those with a restricted fetch probe into a temporary repository instead of an unrestricted ls-remote, and --timeout, --retry, and --jobs keep applying to each attempt and source as usual. Local sources are not affected and are fetched as usual; when every source is local hiji warns once on stderr that the limit does not apply and carries on, and no Hiji-IP-Version trailer is recorded. When at least one remote source was actually fetched under the limit, the merge commit records a Hiji-IP-Version: 4 or Hiji-IP-Version: 6 trailer. Be honest about the limit: it only restricts how hiji itself fetches remote sources; it does not filter repository contents, history, or addresses written inside a repository, and a proxy, an external transport, a redirect, an SSH or credential helper, or lazy promisor fetching after a --filter merge can still resolve or connect outside this limit. If a remote has no address in the chosen family the fetch fails and hiji never silently falls back to the other family. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an ip_version:null field; with it, merge and dry-run JSON carry the integer 4 or 6, and verify JSON always reports ip_version:null because verify does not fetch under this flag. Verify an --ipv4/--ipv6 result without this flag, as usual (not with --verify)\n  --bundle <file>        Also write a git bundle of the merged repository to <file> after the merge commit is created, so the result can be moved or cloned without a server: also --bundle=<file>, once only. The bundle contains HEAD, the output branch, and the --tag tag when one is made, with the full history behind them, so git clone <file> gives a repository whose history reaches every source head. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside a local source, or inside the --template folder; anything else is refused with invalid_bundle before anything is written. The bundle path is not recorded in the merge commit message or trailers, so a local path never leaks into the history. Warning: a bundle is a copy of the repository history and is not encrypted; anyone who gets the file gets that history, so treat it like the repository itself. Without the flag behaviour is exactly as before, except merge, dry-run, and folder-verify JSON gain a bundle:null field; with it, merge and dry-run JSON carry the path exactly as given, bundle-verify JSON carries it too with output null, and --dry-run never creates the file. If writing the bundle fails, the partial bundle file is removed and the half-made output is cleaned up like other late failures, so the merge can simply be repeated. Repeating the flag and a missing value are refused with invalid_bundle before anything is written. With --verify and no positional arguments or --output, --bundle instead checks an existing bundle file directly, without a manual clone: hiji --verify --bundle <file> imports the bundle into a temporary bare repository (no checkout, no network, no hooks; the temporary repository is removed afterwards), proves the merge commit in the result ref history (HEAD when present, otherwise the single branch, otherwise the single tag), that its parents match the Hiji-Source trailers per source in order, that every source history is reachable, whether each source folder matches or changed, and that git fsck --full passes. The bundle file is only read and never changed, a symlink to it is followed like other explicit input files, and a relative path is resolved once from the starting folder while summaries and JSON show it exactly as given. Verify JSON keeps the usual verify shape with bundle set to that path and output null; each source entry carries folder, branch, and commit from the trailer with repo and moved null, because the bundle does not record where the sources live now. A missing file fails with bundle_not_found, a file that is not a git bundle (including a folder) with bundle_invalid, a damaged or truncated bundle with bundle_corrupt, a bundle that needs prerequisite commits outside the file with bundle_prerequisite_missing, and a sound bundle without Hiji-Source trailers (for example one made before trailers existed) with trailer_missing; none of them passes partially, and the exit code is the same non-zero as a failed folder verify. Positional arguments, --output, --dry-run, and --nama/--branch with this form are refused with invalid_bundle, and merge-only flags keep their usual verify refusals. Passing proves the bundle contents are consistent; it does not prove who made it, because trailers are claims inside the commit, and it does not cover submodule contents, the Git LFS objects behind any pointer files, or symlink targets: Git LFS pointer files, submodule entries (gitlinks), and symlinks (mode 120000) in the bundle tree are detected and reported exactly like folder verify (text warning with aggregate symlink counts per target kind, JSON lfs_pointers, submodules, and symlinks objects with path, target_kind, and target_sha256, raw targets never shown), but the objects and contents they reference are not downloaded or checked for existence or integrity and symlink targets are not followed, so a passing bundle is not proof its LFS objects, submodule contents, or symlink targets are available (see the README Limitations)\n
   -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
   -v, --verbose          Print extra diagnostics to stderr only: per source the repository, folder, branch, head commit, and commit count, plus the output folder and the merge commit (for --dry-run, the plan and a clear note that nothing will be written; for --verify, the checks that passed). Stdout is exactly the same as without the flag, human text and JSON alike, and the JSON schema is unchanged with no verbose field, so hiji --verbose, hiji -v, hiji --verbose --json, hiji --verify --verbose, and hiji --dry-run --verbose are all fine. Once only and without a value; --verbose=<anything>, -v<anything> (other than the combined -vq/-qv below), and repeating it are refused with invalid_verbose before anything is written, and combining it with --quiet/-q, including -vq and -qv, is refused with invalid_verbose_quiet (a wrongly shaped verbose is reported first). Errors still go to stderr with the same exit code, and a refused verbose flag prints no diagnostics of its own
   --color[=<always|auto|never>]  Colour the human output labels, like git --color: bare --color means --color=always, --color=never never colours, and the default --color=auto colours only when the destination is a terminal (stdout for the summary, stderr for verbose diagnostics and errors, judged separately), unless NO_COLOR is set (any value, including empty) or TERM=dumb, both of which switch auto off; --color=always wins over NO_COLOR and TERM=dumb. Only mode/status/error labels are coloured (the success word, Dry run, verify pass/fail, the verbose: prefix, and the error prefix); paths, names, hashes, and values stay plain and every colour is closed with a reset. With --json, stdout stays one pure JSON object with no ANSI codes and no color field, while verbose diagnostics on stderr follow the stderr colour decision. Combining it with --quiet, --verbose, --verify, or --dry-run is fine: hiji --color, hiji --color=always, hiji --color=never, hiji --verify --color=always, hiji --dry-run --color=never. A separate value word is not taken (write --color=always, not --color always). Once only; any other value (including empty or different capitalization) and repeating it are refused with invalid_color before anything is written
   --progress             Show plain stage progress lines on stderr, like git --progress: one \"hiji: progress <stage>/<total> <label>\" line per stage (merge: validating inputs, initializing output repository, fetching sources, creating merge commit, finishing output, done; --verify: validating inputs, checking output repository, resolving sources, checking folders and merge commit, checking object integrity, done; --dry-run: validating inputs (dry-run), planning merge (dry-run), done (dry-run, nothing written)). Without the flag progress shows only when stderr is a terminal and --quiet is not given; --progress forces it even when stderr is a file or pipe. Lines are plain text with no ANSI codes and no carriage returns, even with --color=always, and the final done line appears only on success: a failure leaves the error as the last line, with no fake done. Stdout is unchanged, human text and JSON alike, and the JSON schema is unchanged with no progress field, so hiji --progress, hiji --progress --json, hiji --verify --progress, and hiji --dry-run --progress are all fine. Once only and without a value; --progress=<anything>, repeating it, and combining it with --no-progress are refused with invalid_progress before anything is written, and combining it with --quiet/-q is refused with invalid_progress_quiet (a wrongly shaped flag is reported first). An early failure prints no progress at all, and with --json its stdout stays one pure JSON object with the usual failures code and stderr stays empty
   --no-progress          Never show stage progress lines, like git --no-progress, neither on a terminal nor to a file; stdout, JSON, and exit codes are unchanged and there is no progress field in JSON. Combining it with --quiet/-q, --verbose, --color, --verify, --dry-run, or --json is fine: hiji --no-progress, hiji --no-progress --quiet, hiji --verify --no-progress, hiji --dry-run --no-progress --json. Once only and without a value; --no-progress=<anything>, repeating it, and combining it with --progress are refused with invalid_progress before anything is written
   --dry-run              Print the merge plan and exit without writing anything
-  --verify               Check a merged output against its sources and exit; with --bundle <file> and no positional arguments, check that bundle file directly instead (see --bundle). Git LFS pointer files in the merged tree are detected and reported (text warning, JSON lfs_pointers with path, oid, and size) because the LFS objects behind them are not downloaded or verified; without --strict that is a warning only, and a file with the exact LFS pointer header but a broken oid or size fails as invalid_lfs_pointer either way. Submodule entries (gitlinks, mode 160000) in the merged tree are likewise detected and reported (text warning, JSON submodules array with path and commit, always present and empty when there are none) because the submodule contents live in another repository and are not fetched or verified, with or without a .gitmodules file; without --strict that is a warning only. Symlinks (mode 120000) in the merged tree are likewise detected and reported (text warning, JSON symlinks array of paths only, always present and empty when there are none, targets never shown) because their targets are not followed or verified, whether they point at a file, a folder, nowhere, an absolute path, or outside the repository; a broken symlink is not object corruption and without --strict that is a warning only\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers), fail with lfs_pointer_unverified if the merged tree contains Git LFS pointer files, because their objects are not verified here, and fail with submodule_gitlink_unverified if the merged tree contains submodule entries (gitlinks), because their contents are not verified here, and fail with symlink_unverified if the merged tree contains symlinks, because their targets are not followed or verified here; a healthy repository that uses Git LFS, submodules, or symlinks therefore fails strict verify on purpose, until those objects and contents are fetched and checked separately and the symlinks are reviewed by hand. With --verify --bundle, a changed folder, LFS pointers, submodule gitlinks, and symlinks fail the same way; source movement cannot be checked from a bundle alone\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
+  --verify               Check a merged output against its sources and exit; with --bundle <file> and no positional arguments, check that bundle file directly instead (see --bundle). Git LFS pointer files in the merged tree are detected and reported (text warning, JSON lfs_pointers with path, oid, and size) because the LFS objects behind them are not downloaded or verified; without --strict that is a warning only, and a file with the exact LFS pointer header but a broken oid or size fails as invalid_lfs_pointer either way. Submodule entries (gitlinks, mode 160000) in the merged tree are likewise detected and reported (text warning, JSON submodules array with path and commit, always present and empty when there are none) because the submodule contents live in another repository and are not fetched or verified, with or without a .gitmodules file; without --strict that is a warning only. Symlinks (mode 120000) in the merged tree are likewise detected and reported (text warning with aggregate counts per target kind only, JSON symlinks array of objects with path, target_kind, and target_sha256, always present and empty when there are none, raw targets never shown) because their targets are not followed or verified, whether they point at a file, a folder, nowhere, an absolute path, or outside the repository; target_kind is one of relative_inside, relative_outside, absolute, broken_or_missing, or unreadable, classified lexically from the target string stored in the tree without following it or touching the filesystem outside the tree, and target_sha256 is the SHA-256 of that exact target string (null when the target blob cannot be read), only a marker for comparing reports, not proof the target exists, can be read, or is safe; a broken symlink is not object corruption and without --strict that is a warning only\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers), fail with lfs_pointer_unverified if the merged tree contains Git LFS pointer files, because their objects are not verified here, and fail with submodule_gitlink_unverified if the merged tree contains submodule entries (gitlinks), because their contents are not verified here, and fail with symlink_unverified if the merged tree contains symlinks, because their targets are not followed or verified here; a healthy repository that uses Git LFS, submodules, or symlinks therefore fails strict verify on purpose, until those objects and contents are fetched and checked separately and the symlinks are reviewed by hand. With --verify --bundle, a changed folder, LFS pointers, submodule gitlinks, and symlinks fail the same way; source movement cannot be checked from a bundle alone\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -8204,20 +8204,44 @@ fn terapkan_submodule(
 }
 
 
-/// Hasil pindaian symlink di pohon hasil gabungan
-/// (run 29 Des 03.01, tim Zeus+Aegir+Ra, masukan
-/// Kratos/Anubis/Osiris/Horus/Artemis/Ran/Mani/
-/// Jord/Gefjun). Target symlink tidak diikuti dan
-/// tidak diperiksa: yang dilaporkan keberadaan
-/// symlink-nya saja, sejajar gitlink submodule
-/// dan pointer Git LFS. Symlink putus, absolut,
-/// atau menunjuk keluar repo bukan korupsi objek:
-/// blob-nya sah di pohon, jadi fsck tidak
-/// menggagalkannya dan verify biasa pun tidak.
+/// Batas ukuran blob target symlink yang dibaca
+/// buat klasifikasi (Kratos): target path wajar
+/// jauh di bawah ini; blob lebih besar tidak
+/// dibaca penuh dan dilaporkan unreadable.
+const BATAS_BLOB_SYMLINK: u64 = 4096;
+
+/// Satu symlink di pohon hasil gabungan beserta
+/// klasifikasi targetnya (run 29 Des 04.01, tim
+/// Zeus+Aegir+Ra, masukan Hephaestus/Loki/Vishnu/
+/// Kratos/Bestla/Sol/Nezha/Omoikane/Tefnut/Nuwa).
+/// Target mentah tidak pernah disimpan di struct
+/// ini, jadi tidak bisa bocor ke JSON, teks, atau
+/// pesan error (Loki): yang ada hanya path
+/// symlink-nya, target_kind leksikal, dan hash
+/// SHA-256 string target persis buat membandingkan
+/// dua laporan, bukan bukti target ada atau aman.
+struct EntriSymlink {
+    path: String,
+    target_kind: &'static str,
+    /// None bila blob target tidak terbaca
+    /// (hilang, kelewat batas, cat-file gagal);
+    /// hash karangan tidak dibuat (Bestla).
+    target_sha256: Option<String>,
+}
+
+/// Hasil pindaian symlink di pohon hasil gabungan.
+/// Target symlink tidak diikuti dan isinya tidak
+/// diverifikasi: klasifikasi target_kind murni
+/// metadata diagnostik dan tidak mengubah vonis
+/// (Vishnu). Symlink putus, absolut, atau menunjuk
+/// keluar repo bukan korupsi objek: blob-nya sah
+/// di pohon, jadi fsck tidak menggagalkannya dan
+/// verify biasa pun tidak.
 struct HasilPindaiSymlink {
-    path: Vec<String>,
-    /// False bila pohon hasil tidak bisa didaftar
-    /// atau ada entri yang tidak terbaca: bukan
+    entri: Vec<EntriSymlink>,
+    /// False bila pohon hasil tidak bisa didaftar,
+    /// ada entri yang tidak terbaca, atau blob
+    /// target symlink tidak bisa diperoleh: bukan
     /// "tidak ada symlink", tapi "tidak bisa
     /// diperiksa penuh", sejajar pindaian LFS
     /// dan submodule.
@@ -8228,34 +8252,54 @@ struct HasilPindaiSymlink {
 impl HasilPindaiSymlink {
     fn kosong_belum_dipindai() -> Self {
         HasilPindaiSymlink {
-            path: Vec::new(),
+            entri: Vec::new(),
             lengkap: false,
             sebab_tidak_lengkap: None,
         }
     }
 }
 
-/// Urai keluaran git ls-tree -r -z menjadi daftar
-/// symlink: hanya entri mode persis 120000
-/// bertipe blob, path lengkap dari akar pohon
-/// hasil, jadi symlink di akar hasil maupun di
-/// dalam folder sumber sama-sama ketemu (Jord).
-/// Target tidak dibaca sama sekali, jadi symlink
-/// ke berkas, ke folder, putus, absolut, dan yang
-/// menunjuk keluar repo semua dilaporkan apa
-/// adanya (Kratos/Anubis/Osiris/Horus). Tiap path
-/// dilaporkan sekali saja walau entri dobel, dan
-/// dua path berbeda yang menunjuk blob target
-/// yang sama tetap dua entri (Jord): dedupe per
-/// path, bukan per blob. Urut abjad path, parsing
-/// -z aman buat path ber-spasi/newline.
-fn urai_symlink(daftar: &[u8]) -> HasilPindaiSymlink {
-    let mut hasil = HasilPindaiSymlink {
-        path: Vec::new(),
+/// Kandidat symlink dari ls-tree sebelum blob
+/// targetnya dibaca: path lengkap, OID blob, dan
+/// ukuran blob menurut ls-tree -l (None bila
+/// git menandai "-" alias blob tidak ada).
+struct KandidatSymlink {
+    path: String,
+    oid: String,
+    ukuran: Option<u64>,
+}
+
+/// Hasil urai ls-tree buat pindaian symlink:
+/// kandidat mode 120000 plus semua path entri
+/// pohon (termasuk folder tersirat dari awalan
+/// path) buat cek keberadaan target relatif
+/// secara leksikal, tanpa menyentuh filesystem.
+struct UraiPohonSymlink {
+    kandidat: Vec<KandidatSymlink>,
+    semua_path: std::collections::HashSet<String>,
+    lengkap: bool,
+    sebab_tidak_lengkap: Option<String>,
+}
+
+/// Urai keluaran git ls-tree -r -z -l menjadi
+/// kandidat symlink: hanya entri mode persis
+/// 120000 bertipe blob, path lengkap dari akar
+/// pohon hasil, jadi symlink di akar hasil maupun
+/// di dalam folder sumber sama-sama ketemu.
+/// Parsing -z aman buat path ber-spasi/newline
+/// (Kratos). Tiap path dilaporkan sekali saja
+/// walau entri dobel, dan dua path berbeda yang
+/// menunjuk blob target yang sama tetap dua
+/// entri: dedupe per path di sini, dedupe baca
+/// blob per OID nanti di pindai_symlink.
+fn urai_symlink(daftar: &[u8]) -> UraiPohonSymlink {
+    let mut hasil = UraiPohonSymlink {
+        kandidat: Vec::new(),
+        semua_path: std::collections::HashSet::new(),
         lengkap: true,
         sebab_tidak_lengkap: None,
     };
-    let tidak_lengkap = |hasil: &mut HasilPindaiSymlink, sebab: String| {
+    let tidak_lengkap = |hasil: &mut UraiPohonSymlink, sebab: String| {
         hasil.lengkap = false;
         if hasil.sebab_tidak_lengkap.is_none() {
             hasil.sebab_tidak_lengkap = Some(sebab);
@@ -8274,15 +8318,32 @@ fn urai_symlink(daftar: &[u8]) -> HasilPindaiSymlink {
             .split(|b| *b == b' ')
             .filter(|k| !k.is_empty())
             .collect();
-        if kolom.len() != 3 {
+        if kolom.len() != 4 {
             tidak_lengkap(&mut hasil, "entri pohon hasil tidak terbaca".to_string());
             continue;
         }
-        let (mode, jenis) = (kolom[0], kolom[1]);
+        let (mode, jenis, oid, ukuran) = (kolom[0], kolom[1], kolom[2], kolom[3]);
+        let path = String::from_utf8_lossy(path_mentah).into_owned();
+        // Semua entri pohon dan folder tersiratnya
+        // dicatat buat cek target relatif di dalam
+        // pohon (Hephaestus/Nezha).
+        hasil.semua_path.insert(path.clone());
+        let mut awalan = String::new();
+        let komponen: Vec<&str> = path.split('/').collect();
+        for bagian in &komponen[..komponen.len().saturating_sub(1)] {
+            if !awalan.is_empty() {
+                awalan.push('/');
+            }
+            awalan.push_str(bagian);
+            hasil.semua_path.insert(awalan.clone());
+        }
         if mode == b"120000" && jenis == b"blob" {
-            let path = String::from_utf8_lossy(path_mentah).into_owned();
-            if !hasil.path.contains(&path) {
-                hasil.path.push(path);
+            if !hasil.kandidat.iter().any(|k| k.path == path) {
+                hasil.kandidat.push(KandidatSymlink {
+                    path,
+                    oid: String::from_utf8_lossy(oid).into_owned(),
+                    ukuran: String::from_utf8_lossy(ukuran).parse().ok(),
+                });
             }
         } else if mode == b"120000" {
             // Mode symlink tapi tipe bukan blob:
@@ -8290,98 +8351,454 @@ fn urai_symlink(daftar: &[u8]) -> HasilPindaiSymlink {
             // ditebak maksudnya.
             tidak_lengkap(
                 &mut hasil,
-                format!(
-                    "entri {} di pohon hasil mode/tipe-nya tidak wajar",
-                    String::from_utf8_lossy(path_mentah)
-                ),
+                "entri symlink di pohon hasil mode/tipe-nya tidak wajar".to_string(),
             );
         }
     }
-    hasil.path.sort();
+    hasil.kandidat.sort_by(|a, b| a.path.cmp(&b.path));
     hasil
 }
 
-/// Pindai pohon hasil gabungan mencari symlink
-/// tanpa membaca working tree dan tanpa mengikuti
-/// targetnya: metadata dari git ls-tree -r -z
-/// saja. Pohon yang tidak bisa didaftar membuat
-/// pindaian tidak lengkap, bukan bersih.
+/// SHA-256 heksadesimal dari byte persis, tanpa
+/// dependensi tambahan (Cargo.toml memang tanpa
+/// dependensi). Dipakai buat hash string target
+/// symlink persis seperti tersimpan, tanpa
+/// normalisasi dan tanpa newline tambahan
+/// (Hephaestus/Loki/Nezha).
+fn sha256_hex(data: &[u8]) -> String {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+        0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+        0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+        0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+        0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+        0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+        0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+        0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
+        0x1f83d9ab, 0x5be0cd19,
+    ];
+    let mut pesan = data.to_vec();
+    let bit_len = (data.len() as u64).wrapping_mul(8);
+    pesan.push(0x80);
+    while pesan.len() % 64 != 56 {
+        pesan.push(0);
+    }
+    pesan.extend_from_slice(&bit_len.to_be_bytes());
+    for blok in pesan.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                blok[i * 4],
+                blok[i * 4 + 1],
+                blok[i * 4 + 2],
+                blok[i * 4 + 3],
+            ]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18)
+                ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19)
+                ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
+            (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+        h[5] = h[5].wrapping_add(f);
+        h[6] = h[6].wrapping_add(g);
+        h[7] = h[7].wrapping_add(hh);
+    }
+    h.iter().map(|x| format!("{x:08x}")).collect()
+}
+
+/// Klasifikasi target symlink secara leksikal dari
+/// string target persis dan direktori symlink-nya
+/// di pohon hasil (Hephaestus/Nezha/Omoikane):
+/// target tidak diikuti, filesystem di luar pohon
+/// tidak disentuh, dan symlink perantara tidak
+/// dirantai, jadi relative_inside hanya membuktikan
+/// posisi leksikal target pertama. Pemisah path
+/// git adalah /; backslash karakter nama biasa
+/// kecuali pola drive Windows dan UNC.
+fn klasifikasi_target_symlink(
+    path_symlink: &str,
+    target: &[u8],
+    semua_path: &std::collections::HashSet<String>,
+) -> &'static str {
+    if target.is_empty() {
+        // Target kosong terbaca sebagai string
+        // kosong: bukan relative_inside (Loki).
+        return "broken_or_missing";
+    }
+    if target.contains(&0) {
+        return "unreadable";
+    }
+    let Ok(target) = std::str::from_utf8(target) else {
+        return "unreadable";
+    };
+    let byte = target.as_bytes();
+    let drive_windows = byte.len() >= 3
+        && byte[0].is_ascii_alphabetic()
+        && byte[1] == b':'
+        && (byte[2] == b'/' || byte[2] == b'\\');
+    if target.starts_with('/') || target.starts_with("\\\\") || drive_windows {
+        // Keberadaan target absolut tidak diperiksa
+        // dan targetnya tidak ditampilkan (Loki).
+        return "absolute";
+    }
+    // Normalisasi leksikal: mulai dari folder
+    // symlink di pohon, komponen . dan kosong
+    // dibuang, .. membatalkan komponen sebelumnya,
+    // .. yang melewati akar menandai keluar pohon
+    // dan tidak dipotong diam-diam (Hephaestus).
+    let mut tumpukan: Vec<&str> = path_symlink
+        .split('/')
+        .collect::<Vec<_>>()
+        .split_last()
+        .map(|(_, folder)| {
+            folder
+                .iter()
+                .copied()
+                .filter(|k| !k.is_empty() && *k != ".")
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut keluar = false;
+    for komponen in target.split('/') {
+        match komponen {
+            "" | "." => {}
+            ".." => {
+                if tumpukan.pop().is_none() {
+                    keluar = true;
+                }
+            }
+            nama => tumpukan.push(nama),
+        }
+    }
+    if keluar {
+        // relative_outside menang atas broken:
+        // keberadaan di luar pohon tidak diperiksa,
+        // jadi tidak disebut putus (Nezha).
+        return "relative_outside";
+    }
+    let ternormalisasi = tumpukan.join("/");
+    if ternormalisasi.is_empty() || semua_path.contains(&ternormalisasi) {
+        "relative_inside"
+    } else {
+        "broken_or_missing"
+    }
+}
+
+/// Pindai pohon hasil gabungan mencari symlink dan
+/// klasifikasikan targetnya tanpa membaca working
+/// tree dan tanpa mengikuti target: metadata dari
+/// git ls-tree -r -z -l, string target hanya dari
+/// blob mode 120000 lewat cat-file --batch, OID
+/// yang sama didedupe, blob kelewat batas tidak
+/// dibaca penuh (Kratos). Blob yang tidak bisa
+/// diperoleh jadi unreadable dengan hash null dan
+/// pindaian tidak lengkap, bukan korupsi; sebab
+/// tidak lengkap ditulis generik supaya target
+/// mentah tidak pernah ikut terbawa pesan git.
 fn pindai_symlink(
     jalankan: &dyn Fn(&[&str], Option<&[u8]>) -> Result<Vec<u8>, String>,
     pohon: &str,
 ) -> HasilPindaiSymlink {
-    match jalankan(&["ls-tree", "-r", "-z", pohon], None) {
-        Ok(daftar) => urai_symlink(&daftar),
-        Err(e) => {
-            let ringkas = e.lines().next().unwrap_or("git ls-tree gagal");
-            HasilPindaiSymlink {
-                path: Vec::new(),
+    let daftar = match jalankan(&["ls-tree", "-r", "-z", "-l", pohon], None) {
+        Ok(d) => d,
+        Err(_) => {
+            return HasilPindaiSymlink {
+                entri: Vec::new(),
                 lengkap: false,
-                sebab_tidak_lengkap: Some(format!(
-                    "pohon hasil tidak bisa didaftar: {ringkas}"
-                )),
+                sebab_tidak_lengkap: Some(
+                    "pohon hasil tidak bisa didaftar".to_string(),
+                ),
+            };
+        }
+    };
+    let urai = urai_symlink(&daftar);
+    let mut lengkap = urai.lengkap;
+    let mut sebab = urai.sebab_tidak_lengkap.clone();
+    let tandai_tidak_lengkap = |lengkap: &mut bool,
+                                sebab: &mut Option<String>,
+                                pesan: &str| {
+        *lengkap = false;
+        if sebab.is_none() {
+            *sebab = Some(pesan.to_string());
+        }
+    };
+    // Blob per OID: Some(isi) bila terbaca dalam
+    // batas, None bila tidak bisa diperoleh.
+    let mut blob_per_oid: Vec<(String, Option<Vec<u8>>)> = Vec::new();
+    let mut diminta: Vec<String> = Vec::new();
+    for kandidat in &urai.kandidat {
+        if blob_per_oid.iter().any(|(o, _)| *o == kandidat.oid) {
+            continue;
+        }
+        let oid_sah = (kandidat.oid.len() == 40 || kandidat.oid.len() == 64)
+            && kandidat.oid.bytes().all(|b| b.is_ascii_hexdigit());
+        match kandidat.ukuran {
+            Some(ukuran) if ukuran <= BATAS_BLOB_SYMLINK && oid_sah => {
+                diminta.push(kandidat.oid.clone());
+                blob_per_oid.push((kandidat.oid.clone(), None));
+            }
+            Some(_) if oid_sah => {
+                tandai_tidak_lengkap(
+                    &mut lengkap,
+                    &mut sebab,
+                    "blob target symlink melebihi batas ukuran yang dibaca",
+                );
+                blob_per_oid.push((kandidat.oid.clone(), None));
+            }
+            _ => {
+                tandai_tidak_lengkap(
+                    &mut lengkap,
+                    &mut sebab,
+                    "blob target symlink tidak bisa dibaca",
+                );
+                blob_per_oid.push((kandidat.oid.clone(), None));
             }
         }
+    }
+    if !diminta.is_empty() {
+        let masukan: Vec<u8> = diminta
+            .iter()
+            .flat_map(|oid| format!("{oid}\n").into_bytes())
+            .collect();
+        match jalankan(&["cat-file", "--batch"], Some(&masukan)) {
+            Ok(keluaran) => {
+                // Keluaran batch per permintaan
+                // berurutan: "<oid> blob <ukuran>\n
+                // <isi>\n" atau "<oid> missing\n".
+                let mut posisi = 0usize;
+                for oid in &diminta {
+                    let Some(akhir_baris) =
+                        keluaran[posisi..].iter().position(|b| *b == b'\n')
+                    else {
+                        tandai_tidak_lengkap(
+                            &mut lengkap,
+                            &mut sebab,
+                            "keluaran git cat-file terpotong",
+                        );
+                        break;
+                    };
+                    let kepala = String::from_utf8_lossy(
+                        &keluaran[posisi..posisi + akhir_baris],
+                    )
+                    .into_owned();
+                    posisi += akhir_baris + 1;
+                    let kolom: Vec<&str> = kepala.split_whitespace().collect();
+                    if kolom.len() == 2 && kolom[0] == oid && kolom[1] == "missing" {
+                        tandai_tidak_lengkap(
+                            &mut lengkap,
+                            &mut sebab,
+                            "blob target symlink tidak bisa dibaca",
+                        );
+                        continue;
+                    }
+                    let ukuran_isi: Option<usize> =
+                        if kolom.len() == 3 && kolom[0] == oid && kolom[1] == "blob" {
+                            kolom[2].parse().ok()
+                        } else {
+                            None
+                        };
+                    let Some(ukuran_isi) = ukuran_isi else {
+                        tandai_tidak_lengkap(
+                            &mut lengkap,
+                            &mut sebab,
+                            "keluaran git cat-file tidak terbaca",
+                        );
+                        break;
+                    };
+                    // Newline pemisah sesudah isi wajib
+                    // ada; tanpa itu keluaran terpotong
+                    // dan posisi tidak boleh melewati
+                    // akhir buffer (audit run 04).
+                    if posisi
+                        .checked_add(ukuran_isi)
+                        .map(|akhir| akhir >= keluaran.len())
+                        .unwrap_or(true)
+                    {
+                        tandai_tidak_lengkap(
+                            &mut lengkap,
+                            &mut sebab,
+                            "keluaran git cat-file terpotong",
+                        );
+                        break;
+                    }
+                    let isi = &keluaran[posisi..posisi + ukuran_isi];
+                    // Satu newline pemisah sesudah isi.
+                    posisi += ukuran_isi + 1;
+                    if ukuran_isi as u64 > BATAS_BLOB_SYMLINK {
+                        tandai_tidak_lengkap(
+                            &mut lengkap,
+                            &mut sebab,
+                            "blob target symlink melebihi batas ukuran yang dibaca",
+                        );
+                        continue;
+                    }
+                    if let Some((_, slot)) =
+                        blob_per_oid.iter_mut().find(|(o, _)| o == oid)
+                    {
+                        *slot = Some(isi.to_vec());
+                    }
+                }
+            }
+            Err(_) => {
+                tandai_tidak_lengkap(
+                    &mut lengkap,
+                    &mut sebab,
+                    "blob target symlink tidak bisa dibaca",
+                );
+            }
+        }
+    }
+    let entri: Vec<EntriSymlink> = urai
+        .kandidat
+        .iter()
+        .map(|kandidat| {
+            let isi = blob_per_oid
+                .iter()
+                .find(|(o, _)| *o == kandidat.oid)
+                .and_then(|(_, isi)| isi.as_deref());
+            match isi {
+                Some(target) => EntriSymlink {
+                    path: kandidat.path.clone(),
+                    target_kind: klasifikasi_target_symlink(
+                        &kandidat.path,
+                        target,
+                        &urai.semua_path,
+                    ),
+                    target_sha256: Some(sha256_hex(target)),
+                },
+                None => EntriSymlink {
+                    path: kandidat.path.clone(),
+                    target_kind: "unreadable",
+                    target_sha256: None,
+                },
+            }
+        })
+        .collect();
+    HasilPindaiSymlink {
+        entri,
+        lengkap,
+        sebab_tidak_lengkap: sebab,
     }
 }
 
 /// Field JSON symlink verify: array symlinks
 /// selalu hadir, [] bila tidak ada, terpisah dari
-/// submodules dan lfs_pointers. Isinya path
-/// terurut saja tanpa target (Mani): target lokal
-/// tidak bocor ke laporan, dan tidak ada batas
-/// jumlah entri, sejajar array gitlink.
+/// submodules dan lfs_pointers (Bestla). Tiap
+/// entri objek path, target_kind, dan
+/// target_sha256 (hex atau null), urut path
+/// stabil, tanpa target mentah dan tanpa batas
+/// jumlah entri (Fuxi).
 fn symlinks_json(hasil: &HasilPindaiSymlink) -> String {
-    let entri: Vec<String> = hasil.path.iter().map(|p| json_str(p)).collect();
+    let entri: Vec<String> = hasil
+        .entri
+        .iter()
+        .map(|e| {
+            format!(
+                "{{\"path\":{},\"target_kind\":{},\"target_sha256\":{}}}",
+                json_str(&e.path),
+                json_str(e.target_kind),
+                e.target_sha256
+                    .as_deref()
+                    .map(json_str)
+                    .unwrap_or_else(|| "null".to_string())
+            )
+        })
+        .collect();
     format!("\"symlinks\":[{}]", entri.join(","))
 }
 
 /// Terapkan hasil pindaian symlink ke laporan
 /// teks dan daftar kegagalan verify (biasa dan
-/// bundle sama persis, Ran): symlink tanpa strict
-/// lolos dengan peringatan, strict gagal berkode
-/// symlink_unverified (Artemis); pindaian tidak
-/// lengkap dilaporkan apa adanya dan strict
-/// menggagalkannya berkode
-/// symlink_scan_incomplete (Ran), sejajar LFS
-/// dan submodule.
+/// bundle sama persis, Omoikane): teks manusia
+/// hanya ringkasan agregat per target_kind tanpa
+/// target, hash, atau daftar entri (Tefnut),
+/// detail per entri tetap di JSON. Vonis tidak
+/// berubah (Vishnu): symlink tanpa strict lolos
+/// dengan peringatan, strict gagal berkode
+/// symlink_unverified termasuk relative_inside;
+/// pindaian tidak lengkap dilaporkan apa adanya
+/// dan strict menggagalkannya berkode
+/// symlink_scan_incomplete, sejajar LFS dan
+/// submodule.
 fn terapkan_symlink(
     hasil: &HasilPindaiSymlink,
     strict: bool,
     baris: &mut Vec<String>,
     gagal: &mut Vec<(&'static str, String)>,
 ) {
-    if !hasil.path.is_empty() {
+    if !hasil.entri.is_empty() {
         let mut peringatan = format!(
             "- Peringatan: ditemukan {} symlink di pohon hasil; target symlink-nya tidak diikuti dan tidak ikut terverifikasi, jadi verifikasi riwayat tetap lolos, tetapi tujuan symlink tersebut belum terbukti ada atau aman.",
-            hasil.path.len()
+            hasil.entri.len()
         );
         if strict {
             peringatan.push_str(" Dalam mode strict, temuan ini membuat verifikasi gagal.");
         }
         baris.push(peringatan);
-        for p in hasil.path.iter().take(20) {
-            baris.push(format!("- symlink: {}", path_teks_aman(p)));
-        }
-        if hasil.path.len() > 20 {
-            baris.push(format!(
-                "- ... dan {} symlink lain",
-                hasil.path.len() - 20
-            ));
+        baris.push(format!(
+            "- symlink belum terverifikasi: {}",
+            hasil.entri.len()
+        ));
+        for kind in [
+            "relative_inside",
+            "relative_outside",
+            "absolute",
+            "broken_or_missing",
+            "unreadable",
+        ] {
+            let jumlah = hasil
+                .entri
+                .iter()
+                .filter(|e| e.target_kind == kind)
+                .count();
+            if jumlah > 0 {
+                baris.push(format!("  {kind}: {jumlah}"));
+            }
         }
         if strict {
-            let contoh: Vec<String> = hasil
-                .path
-                .iter()
-                .take(3)
-                .map(|p| path_teks_aman(p))
-                .collect();
             gagal.push((
                 "symlink_unverified",
                 format!(
-                    "ditemukan {} symlink di pohon hasil (mis. {}); target symlink-nya tidak diikuti dan tidak ikut terverifikasi (strict)",
-                    hasil.path.len(),
-                    contoh.join(", ")
+                    "ditemukan {} symlink di pohon hasil; target symlink-nya tidak diikuti dan tidak ikut terverifikasi (strict)",
+                    hasil.entri.len()
                 ),
             ));
         }
@@ -8427,7 +8844,7 @@ fn kualifikasi_belum_terverifikasi(
     if !submodule.gitlink.is_empty() || !submodule.lengkap {
         bagian.push("entri submodule (gitlink) di pohon hasil belum terverifikasi isinya");
     }
-    if !symlink.path.is_empty() || !symlink.lengkap {
+    if !symlink.entri.is_empty() || !symlink.lengkap {
         bagian.push("symlink di pohon hasil belum terverifikasi targetnya");
     }
     if bagian.is_empty() {
@@ -8978,7 +9395,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         ));
         verbose_baris.push(format!(
             "symlinks: {} (scan complete: {}; symlink targets are not followed or verified)",
-            hasil_symlink.path.len(),
+            hasil_symlink.entri.len(),
             hasil_symlink.lengkap
         ));
         if gagal.is_empty() {
@@ -9908,7 +10325,7 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
         ));
         verbose_baris.push(format!(
             "symlinks: {} (scan complete: {}; symlink targets are not followed or verified)",
-            hasil_symlink.path.len(),
+            hasil_symlink.entri.len(),
             hasil_symlink.lengkap
         ));
         if gagal.is_empty() {
@@ -12406,7 +12823,8 @@ mod tests {
         editor_dipilih_dari, isi_awal_editor, proses_pesan_edit,
         warna_aktif, ModeWarna, progress_aktif, baris_progress,
         klasifikasi_pointer_lfs, path_teks_aman, urai_gitlink_submodule,
-        submodules_json, urai_symlink, symlinks_json,
+        submodules_json, urai_symlink, symlinks_json, sha256_hex,
+        klasifikasi_target_symlink, pindai_symlink, terapkan_symlink,
     };
     use std::path::Path;
 
@@ -13894,35 +14312,40 @@ mod tests {
         // hasil dan path ber-spasi/newline; berkas
         // reguler, tree, dan gitlink dilewati. Dua
         // path berblob target sama tetap dua entri.
-        let daftar = b"100644 blob aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tisi.txt\0\
-            120000 blob cccccccccccccccccccccccccccccccccccccccc\ttautan-akar\0\
-            040000 tree bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tfolder\0\
-            160000 commit 1111111111111111111111111111111111111111\tsub\0\
-            120000 blob cccccccccccccccccccccccccccccccccccccccc\tfolder/tautan sama\0\
-            120000 blob dddddddddddddddddddddddddddddddddddddddd\tfolder/aneh\nbaris\0";
+        // Format ls-tree -l: mode tipe oid ukuran.
+        let daftar = b"100644 blob aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa      3\tisi.txt\0\
+            120000 blob cccccccccccccccccccccccccccccccccccccccc      7\ttautan-akar\0\
+            040000 tree bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb      -\tfolder\0\
+            160000 commit 1111111111111111111111111111111111111111      -\tsub\0\
+            120000 blob cccccccccccccccccccccccccccccccccccccccc      7\tfolder/tautan sama\0\
+            120000 blob dddddddddddddddddddddddddddddddddddddddd      9\tfolder/aneh\nbaris\0";
         let hasil = urai_symlink(daftar);
         assert!(hasil.lengkap);
+        let paths: Vec<&str> =
+            hasil.kandidat.iter().map(|k| k.path.as_str()).collect();
         assert_eq!(
-            hasil.path,
+            paths,
             ["folder/aneh\nbaris", "folder/tautan sama", "tautan-akar"]
         );
-        // Path dobel dilaporkan sekali saja, dan
-        // JSON isinya path saja tanpa target.
-        let dobel = b"120000 blob cccccccccccccccccccccccccccccccccccccccc\ttautan\0\
-            120000 blob dddddddddddddddddddddddddddddddddddddddd\ttautan\0";
+        // Folder tersirat ikut tercatat buat cek
+        // target relatif ke folder.
+        assert!(hasil.semua_path.iter().any(|p| p == "folder"));
+        assert!(hasil.semua_path.iter().any(|p| p == "isi.txt"));
+        // Path dobel dilaporkan sekali saja.
+        let dobel = b"120000 blob cccccccccccccccccccccccccccccccccccccccc      7\ttautan\0\
+            120000 blob dddddddddddddddddddddddddddddddddddddddd      7\ttautan\0";
         let hasil = urai_symlink(dobel);
-        assert_eq!(hasil.path, ["tautan"]);
-        assert_eq!(symlinks_json(&hasil), "\"symlinks\":[\"tautan\"]");
-        // Tanpa symlink: lengkap dan JSON array
-        // kosong tetap hadir.
-        let kosong = urai_symlink(b"100644 blob aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tisi.txt\0");
-        assert!(kosong.lengkap && kosong.path.is_empty());
-        assert_eq!(symlinks_json(&kosong), "\"symlinks\":[]");
-        // Mode symlink tipe bukan blob dan entri
-        // rusak: pindaian tidak lengkap, bukan
-        // bersih.
+        assert_eq!(hasil.kandidat.len(), 1);
+        assert_eq!(hasil.kandidat[0].path, "tautan");
+        // Tanpa symlink: lengkap, kandidat kosong.
+        let kosong = urai_symlink(
+            b"100644 blob aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa      3\tisi.txt\0",
+        );
+        assert!(kosong.lengkap && kosong.kandidat.is_empty());
+        // Mode/tipe tidak wajar dan entri rusak:
+        // pindaian tidak lengkap, bukan bersih.
         for buruk in [
-            &b"120000 tree cccccccccccccccccccccccccccccccccccccccc\ttautan\0"[..],
+            &b"120000 tree cccccccccccccccccccccccccccccccccccccccc      -\ttautan\0"[..],
             &b"entri-tanpa-tab\0"[..],
             &b"120000 blob\ttautan\0"[..],
         ] {
@@ -13931,4 +14354,159 @@ mod tests {
             assert!(hasil.sebab_tidak_lengkap.is_some());
         }
     }
+
+    #[test]
+    fn symlink_target_kind_dan_hash() {
+        // SHA-256 vektor baku, termasuk string kosong.
+        assert_eq!(
+            sha256_hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(
+            sha256_hex(&vec![b'a'; 1000]),
+            "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3"
+        );
+        let semua: std::collections::HashSet<String> = [
+            "isi.txt",
+            "docs",
+            "docs/readme.txt",
+            "folder",
+            "folder/isi.txt",
+        ]
+        .iter()
+        .map(|p| p.to_string())
+        .collect();
+        let kasus: &[(&str, &[u8], &str)] = &[
+            ("tautan", b"docs/readme.txt", "relative_inside"),
+            ("folder/tautan", b"../isi.txt", "relative_inside"),
+            ("tautan", b"docs", "relative_inside"),
+            ("tautan", b"./isi.txt", "relative_inside"),
+            ("folder/tautan", b"..", "relative_inside"),
+            ("tautan", b"../luar.txt", "relative_outside"),
+            ("folder/tautan", b"../../luar.txt", "relative_outside"),
+            ("tautan", b"/etc/hostname", "absolute"),
+            ("tautan", b"C:\\rahasia\\x", "absolute"),
+            ("tautan", b"C:/rahasia/x", "absolute"),
+            ("tautan", b"\\\\server\\share", "absolute"),
+            ("tautan", b"tidak-ada.txt", "broken_or_missing"),
+            ("tautan", b"", "broken_or_missing"),
+            ("tautan", b"a\0b", "unreadable"),
+            ("tautan", b"\xff\xfe", "unreadable"),
+            // Backslash bukan pemisah path git.
+            ("folder/tautan", b"..\\isi.txt", "broken_or_missing"),
+        ];
+        for (path, target, kind) in kasus {
+            assert_eq!(
+                klasifikasi_target_symlink(path, target, &semua),
+                *kind,
+                "{path} -> {target:?}"
+            );
+        }
+        // Target berubah satu karakter saja, hash
+        // berubah; string sama hash sama.
+        assert_ne!(sha256_hex(b"isi.txt"), sha256_hex(b"./isi.txt"));
+        assert_eq!(sha256_hex(b"isi.txt"), sha256_hex(b"isi.txt"));
+    }
+
+    #[test]
+    fn symlink_pindai_blob_dedupe_dan_unreadable() {
+        use std::cell::RefCell;
+        // Dua path ber-OID sama dibaca sekali, blob
+        // hilang jadi unreadable hash null, blob
+        // kelewat batas tidak diminta ke cat-file.
+        let oid_sama = "c".repeat(40);
+        let oid_hilang = "d".repeat(40);
+        let oid_besar = "e".repeat(40);
+        let daftar = format!(
+            "100644 blob {a}      3\tisi.txt\0\
+             120000 blob {oid_sama}      7\ttautan-satu\0\
+             120000 blob {oid_sama}      7\ttautan-dua\0\
+             120000 blob {oid_hilang}      7\ttautan-hilang\0\
+             120000 blob {oid_besar}   9999\ttautan-besar\0",
+            a = "a".repeat(40)
+        );
+        let permintaan: RefCell<Vec<String>> = RefCell::new(Vec::new());
+        let jalankan = |argumen: &[&str], stdin: Option<&[u8]>| {
+            if argumen[0] == "ls-tree" {
+                return Ok(daftar.clone().into_bytes());
+            }
+            let masukan = String::from_utf8_lossy(stdin.unwrap()).into_owned();
+            permintaan.borrow_mut().push(masukan);
+            Ok(format!(
+                "{oid_sama} blob 7\nisi.txt\n{oid_hilang} missing\n"
+            )
+            .into_bytes())
+        };
+        let hasil = pindai_symlink(&jalankan, "HEAD");
+        assert!(!hasil.lengkap);
+        assert!(hasil.sebab_tidak_lengkap.is_some());
+        let ringkas: Vec<(&str, &str, bool)> = hasil
+            .entri
+            .iter()
+            .map(|e| {
+                (
+                    e.path.as_str(),
+                    e.target_kind,
+                    e.target_sha256.is_some(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            ringkas,
+            [
+                ("tautan-besar", "unreadable", false),
+                ("tautan-dua", "relative_inside", true),
+                ("tautan-hilang", "unreadable", false),
+                ("tautan-satu", "relative_inside", true),
+            ]
+        );
+        assert_eq!(
+            hasil.entri[1].target_sha256,
+            hasil.entri[3].target_sha256
+        );
+        // OID sama diminta sekali, OID besar tidak
+        // diminta sama sekali, target mentah tidak
+        // ada di JSON.
+        let permintaan = permintaan.borrow();
+        assert_eq!(permintaan.len(), 1);
+        assert_eq!(permintaan[0].matches(&oid_sama).count(), 1);
+        assert!(!permintaan[0].contains(&oid_besar));
+        let json = symlinks_json(&hasil);
+        assert!(!json.contains("isi.txt\""), "{json}");
+        assert!(json.contains("\"target_kind\":\"relative_inside\""), "{json}");
+        assert!(json.contains("\"target_sha256\":null"), "{json}");
+        // Teks manusia agregat saja: tanpa daftar
+        // path, tanpa hash; strict tetap berkode
+        // symlink_unverified + scan_incomplete.
+        let mut baris: Vec<String> = Vec::new();
+        let mut gagal: Vec<(&'static str, String)> = Vec::new();
+        terapkan_symlink(&hasil, true, &mut baris, &mut gagal);
+        let teks = baris.join("\n");
+        assert!(teks.contains("- symlink belum terverifikasi: 4"), "{teks}");
+        assert!(teks.contains("  relative_inside: 2"), "{teks}");
+        assert!(teks.contains("  unreadable: 2"), "{teks}");
+        assert!(!teks.contains("tautan-satu"), "{teks}");
+        let kode: Vec<&str> = gagal.iter().map(|(k, _)| *k).collect();
+        assert_eq!(kode, ["symlink_unverified", "symlink_scan_incomplete"]);
+        // Tanpa strict tidak ada kegagalan.
+        let mut baris: Vec<String> = Vec::new();
+        let mut gagal: Vec<(&'static str, String)> = Vec::new();
+        terapkan_symlink(&hasil, false, &mut baris, &mut gagal);
+        assert!(gagal.is_empty());
+        // JSON kosong tetap array hadir.
+        let kosong = pindai_symlink(
+            &|_: &[&str], _: Option<&[u8]>| {
+                Ok(b"100644 blob aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa      3\tisi.txt\0"
+                    .to_vec())
+            },
+            "HEAD",
+        );
+        assert!(kosong.lengkap && kosong.entri.is_empty());
+        assert_eq!(symlinks_json(&kosong), "\"symlinks\":[]");
+    }
+
 }

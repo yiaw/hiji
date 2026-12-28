@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5354,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,7 +5458,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5537,7 +5537,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5623,7 +5623,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5690,7 +5690,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5825,7 +5825,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 
 
 
@@ -5935,7 +5935,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6125,7 +6125,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6290,7 +6290,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.55.2" ] || gagal "version bukan hiji 0.55.2"
+[ "$("$BIN" --version)" = "hiji 0.55.3" ] || gagal "version bukan hiji 0.55.3"
 cd "$TMP"
 
 
@@ -6673,6 +6673,8 @@ grep -q "submodule_gitlink_unverified" "$TMP/help71.txt" \
 cd "$TMP"
 
 
+
+
 # 72. verify melaporkan symlink di pohon hasil yang
 # targetnya tidak diikuti/diperiksa (teks + JSON path
 # saja tanpa target, strict gagal berkode, bundle sama,
@@ -6714,24 +6716,26 @@ grep -q "bukan isi utuh" "$TMP/out72.txt" \
   || gagal "verify sym72 kalimat utama masih mengklaim utuh"
 grep -qF -- "- integritas objek: git fsck --full lolos" "$TMP/out72.txt" \
   || gagal "verify sym72 fsck tidak lolos, symlink putus dianggap korupsi"
-[ "$(grep -c '^- symlink:' "$TMP/out72.txt")" -eq 10 ] \
-  || gagal "verify sym72 jumlah baris symlink bukan 10"
-grep -q "^- symlink: sym72-a/tautan-sehat$" "$TMP/out72.txt" \
-  || gagal "verify sym72 symlink sehat tidak dilaporkan persis"
-grep -q "^- symlink: sym72-a/tautan-folder$" "$TMP/out72.txt" \
-  || gagal "verify sym72 symlink folder tidak dilaporkan"
-grep -q "^- symlink: sym72-a/tautan-putus$" "$TMP/out72.txt" \
-  || gagal "verify sym72 symlink putus tidak dilaporkan"
-grep -q "^- symlink: sym72-a/tautan-absolut$" "$TMP/out72.txt" \
-  || gagal "verify sym72 symlink absolut tidak dilaporkan"
-grep -q "^- symlink: sym72-a/tautan-keluar$" "$TMP/out72.txt" \
-  || gagal "verify sym72 symlink keluar repo tidak dilaporkan"
-grep -q "^- symlink: sym72-a/sub/tautan-dalam$" "$TMP/out72.txt" \
-  || gagal "verify sym72 symlink bersarang tidak dilaporkan"
-grep -q "^- symlink: sym72-a/tautan spasi$" "$TMP/out72.txt" \
-  || gagal "verify sym72 symlink path spasi tidak dilaporkan"
-grep -qF -- '- symlink: sym72-a/aneh\nbaris' "$TMP/out72.txt" \
-  || gagal "verify sym72 symlink path newline tidak di-escape"
+# teks manusia hanya agregat per target_kind:
+# tanpa daftar path, tanpa hash, tanpa target
+grep -qF -- "- symlink belum terverifikasi: 10" "$TMP/out72.txt" \
+  || gagal "verify sym72 agregat total symlink hilang"
+grep -qF -- "  relative_inside: 7" "$TMP/out72.txt" \
+  || gagal "verify sym72 agregat relative_inside salah"
+grep -qF -- "  relative_outside: 1" "$TMP/out72.txt" \
+  || gagal "verify sym72 agregat relative_outside salah"
+grep -qF -- "  absolute: 1" "$TMP/out72.txt" \
+  || gagal "verify sym72 agregat absolute salah"
+grep -qF -- "  broken_or_missing: 1" "$TMP/out72.txt" \
+  || gagal "verify sym72 agregat broken_or_missing salah"
+grep -q "unreadable" "$TMP/out72.txt" \
+  && gagal "verify sym72 agregat nol unreadable ikut tampil"
+grep -q "^- symlink: " "$TMP/out72.txt" \
+  && gagal "verify sym72 teks masih mendaftar path symlink"
+grep -q "sym72-a/tautan-sehat" "$TMP/out72.txt" \
+  && gagal "verify sym72 teks masih menyebut path symlink"
+grep -q "$(printf %s isi.txt | sha256sum | cut -d' ' -f1)" "$TMP/out72.txt" \
+  && gagal "verify sym72 hash target bocor ke teks"
 grep -q "/etc/hostname" "$TMP/out72.txt" \
   && gagal "verify sym72 target absolut bocor ke teks"
 grep -q "luar-72" "$TMP/out72.txt" \
@@ -6744,24 +6748,36 @@ grep -qF "Peringatan: ditemukan 1 entri submodule (gitlink) di pohon hasil" \
 "$BIN" --verify "$TMP/hasil-sym72" "$TMP/sym72-a" "$TMP/sym72-b" --json \
   > "$TMP/out72.json" || gagal "verify sym72 --json harusnya lolos"
 python3 - "$TMP/out72.json" <<'PYEOF72' || gagal "json verify sym72 salah"
-import json, sys
+import hashlib, json, sys
 d = json.load(open(sys.argv[1]))
+def h(target):
+    return hashlib.sha256(target.encode()).hexdigest()
 assert d["ok"] is True, d
 assert d["symlinks"] == [
-    "sym72-a/aneh\nbaris",
-    "sym72-a/sub/tautan-dalam",
-    "sym72-a/tautan spasi",
-    "sym72-a/tautan-absolut",
-    "sym72-a/tautan-folder",
-    "sym72-a/tautan-keluar",
-    "sym72-a/tautan-putus",
-    "sym72-a/tautan-sama-1",
-    "sym72-a/tautan-sama-2",
-    "sym72-a/tautan-sehat",
+    {"path": "sym72-a/aneh\nbaris", "target_kind": "relative_inside",
+     "target_sha256": h("isi.txt")},
+    {"path": "sym72-a/sub/tautan-dalam", "target_kind": "relative_inside",
+     "target_sha256": h("../isi.txt")},
+    {"path": "sym72-a/tautan spasi", "target_kind": "relative_inside",
+     "target_sha256": h("isi.txt")},
+    {"path": "sym72-a/tautan-absolut", "target_kind": "absolute",
+     "target_sha256": h("/etc/hostname")},
+    {"path": "sym72-a/tautan-folder", "target_kind": "relative_inside",
+     "target_sha256": h("sub")},
+    {"path": "sym72-a/tautan-keluar", "target_kind": "relative_outside",
+     "target_sha256": h("../../luar-72")},
+    {"path": "sym72-a/tautan-putus", "target_kind": "broken_or_missing",
+     "target_sha256": h("tidak-ada-72")},
+    {"path": "sym72-a/tautan-sama-1", "target_kind": "relative_inside",
+     "target_sha256": h("isi.txt")},
+    {"path": "sym72-a/tautan-sama-2", "target_kind": "relative_inside",
+     "target_sha256": h("isi.txt")},
+    {"path": "sym72-a/tautan-sehat", "target_kind": "relative_inside",
+     "target_sha256": h("isi.txt")},
 ], d["symlinks"]
-assert all(isinstance(p, str) for p in d["symlinks"]), d["symlinks"]
 assert "/etc/hostname" not in json.dumps(d), d
 assert "luar-72" not in json.dumps(d), d
+assert "tidak-ada-72" not in json.dumps(d), d
 assert d["submodules"] == [
     {"path": "sym72-a/lib", "commit": "5" * 40,
      "verification": "not_verified"}], d["submodules"]
@@ -6794,8 +6810,12 @@ PYEOF72S
   || gagal "verify bundle sym72 harusnya lolos dengan peringatan"
 grep -qF "Peringatan: ditemukan 10 symlink di pohon hasil" \
   "$TMP/out72bundle.txt" || gagal "verify bundle sym72 peringatan symlink hilang"
-[ "$(grep -c '^- symlink:' "$TMP/out72bundle.txt")" -eq 10 ] \
-  || gagal "verify bundle sym72 jumlah baris symlink bukan 10"
+grep -qF -- "- symlink belum terverifikasi: 10" "$TMP/out72bundle.txt" \
+  || gagal "verify bundle sym72 agregat symlink hilang"
+grep -qF -- "  relative_inside: 7" "$TMP/out72bundle.txt" \
+  || gagal "verify bundle sym72 agregat relative_inside salah"
+grep -q "^- symlink: " "$TMP/out72bundle.txt" \
+  && gagal "verify bundle sym72 teks masih mendaftar path symlink"
 grep -qF -- "- integritas objek: git fsck --full lolos" \
   "$TMP/out72bundle.txt" \
   || gagal "verify bundle sym72 fsck tidak lolos"
@@ -6834,8 +6854,10 @@ python3 - "$TMP/out72akar.json" <<'PYEOF72A' || gagal "json verify akar sym72 sa
 import json, sys
 d = json.load(open(sys.argv[1]))
 assert len(d["symlinks"]) == 11, d["symlinks"]
-assert d["symlinks"][-1] == "tautan-akar", d["symlinks"]
-assert d["symlinks"] == sorted(d["symlinks"]), d["symlinks"]
+assert d["symlinks"][-1]["path"] == "tautan-akar", d["symlinks"]
+assert d["symlinks"][-1]["target_kind"] == "relative_inside", d["symlinks"]
+paths = [e["path"] for e in d["symlinks"]]
+assert paths == sorted(paths), paths
 PYEOF72A
 # tanpa symlink: array symlinks tetap hadir []
 buat_repo bersih72-a "isi bersih72 A"
@@ -6864,6 +6886,187 @@ PYEOF72KB
 "$BIN" --help > "$TMP/help72.txt" || gagal "--help72 gagal"
 grep -q "symlink_unverified" "$TMP/help72.txt" \
   || gagal "help tidak menyebut symlink_unverified"
+cd "$TMP"
+
+# 73. verify melaporkan target_kind + hash string
+# target symlink tanpa membocorkan target mentah
+# (canary di semua target, teks agregat saja, JSON
+# objek, strict, bundle sama persis, target berubah
+# hash berubah, unreadable NUL + blob kelewat batas)
+mkdir -p "$TMP/sym73-a/dir" && cd "$TMP/sym73-a" && git init -q -b main
+echo "isi sym73" > canary73-dalam.txt
+echo "isi dir sym73" > dir/isi.txt
+ln -s canary73-dalam.txt link-dalam
+ln -s canary73-dalam.txt link-sama
+ln -s ../canary73-dalam.txt dir/link-dalam2
+ln -s ../../canary73-keluar.txt link-keluar
+ln -s ../../../canary73-keluar2.txt dir/link-keluar2
+ln -s /canary73-absolut/rahasia link-absolut
+ln -s 'C:\canary73-windows\rahasia' link-windows
+ln -s '\\canary73-unc\share' link-unc
+ln -s canary73-putus.txt link-putus
+git add . && git commit -qm "sym73 a"
+kosong73=$(printf '' | git hash-object -w --stdin)
+git update-index --add --cacheinfo "120000,$kosong73,link-kosong"
+nul73=$(printf 'canary73\0nul' | git hash-object -w --stdin)
+git update-index --add --cacheinfo "120000,$nul73,link-nul"
+besar73=$(python3 -c "import sys; sys.stdout.write('canary73-besar-' * 400)" \
+  | git hash-object -w --stdin)
+git update-index --add --cacheinfo "120000,$besar73,link-besar"
+git commit -qm "sym73 blob khusus"
+buat_repo sym73-b "isi sym73 B"
+cd "$TMP"
+# --no-checkout: target kosong dan target kelewat
+# batas tidak bisa dibuat git sebagai symlink
+# working tree, jadi hasil gabungan tanpa checkout
+"$BIN" "$TMP/sym73-a" "$TMP/sym73-b" "$TMP/hasil-sym73" \
+  --no-checkout --bundle "$TMP/hasil-sym73.bundle" > /dev/null \
+  || gagal "gabung sym73 gagal"
+# teks: lolos peringatan + agregat, canary dan hash
+# tidak tampil, pindaian tidak lengkap disebut
+# karena blob link-besar kelewat batas
+"$BIN" --verify "$TMP/hasil-sym73" "$TMP/sym73-a" "$TMP/sym73-b" \
+  > "$TMP/out73.txt" 2> "$TMP/err73.txt" \
+  || gagal "verify sym73 harusnya lolos dengan peringatan"
+grep -qF -- "- symlink belum terverifikasi: 12" "$TMP/out73.txt" \
+  || gagal "verify sym73 agregat total salah"
+grep -qF -- "  relative_inside: 3" "$TMP/out73.txt" \
+  || gagal "verify sym73 agregat relative_inside salah"
+grep -qF -- "  relative_outside: 2" "$TMP/out73.txt" \
+  || gagal "verify sym73 agregat relative_outside salah"
+grep -qF -- "  absolute: 3" "$TMP/out73.txt" \
+  || gagal "verify sym73 agregat absolute salah"
+grep -qF -- "  broken_or_missing: 2" "$TMP/out73.txt" \
+  || gagal "verify sym73 agregat broken_or_missing salah"
+grep -qF -- "  unreadable: 2" "$TMP/out73.txt" \
+  || gagal "verify sym73 agregat unreadable salah"
+grep -qF "pindaian symlink tidak bisa diperiksa penuh" "$TMP/out73.txt" \
+  || gagal "verify sym73 pindaian tidak lengkap tidak disebut"
+grep -q "canary73" "$TMP/out73.txt" \
+  && gagal "verify sym73 canary target bocor ke teks"
+grep -q "canary73" "$TMP/err73.txt" \
+  && gagal "verify sym73 canary target bocor ke stderr"
+grep -q "$(printf %s canary73-dalam.txt | sha256sum | cut -d' ' -f1)" \
+  "$TMP/out73.txt" && gagal "verify sym73 hash bocor ke teks"
+# JSON: objek persis, hash dihitung independen,
+# canary tidak ada di mana pun
+"$BIN" --verify "$TMP/hasil-sym73" "$TMP/sym73-a" "$TMP/sym73-b" --json \
+  > "$TMP/out73.json" || gagal "verify sym73 --json harusnya lolos"
+python3 - "$TMP/out73.json" <<'PYEOF73' || gagal "json verify sym73 salah"
+import hashlib, json, sys
+raw = open(sys.argv[1]).read()
+assert "canary73" not in raw, raw
+d = json.loads(raw)
+def h(target):
+    if isinstance(target, str):
+        target = target.encode()
+    return hashlib.sha256(target).hexdigest()
+assert d["ok"] is True, d
+assert d["symlinks"] == [
+    {"path": "sym73-a/dir/link-dalam2", "target_kind": "relative_inside",
+     "target_sha256": h("../canary73-dalam.txt")},
+    {"path": "sym73-a/dir/link-keluar2", "target_kind": "relative_outside",
+     "target_sha256": h("../../../canary73-keluar2.txt")},
+    {"path": "sym73-a/link-absolut", "target_kind": "absolute",
+     "target_sha256": h("/canary73-absolut/rahasia")},
+    {"path": "sym73-a/link-besar", "target_kind": "unreadable",
+     "target_sha256": None},
+    {"path": "sym73-a/link-dalam", "target_kind": "relative_inside",
+     "target_sha256": h("canary73-dalam.txt")},
+    {"path": "sym73-a/link-keluar", "target_kind": "relative_outside",
+     "target_sha256": h("../../canary73-keluar.txt")},
+    {"path": "sym73-a/link-kosong", "target_kind": "broken_or_missing",
+     "target_sha256": h("")},
+    {"path": "sym73-a/link-nul", "target_kind": "unreadable",
+     "target_sha256": h(b"canary73\x00nul")},
+    {"path": "sym73-a/link-putus", "target_kind": "broken_or_missing",
+     "target_sha256": h("canary73-putus.txt")},
+    {"path": "sym73-a/link-sama", "target_kind": "relative_inside",
+     "target_sha256": h("canary73-dalam.txt")},
+    {"path": "sym73-a/link-unc", "target_kind": "absolute",
+     "target_sha256": h("\\\\canary73-unc\\share")},
+    {"path": "sym73-a/link-windows", "target_kind": "absolute",
+     "target_sha256": h("C:\\canary73-windows\\rahasia")},
+], d["symlinks"]
+PYEOF73
+# strict: gagal symlink_unverified lalu
+# symlink_scan_incomplete, entri sama, canary aman
+"$BIN" --verify --strict "$TMP/hasil-sym73" "$TMP/sym73-a" "$TMP/sym73-b" \
+  > "$TMP/out73strict.txt" 2>&1 \
+  && gagal "verify strict sym73 harusnya gagal"
+grep -q "canary73" "$TMP/out73strict.txt" \
+  && gagal "verify strict sym73 canary target bocor ke teks"
+"$BIN" --verify --strict "$TMP/hasil-sym73" "$TMP/sym73-a" "$TMP/sym73-b" \
+  --json > "$TMP/out73strict.json" 2>/dev/null \
+  && gagal "verify strict sym73 --json harusnya gagal"
+python3 - "$TMP/out73strict.json" "$TMP/out73.json" <<'PYEOF73S' \
+  || gagal "json verify strict sym73 salah"
+import json, sys
+raw = open(sys.argv[1]).read()
+assert "canary73" not in raw, raw
+d = json.loads(raw)
+f = json.load(open(sys.argv[2]))
+assert d["ok"] is False, d
+assert [x["code"] for x in d["failures"]] == [
+    "symlink_unverified", "symlink_scan_incomplete"], d
+assert d["symlinks"] == f["symlinks"], d
+PYEOF73S
+# bundle: entri symlink dan agregat sama persis
+"$BIN" --verify --bundle "$TMP/hasil-sym73.bundle" \
+  > "$TMP/out73bundle.txt" \
+  || gagal "verify bundle sym73 harusnya lolos dengan peringatan"
+grep -qF -- "- symlink belum terverifikasi: 12" "$TMP/out73bundle.txt" \
+  || gagal "verify bundle sym73 agregat salah"
+grep -q "canary73" "$TMP/out73bundle.txt" \
+  && gagal "verify bundle sym73 canary target bocor ke teks"
+"$BIN" --verify --bundle "$TMP/hasil-sym73.bundle" --json \
+  > "$TMP/out73bundle.json" \
+  || gagal "verify bundle sym73 --json harusnya lolos"
+"$BIN" --verify --strict --bundle "$TMP/hasil-sym73.bundle" --json \
+  > "$TMP/out73bundlestrict.json" 2>/dev/null \
+  && gagal "verify strict bundle sym73 harusnya gagal"
+python3 - "$TMP/out73bundle.json" "$TMP/out73.json" \
+  "$TMP/out73bundlestrict.json" <<'PYEOF73B' \
+  || gagal "json verify bundle sym73 salah"
+import json, sys
+b = json.load(open(sys.argv[1]))
+f = json.load(open(sys.argv[2]))
+bs = json.load(open(sys.argv[3]))
+assert b["ok"] is True and b["output"] is None, b
+assert b["symlinks"] == f["symlinks"], (b["symlinks"], f["symlinks"])
+assert bs["ok"] is False, bs
+assert [x["code"] for x in bs["failures"]] == [
+    "symlink_unverified", "symlink_scan_incomplete"], bs
+assert bs["symlinks"] == f["symlinks"], bs
+PYEOF73B
+# target berubah satu awalan ./ saja: hash berubah,
+# kind tetap relative_inside
+cd "$TMP/hasil-sym73"
+berubah73=$(printf './canary73-dalam.txt' | git hash-object -w --stdin)
+git update-index --add --cacheinfo \
+  "120000,$berubah73,sym73-a/link-dalam"
+git commit -qm "sym73 target berubah"
+cd "$TMP"
+"$BIN" --verify "$TMP/hasil-sym73" "$TMP/sym73-a" "$TMP/sym73-b" --json \
+  > "$TMP/out73berubah.json" \
+  || gagal "verify sym73 berubah harusnya lolos"
+python3 - "$TMP/out73berubah.json" "$TMP/out73.json" <<'PYEOF73C' \
+  || gagal "json verify sym73 berubah salah"
+import hashlib, json, sys
+d = json.load(open(sys.argv[1]))
+f = json.load(open(sys.argv[2]))
+baru = [e for e in d["symlinks"] if e["path"] == "sym73-a/link-dalam"][0]
+lama = [e for e in f["symlinks"] if e["path"] == "sym73-a/link-dalam"][0]
+assert baru["target_kind"] == "relative_inside", baru
+assert baru["target_sha256"] == hashlib.sha256(
+    b"./canary73-dalam.txt").hexdigest(), baru
+assert baru["target_sha256"] != lama["target_sha256"], (baru, lama)
+PYEOF73C
+"$BIN" --help > "$TMP/help73.txt" || gagal "--help73 gagal"
+grep -q "target_kind" "$TMP/help73.txt" \
+  || gagal "help tidak menyebut target_kind"
+grep -q "target_sha256" "$TMP/help73.txt" \
+  || gagal "help tidak menyebut target_sha256"
 cd "$TMP"
 
 

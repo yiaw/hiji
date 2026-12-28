@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.2](https://img.shields.io/badge/version-0.55.2-blueviolet)
+![Version: 0.55.3](https://img.shields.io/badge/version-0.55.3-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1627,9 +1627,11 @@ either, because the bundle carries the LFS pointer
 files, not the large files behind them, so a passing fsck
 does not mean the LFS objects are available. Symlink
 targets are not proven either: verify detects and reports
-symlinks in the bundle tree, but their targets are not
-followed or checked, so a passing bundle does not mean
-those targets exist or are safe to follow.
+symlinks in the bundle tree with the same `target_kind`
+classification and target-string hash as folder verify
+(see Limitations), but their targets are not followed or
+checked, so a passing bundle does not mean those targets
+exist or are safe to follow.
 
 The bundle contains `HEAD`, the output branch, and the
 `--tag` tag when one is made, with the full history behind
@@ -1951,8 +1953,9 @@ cover submodule contents, which live outside the repository, the
 Git LFS objects behind any pointer files in the merged tree, or
 symlink targets: verify detects and reports submodule entries
 (gitlinks), Git LFS pointer files, and symlinks in the merged
-tree (a text warning naming each path, and the JSON
-`submodules`, `lfs_pointers`, and `symlinks` fields below)
+tree (a text warning, with aggregate symlink counts per
+target kind, and the JSON `submodules`, `lfs_pointers`, and
+`symlinks` fields below)
 because those contents and objects are not downloaded or
 checked and symlink targets are not followed, so a passing
 verify is not proof the submodule contents or the LFS objects
@@ -1982,11 +1985,27 @@ the gitlink points at, and `verification: "not_verified"`),
 sorted by path and empty (`[]`) when there are none; it is
 separate from `lfs_pointers`, and a gitlink is reported whether
 or not a `.gitmodules` file describes it. Verify JSON also
-always carries `symlinks`, an array of the symlink paths in
-the merged tree, sorted by path and empty (`[]`) when there
-are none; it is separate from `submodules` and `lfs_pointers`,
-and it carries paths only, never the targets, so a local target
-path does not leak into the report. An empty source
+always carries `symlinks`, an array of objects for the
+symlinks in the merged tree, sorted by path and empty (`[]`)
+when there are none; it is separate from `submodules` and
+`lfs_pointers`. Each entry carries the symlink `path`, a
+`target_kind` (`relative_inside`, `relative_outside`,
+`absolute`, `broken_or_missing`, or `unreadable`), and
+`target_sha256`, the SHA-256 of the exact target string
+stored in the tree (`null` when that target blob cannot be
+read). The classification is lexical, worked out from the
+target string and the symlink's folder in the merged tree
+without following the target or touching the filesystem
+outside the tree, and the raw target itself is never shown,
+so a local target path does not leak into the report. The
+human text form shows only aggregate counts per
+`target_kind`, with no raw targets, hashes, or entry list.
+`target_sha256` is only a marker for comparing whether two
+reports point at the same target string; it is not proof
+the target exists, can be read, or is safe, and it is not a
+hash of the destination file's contents. Bundle verify
+reports the same `symlinks` entries as folder verify for
+the same tree. An empty source
 is reported as status `empty`, not a failure. The exit code is the
 same as text mode, and failures before verification can even start
 (missing output, not a repository) still print one JSON object.
@@ -2188,17 +2207,50 @@ The tests check the contents of the folders, that every history is carried over,
   Git LFS enabled before publishing.
 - Symlinks: `--verify` and `--verify --bundle` detect and
   report symlinks (tree entries with mode `120000`) in the
-  merged tree, in both text and JSON output (the `symlinks`
-  array of paths, always present and empty when there are
-  none, with no targets shown); neither follows nor checks
-  the targets, whether a symlink points at a file, a folder,
-  nowhere (a broken symlink), an absolute path, or outside
-  the repository. A broken symlink is not object corruption
-  and does not fail `git fsck`. A passing verification is
-  therefore not proof the symlink targets exist or are safe
-  to follow: without `--strict` the finding is only a
-  warning, while `--strict` fails on it with
-  `symlink_unverified`, and each symlink must be reviewed by
+  merged tree, in both text and JSON output. For each
+  symlink they report a `target_kind` (`relative_inside`,
+  `relative_outside`, `absolute`, `broken_or_missing`, or
+  `unreadable`) and the SHA-256 hash of the exact target
+  string, without ever showing the raw target:
+
+  ```json
+  {
+    "symlinks": [
+      {
+        "path": "example/link",
+        "target_kind": "relative_inside",
+        "target_sha256": "<sha256-of-the-exact-target-string>"
+      }
+    ]
+  }
+  ```
+
+  The `symlinks` array is always present and empty when
+  there are none, entries are sorted by path, and
+  `target_sha256` is `null` when the target blob cannot be
+  read. The hash is only a marker for comparing whether
+  two reports point at the same target string; it is not
+  proof the target exists, can be read, or is safe, and it
+  is not a hash of the destination file's contents. A short
+  or guessable target string can still be matched by trying
+  likely candidates against the hash, so this reduces direct
+  leakage rather than guaranteeing secrecy. The
+  classification is lexical, from the target string stored
+  in the tree and the symlink's folder in the merged tree:
+  neither form follows the target, checks anything outside
+  the tree, or chains through intermediate symlinks, so
+  `relative_inside` only describes the first target's
+  lexical position, and the classification and hash are a
+  snapshot at verify time, not a guarantee about what a
+  later open would reach. Whether a symlink points at a
+  file, a folder, nowhere (a broken symlink), an absolute
+  path, or outside the repository, a broken symlink is not
+  object corruption and does not fail `git fsck`. A passing
+  verification is therefore not proof the symlink targets
+  exist or are safe to follow: without `--strict` the
+  finding is only a warning, while `--strict` fails on it
+  with `symlink_unverified` (including for
+  `relative_inside`), and each symlink must be reviewed by
   hand before the merged result is relied on. Detection
   covers symlinks in the merged tree only, not symlinks
   elsewhere in history.
