@@ -1494,6 +1494,50 @@ fractional, over-86400, or repeated value, and combining
 `invalid_timeout` before anything is checked or written.
 Verify a timeout result without the flag, as usual.
 
+## Retry fetching a remote source that fails temporarily
+
+Pass `--retry <n>` to retry fetching a remote source that
+fails temporarily. The equals form works too, the flag may
+be given once only, and `n` is a whole number from 0 to 5
+meaning n extra attempts after the first, so `--retry 2`
+tries at most three times in total and `--retry 0` is one
+attempt exactly as without the flag:
+
+```bash
+hiji https://example.com/repo-a.git https://example.com/repo-b.git --output ./merged --retry 2 --json
+hiji https://example.com/repo-a.git ./repo-b ./merged --retry=3
+hiji https://example.com/repo-a.git https://example.com/repo-b.git ./merged --retry 2 --dry-run
+```
+
+Only temporary remote failures are retried (connection
+dropped, temporary DNS failure, fetch timeout, server
+error), with a rising wait of 1, 3, 7, 15, then 31 seconds
+between attempts, one log line per retry on stderr so
+stdout JSON stays pure; `--timeout` still limits each
+attempt on its own. Failures that cannot succeed on a
+retry (authentication refused, repository or branch not
+found, shallow source) are never retried, and local
+sources are never retried either: hiji warns on stderr
+that `--retry` does not apply to them. Retrying does not
+make fetching faster and no time saving is promised; if
+every attempt fails, hiji fails naming the source and the
+number of attempts, the half-made output is cleaned up,
+and there is no fake success. The merged result is
+identical to a merge that succeeded first time: same
+parents, trailers, folders, and source order. When the
+flag was applied to a remote source, the merge commit
+records a `Hiji-Retry: <n>` trailer, including an explicit
+0.
+
+In `--json` output the dry-run plan and the merge result
+always carry a top-level `retry` field: the integer when
+`--retry` was given, and `null` without the flag; verify
+JSON reads it back from the trailer. A missing,
+non-numeric, negative, fractional, over-5, or repeated
+value, and combining `--retry` with `--verify`, fail with
+failure code `invalid_retry` before anything is checked or
+written. Verify a retry result without the flag, as usual.
+
 ## Fetch sources in parallel
 
 Pass `--jobs <n>` to fetch or copy the sources in parallel, at

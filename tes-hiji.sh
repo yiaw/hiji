@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
+[ "$("$BIN" --version)" = "hiji 0.51.0" ] || gagal "version bukan hiji 0.51.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
+[ "$("$BIN" --version)" = "hiji 0.51.0" ] || gagal "version bukan hiji 0.51.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
+[ "$("$BIN" --version)" = "hiji 0.51.0" ] || gagal "version bukan hiji 0.51.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
+[ "$("$BIN" --version)" = "hiji 0.51.0" ] || gagal "version bukan hiji 0.51.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
+[ "$("$BIN" --version)" = "hiji 0.51.0" ] || gagal "version bukan hiji 0.51.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5354,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
+[ "$("$BIN" --version)" = "hiji 0.51.0" ] || gagal "version bukan hiji 0.51.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,7 +5458,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
+[ "$("$BIN" --version)" = "hiji 0.51.0" ] || gagal "version bukan hiji 0.51.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5537,6 +5537,92 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
+[ "$("$BIN" --version)" = "hiji 0.51.0" ] || gagal "version bukan hiji 0.51.0"
+
+# 64. --retry <n>: ulangi ambil sumber remote yang
+# gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
+# Sol/Fuxi/Shu), json "retry".
+"$BIN" "$URL63A" "$URL63B" "$TMP/hasil-retry-dry" \
+  --retry 2 --dry-run --json > "$TMP/out64dry.json" \
+  || gagal "dry-run retry gagal"
+grep -q '"retry":2' "$TMP/out64dry.json" || gagal "dry-run json retry salah"
+[ ! -e "$TMP/hasil-retry-dry" ] || gagal "dry-run retry menulis output"
+"$BIN" "$URL63A" "$URL63B" "$TMP/hasil-retry" \
+  --retry=2 --json > "$TMP/out64.json" || gagal "gabung retry gagal"
+grep -q '"retry":2' "$TMP/out64.json" || gagal "json retry salah"
+git -C "$TMP/hasil-retry" log -1 --format=%B \
+  | grep -q "^Hiji-Retry: 2$" || gagal "trailer Hiji-Retry tidak tercatat"
+"$BIN" --verify "$TMP/hasil-retry" "$URL63A" "$URL63B" --json \
+  > "$TMP/out64verify.json" || gagal "verify hasil retry gagal"
+grep -q '"retry":2' "$TMP/out64verify.json" || gagal "verify json retry salah"
+# sumber lokal: peringatan, tanpa trailer
+"$BIN" "$TMP/repo-filter-a" "$TMP/repo-filter-b" "$TMP/hasil-retry-lokal" \
+  --retry 2 > "$TMP/out64lokal.txt" 2> "$TMP/err64lokal.txt" \
+  || gagal "gabung retry lokal gagal"
+grep -q "tidak diterapkan ke sumber lokal" "$TMP/err64lokal.txt" \
+  || gagal "peringatan retry lokal tidak tampil"
+git -C "$TMP/hasil-retry-lokal" log -1 --format=%B \
+  | grep -q "Hiji-Retry" && gagal "retry lokal tidak boleh bertrailer"
+# gagal sementara lalu sukses: transport ext gagal
+# panggilan pertama, sesudahnya git-upload-pack asli
+cat > "$TMP/flaky64.sh" <<EOF64
+#!/bin/sh
+n=\$(cat "$TMP/flaky64.count" 2>/dev/null || echo 0)
+n=\$((n + 1)); echo \$n > "$TMP/flaky64.count"
+if [ \$n -lt 2 ]; then echo "connection reset" >&2; exit 1; fi
+exec git-upload-pack "$TMP/repo-filter-a"
+EOF64
+chmod +x "$TMP/flaky64.sh"
+GIT_ALLOW_PROTOCOL=ext:file "$BIN" "ext::$TMP/flaky64.sh" "$URL63B" \
+  "$TMP/hasil-retry-flaky" --retry 2 --json \
+  > "$TMP/out64flaky.json" 2> "$TMP/err64flaky.txt" \
+  || gagal "retry gagal-sementara-lalu-sukses harusnya lolos"
+grep -q "hiji: retry source=" "$TMP/err64flaky.txt" \
+  || gagal "log retry stderr tidak tampil"
+grep -q '"retry":2' "$TMP/out64flaky.json" || gagal "json retry flaky salah"
+"$BIN" --verify "$TMP/hasil-retry-flaky" "$URL63A" "$URL63B" \
+  --nama flaky64.sh --nama repo-filter-b --json \
+  > "$TMP/out64flakyverify.json" || gagal "verify hasil retry flaky gagal"
+grep -q '"retry":2' "$TMP/out64flakyverify.json" \
+  || gagal "verify json retry flaky salah"
+# kegagalan pasti (branch tidak ada) tidak diulang
+"$BIN" "$URL63A" "$URL63B" "$TMP/hasil-retry-pasti" \
+  --branch tidak-ada-64 --retry 3 --json \
+  > "$TMP/out64pasti.json" 2> "$TMP/err64pasti.txt" \
+  && gagal "branch tidak ada harusnya gagal"
+grep -q "hiji: retry" "$TMP/err64pasti.txt" \
+  && gagal "kegagalan pasti tidak boleh diulang"
+# nilai rusak: invalid_retry, tanpa menulis
+retry_buruk64() {
+  "$BIN" "$URL63A" "$URL63B" "$TMP/hasil-retry-buruk" \
+    "$@" --json > "$TMP/out64buruk.json" 2> "$TMP/err64buruk.txt" \
+    && gagal "retry tidak sah [$*] harusnya gagal"
+  grep -q '"code":"invalid_retry"' "$TMP/out64buruk.json" \
+    || gagal "retry tidak sah [$*] tidak berkode invalid_retry"
+  [ ! -e "$TMP/hasil-retry-buruk" ] \
+    || gagal "retry tidak sah [$*] menulis output"
+}
+retry_buruk64 --retry=
+retry_buruk64 --retry 6
+retry_buruk64 --retry -1
+retry_buruk64 --retry 1.5
+retry_buruk64 --retry abc
+retry_buruk64 --retry 1 --retry=2
+"$BIN" "$URL63A" "$URL63B" "$TMP/hasil-retry-buruk" \
+  --json --retry > "$TMP/out64buruk.json" 2>/dev/null \
+  && gagal "retry tanpa nilai harusnya gagal"
+grep -q '"code":"invalid_retry"' "$TMP/out64buruk.json" \
+  || gagal "retry tanpa nilai tidak berkode invalid_retry"
+"$BIN" --verify "$TMP/hasil-retry" "$URL63A" "$URL63B" \
+  --retry 2 --json > "$TMP/out64vv.json" 2>/dev/null \
+  && gagal "verify bareng --retry harusnya gagal"
+grep -q '"code":"invalid_retry"' "$TMP/out64vv.json" \
+  || gagal "verify bareng retry tidak berkode invalid_retry"
+"$BIN" --help > "$TMP/help64.txt" || gagal "--help gagal"
+grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
+  || gagal "help tidak menyebut sintaks retry"
+grep -q "invalid_retry" "$TMP/help64.txt" \
+  || gagal "help tidak menyebut invalid_retry"
+[ "$("$BIN" --version)" = "hiji 0.51.0" ] || gagal "version bukan hiji 0.51.0"
 
 echo "SEMUA TES LULUS"
