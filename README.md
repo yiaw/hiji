@@ -1684,6 +1684,13 @@ and combining it with `--verify` fail with failure code
 `invalid_jobs` before anything is checked or written.
 Verify a parallel merge result without the flag, as usual.
 
+Relative source and output paths are resolved from the folder
+hiji is started in, whatever the `--jobs` value: for example,
+running `hiji ../repo-a ../repo-b merged --jobs 2` from a
+neighbouring folder merges those two sources into `./merged`.
+The output path is shown in summaries and in the JSON `output`
+field exactly as given, not rewritten to an absolute path.
+
 ## Quiet output
 
 Pass `--quiet` (or `-q`) to suppress the human success summary,

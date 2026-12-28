@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5354,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,7 +5458,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5537,7 +5537,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5623,7 +5623,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5690,7 +5690,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5825,7 +5825,117 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.53.0" ] || gagal "version bukan hiji 0.53.0"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
 
+
+
+# 67. regresi --jobs output relatif (0.53.1):
+# dulu --jobs 2 dengan output relatif gagal di
+# impor staging (path staging relatif ditafsir
+# ulang dari dalam folder output), padahal
+# --jobs 1 lolos. Tes ini jalan dari direktori
+# berbeda dengan input DAN output relatif:
+# jobs 1 vs jobs 2 hasil identik, JSON output
+# persis seperti diberikan, verify + bundle
+# relatif tidak berubah, kegagalan tengah
+# membersihkan output parsial tanpa menghapus
+# folder kosong yang sudah ada milik user.
+mkdir -p "$TMP/rel67/kerja"
+for r in a b; do
+  mkdir -p "$TMP/rel67/sumber-$r" && cd "$TMP/rel67/sumber-$r" \
+    && git init -q -b main \
+    && echo "relatif $r" > isi.txt && git add . \
+    && git commit -qm "commit relatif $r" \
+    || gagal "fixture relatif67 $r gagal"
+done
+cd "$TMP/rel67/kerja"
+"$BIN" ../sumber-a ../sumber-b hasil-jobs1 --jobs 1 \
+  --date "2026-12-28T22:01:00+07:00" --json \
+  > out67j1.json || gagal "jobs 1 output relatif gagal"
+"$BIN" ../sumber-a ../sumber-b hasil-jobs2 --jobs 2 \
+  --date "2026-12-28T22:01:00+07:00" --json \
+  > out67j2.json || gagal "jobs 2 output relatif gagal (regresi staging)"
+python3 - out67j1.json out67j2.json <<'PYEOF67' || gagal "json relatif67 salah"
+import json, sys
+d1 = json.load(open(sys.argv[1])); d2 = json.load(open(sys.argv[2]))
+assert d1["ok"] is True and d1["output"] == "hasil-jobs1" and d1["jobs"] == 1, d1
+assert d2["ok"] is True and d2["output"] == "hasil-jobs2" and d2["jobs"] == 2, d2
+assert d1["merge_commit"] == d2["merge_commit"], (d1, d2)
+PYEOF67
+[ "$(git -C hasil-jobs1 rev-parse HEAD)" = \
+  "$(git -C hasil-jobs2 rev-parse HEAD)" ] \
+  || gagal "commit gabungan jobs 2 relatif tidak identik jobs 1"
+[ "$(git -C hasil-jobs1 rev-list --parents -n 1 HEAD)" = \
+  "$(git -C hasil-jobs2 rev-list --parents -n 1 HEAD)" ] \
+  || gagal "urutan parent jobs 2 relatif tidak identik jobs 1"
+[ "$(cat hasil-jobs2/sumber-a/isi.txt)" = "relatif a" ] \
+  && [ "$(cat hasil-jobs2/sumber-b/isi.txt)" = "relatif b" ] \
+  || gagal "isi hasil jobs 2 relatif salah"
+[ -z "$(find hasil-jobs2/.git -maxdepth 1 -name 'hiji-jobs-*')" ] \
+  || gagal "staging jobs relatif tertinggal"
+# ringkasan manusia + dry-run + verify relatif:
+# output tampil persis seperti diberikan
+"$BIN" ../sumber-a ../sumber-b hasil-teks --jobs 2 \
+  > out67teks.txt || gagal "jobs 2 relatif teks gagal"
+grep -q "jadi di hasil-teks" out67teks.txt \
+  || gagal "ringkasan relatif tidak menyebut output apa adanya"
+"$BIN" ../sumber-a ../sumber-b hasil-dry --jobs 2 \
+  --dry-run --json > out67dry.json \
+  || gagal "dry-run jobs relatif gagal"
+python3 - out67dry.json <<'PYEOF67B' || gagal "json dry-run relatif67 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["output"] == "hasil-dry" and d["jobs"] == 2, d
+PYEOF67B
+[ ! -e hasil-dry ] || gagal "dry-run relatif menulis output"
+"$BIN" --verify hasil-jobs2 ../sumber-a ../sumber-b --json \
+  > out67verify.json || gagal "verify output relatif gagal"
+python3 - out67verify.json <<'PYEOF67C' || gagal "json verify relatif67 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["output"] == "hasil-jobs2", d
+PYEOF67C
+# bundle relatif bareng jobs 2: path tampil apa
+# adanya, berkas jadi di folder kerja, bisa clone
+"$BIN" ../sumber-a ../sumber-b hasil-bundle --jobs 2 \
+  --bundle gabungan.bundle --json > out67bundle.json \
+  || gagal "bundle jobs output relatif gagal"
+python3 - out67bundle.json <<'PYEOF67D' || gagal "json bundle relatif67 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["output"] == "hasil-bundle", d
+assert d["bundle"] == "gabungan.bundle", d
+PYEOF67D
+[ -f gabungan.bundle ] || gagal "berkas bundle relatif tidak jadi"
+git clone -q gabungan.bundle klon-bundle \
+  || gagal "clone bundle relatif gagal"
+[ "$(cat klon-bundle/sumber-a/isi.txt)" = "relatif a" ] \
+  || gagal "isi klon bundle relatif salah"
+# kegagalan tengah: folder kosong yang sudah ada
+# tetap ada dan kosong, folder baru dibersihkan
+mkdir -p hasil-gagal-ada
+"$BIN" ../sumber-a ../tidak-ada ../sumber-b \
+  --output hasil-gagal-ada --jobs 3 --json \
+  > out67gagal.json 2> err67gagal.txt \
+  && gagal "jobs relatif sumber gagal harusnya gagal"
+python3 - out67gagal.json <<'PYEOF67E' || gagal "json gagal relatif67 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is False and d["output"] == "hasil-gagal-ada", d
+assert "tidak-ada" in d["failures"][0]["message"], d
+PYEOF67E
+[ -d hasil-gagal-ada ] && [ -z "$(ls -A hasil-gagal-ada)" ] \
+  || gagal "folder user hasil-gagal-ada terhapus atau tidak kosong"
+"$BIN" ../sumber-a ../tidak-ada ../sumber-b \
+  --output hasil-gagal-baru --jobs 3 \
+  > /dev/null 2> err67gagal2.txt \
+  && gagal "jobs relatif sumber gagal baru harusnya gagal"
+[ ! -e hasil-gagal-baru ] \
+  || gagal "output parsial relatif baru tertinggal"
+"$BIN" --help > help67.txt || gagal "--help gagal"
+grep -q "Relative source and output paths are resolved" help67.txt \
+  || gagal "help tidak mendokumentasikan path relatif"
+[ "$("$BIN" --version)" = "hiji 0.53.1" ] || gagal "version bukan hiji 0.53.1"
+cd "$TMP"
 
 echo "SEMUA TES LULUS"
