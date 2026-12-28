@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.46.0" ] || gagal "version bukan hiji 0.46.0"
+[ "$("$BIN" --version)" = "hiji 0.47.0" ] || gagal "version bukan hiji 0.47.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.46.0" ] || gagal "version bukan hiji 0.46.0"
+[ "$("$BIN" --version)" = "hiji 0.47.0" ] || gagal "version bukan hiji 0.47.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.46.0" ] || gagal "version bukan hiji 0.46.0"
+[ "$("$BIN" --version)" = "hiji 0.47.0" ] || gagal "version bukan hiji 0.47.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,10 +4903,248 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.46.0" ] || gagal "version bukan hiji 0.46.0"
+[ "$("$BIN" --version)" = "hiji 0.47.0" ] || gagal "version bukan hiji 0.47.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo B berubah sesudah tes reflog-message"
+
+
+# 60. --depth <n>: batas kedalaman riwayat fetch
+# sumber remote saja (padanan git clone --depth),
+# sekali saja, bilangan bulat positif. Hasilnya
+# dangkal dan bukan riwayat utuh: trailer
+# Hiji-Depth tercatat dan verify melaporkannya
+# apa adanya. Sumber lokal diambil penuh dengan
+# peringatan stderr. JSON dry-run/gabung/verify
+# selalu "depth": integer atau null.
+# fixture linear 6 commit per sumber
+for r in a b; do
+  mkdir -p "$TMP/repo-depth-$r" && cd "$TMP/repo-depth-$r" \
+    && git init -q -b main
+  for i in 1 2 3 4 5 6; do
+    echo "depth $r $i" > isi.txt && git add . \
+      && git commit -qm "commit depth $r $i"
+  done
+done
+URL60A="file://$TMP/repo-depth-a"
+URL60B="file://$TMP/repo-depth-b"
+# dry-run: json depth integer, teks jujur dangkal,
+# tanpa menulis; tanpa flag depth null
+"$BIN" "$URL60A" "$URL60B" "$TMP/hasil-depth-dry" \
+  --depth 2 --dry-run --json > "$TMP/out60dry.json" \
+  || gagal "dry-run depth gagal"
+python3 - "$TMP/out60dry.json" <<'PYEOF60' || gagal "dry-run json depth salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True
+assert d["depth"] == 2, d["depth"]
+PYEOF60
+[ ! -e "$TMP/hasil-depth-dry" ] || gagal "dry-run depth menulis output"
+"$BIN" "$URL60A" "$URL60B" "$TMP/hasil-depth-dry" \
+  --depth=50 --dry-run > "$TMP/out60dry.txt" \
+  || gagal "dry-run depth teks gagal"
+grep -q "depth: 50" "$TMP/out60dry.txt" \
+  || gagal "dry-run teks depth tidak menyebut batas"
+grep -q "bukan riwayat utuh" "$TMP/out60dry.txt" \
+  || gagal "dry-run teks depth tidak jujur dangkal"
+grep -q "every history" "$TMP/out60dry.txt" \
+  && gagal "dry-run depth masih mengklaim every history"
+[ ! -e "$TMP/hasil-depth-dry" ] || gagal "dry-run depth teks menulis output"
+"$BIN" "$URL60A" "$URL60B" "$TMP/hasil-depth-dry" \
+  --dry-run --json > "$TMP/out60dry2.json" \
+  || gagal "dry-run tanpa depth gagal"
+grep -q '"depth":null' "$TMP/out60dry2.json" \
+  || gagal "dry-run json tanpa depth bukan null"
+# gabung remote depth kecil: commit terpotong
+# terbukti, shallow, trailer, checkout terbaru
+"$BIN" "$URL60A" "$URL60B" "$TMP/hasil-depth" \
+  --depth 2 --json > "$TMP/out60.json" \
+  || gagal "gabung depth remote gagal"
+python3 - "$TMP/out60.json" <<'PYEOF60B' || gagal "json gabung depth salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["depth"] == 2, d
+assert [s["commits"] for s in d["sources"]] == [2, 2], d["sources"]
+PYEOF60B
+[ "$(git -C "$TMP/hasil-depth" rev-parse --is-shallow-repository)" = "true" ] \
+  || gagal "hasil depth tidak shallow"
+[ "$(git -C "$TMP/hasil-depth" rev-list --count HEAD)" = "5" ] \
+  || gagal "hasil depth jumlah commit bukan 5 (gabungan + 2 + 2)"
+git -C "$TMP/hasil-depth" log -1 --format=%B | grep -qx "Hiji-Depth: 2" \
+  || gagal "trailer Hiji-Depth: 2 tidak tercatat"
+git -C "$TMP/hasil-depth" log --format=%s | grep -qx "commit depth a 6" \
+  || gagal "commit terbaru depth a tidak ada"
+git -C "$TMP/hasil-depth" log --format=%s | grep -qx "commit depth a 1" \
+  && gagal "commit lama depth a ikut terambil, depth tidak memotong"
+[ "$(cat "$TMP/hasil-depth/repo-depth-a/isi.txt")" = "depth a 6" ] \
+  || gagal "checkout hasil depth isi terbaru salah"
+# verify hasil depth tanpa flag: lolos dangkal,
+# tidak mengklaim utuh, tidak meng-unshallow
+"$BIN" --verify "$TMP/hasil-depth" "$URL60A" "$URL60B" \
+  > "$TMP/out60verify.txt" || gagal "verify hasil depth harusnya lolos"
+grep -q "lolos (dangkal, depth 2, bukan riwayat utuh)" "$TMP/out60verify.txt" \
+  || gagal "verify depth tidak melaporkan dangkal"
+grep -q "riwayat dangkal terjangkau (depth 2, bukan utuh)" "$TMP/out60verify.txt" \
+  || gagal "verify depth per sumber tidak dangkal"
+grep -q "utuh terhadap" "$TMP/out60verify.txt" \
+  && gagal "verify depth masih mengklaim utuh"
+[ "$(git -C "$TMP/hasil-depth" rev-list --count HEAD)" = "5" ] \
+  || gagal "verify diam-diam melengkapi riwayat hasil depth"
+[ "$(git -C "$TMP/hasil-depth" rev-parse --is-shallow-repository)" = "true" ] \
+  || gagal "verify menghilangkan shallow hasil depth"
+"$BIN" --verify "$TMP/hasil-depth" "$URL60A" "$URL60B" --json \
+  > "$TMP/out60verify.json" || gagal "verify json hasil depth gagal"
+python3 - "$TMP/out60verify.json" <<'PYEOF60C' || gagal "verify json depth salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["depth"] == 2, d
+assert [s["shallow"] for s in d["sources"]] == [True, True], d["sources"]
+assert [s["commits"] for s in d["sources"]] == [2, 2], d["sources"]
+PYEOF60C
+"$BIN" --verify --strict "$TMP/hasil-depth" "$URL60A" "$URL60B" \
+  > "$TMP/out60strict.txt" || gagal "verify strict hasil depth harusnya lolos"
+grep -q "verify strict lolos (dangkal, depth 2, bukan riwayat utuh)" \
+  "$TMP/out60strict.txt" || gagal "verify strict depth tidak jujur dangkal"
+# bentuk sama-dengan setara bentuk spasi
+"$BIN" "$URL60A" "$URL60B" "$TMP/hasil-depth-sama" \
+  --depth=2 --json > /dev/null || gagal "gabung depth=2 gagal"
+[ "$(git -C "$TMP/hasil-depth-sama" rev-list --count HEAD)" = "5" ] \
+  || gagal "depth=2 tidak setara --depth 2"
+# tanpa depth remote penuh seperti lama
+"$BIN" "$URL60A" "$URL60B" "$TMP/hasil-depth-penuh" --json \
+  > "$TMP/out60penuh.json" || gagal "gabung remote tanpa depth gagal"
+grep -q '"depth":null' "$TMP/out60penuh.json" \
+  || gagal "json gabung tanpa depth bukan null"
+[ "$(git -C "$TMP/hasil-depth-penuh" rev-parse --is-shallow-repository)" = "false" ] \
+  || gagal "gabung tanpa depth jadi shallow"
+[ "$(git -C "$TMP/hasil-depth-penuh" rev-list --count HEAD)" = "13" ] \
+  || gagal "gabung tanpa depth jumlah commit bukan 13"
+git -C "$TMP/hasil-depth-penuh" log -1 --format=%B | grep -q "Hiji-Depth" \
+  && gagal "gabung tanpa depth punya trailer Hiji-Depth"
+"$BIN" --verify "$TMP/hasil-depth-penuh" "$URL60A" "$URL60B" --json \
+  > "$TMP/out60penuhv.json" || gagal "verify hasil penuh gagal"
+python3 - "$TMP/out60penuhv.json" <<'PYEOF60D' || gagal "verify json penuh salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["depth"] is None, d
+assert [s["shallow"] for s in d["sources"]] == [False, False], d["sources"]
+PYEOF60D
+# sumber lokal: depth tidak diterapkan, peringatan
+# stderr, riwayat penuh, tanpa trailer
+"$BIN" "$TMP/repo-depth-a" "$TMP/repo-depth-b" "$TMP/hasil-depth-lokal" \
+  --depth 2 --json > "$TMP/out60lokal.json" 2> "$TMP/err60lokal.txt" \
+  || gagal "gabung depth sumber lokal gagal"
+grep -q '"depth":2' "$TMP/out60lokal.json" \
+  || gagal "json depth lokal bukan integer 2"
+grep -q "tidak diterapkan ke sumber lokal" "$TMP/err60lokal.txt" \
+  || gagal "depth lokal tanpa peringatan stderr"
+[ "$(git -C "$TMP/hasil-depth-lokal" rev-parse --is-shallow-repository)" = "false" ] \
+  || gagal "hasil depth lokal jadi shallow"
+[ "$(git -C "$TMP/hasil-depth-lokal" rev-list --count HEAD)" = "13" ] \
+  || gagal "riwayat lokal ikut terpotong depth"
+git -C "$TMP/hasil-depth-lokal" log -1 --format=%B | grep -q "Hiji-Depth" \
+  && gagal "depth lokal tanpa fetch remote punya trailer Hiji-Depth"
+"$BIN" --verify "$TMP/hasil-depth-lokal" \
+  "$TMP/repo-depth-a" "$TMP/repo-depth-b" > "$TMP/out60lokalv.txt" \
+  || gagal "verify hasil depth lokal gagal"
+grep -q "utuh terhadap" "$TMP/out60lokalv.txt" \
+  || gagal "verify depth lokal tidak utuh apa adanya"
+# campuran lokal + remote: lokal utuh, remote dangkal
+"$BIN" "$TMP/repo-depth-a" "$URL60B" "$TMP/hasil-depth-campur" \
+  --depth 2 > "$TMP/out60campur.txt" 2> "$TMP/err60campur.txt" \
+  || gagal "gabung depth campuran gagal"
+grep -q "tidak diterapkan ke sumber lokal" "$TMP/err60campur.txt" \
+  || gagal "depth campuran tanpa peringatan lokal"
+grep -q "BUKAN riwayat utuh" "$TMP/out60campur.txt" \
+  || gagal "ringkasan depth campuran tidak jujur dangkal"
+[ "$(git -C "$TMP/hasil-depth-campur" rev-list --count HEAD)" = "9" ] \
+  || gagal "hasil depth campuran jumlah commit bukan 9 (gabungan + 6 + 2)"
+"$BIN" --verify "$TMP/hasil-depth-campur" "$TMP/repo-depth-a" "$URL60B" \
+  > "$TMP/out60campurv.txt" || gagal "verify depth campuran gagal"
+grep -q "repo-depth-a/ .* riwayat utuh" "$TMP/out60campurv.txt" \
+  || gagal "verify campuran sumber lokal tidak utuh"
+grep -q "repo-depth-b/ .* riwayat dangkal terjangkau (depth 2, bukan utuh)" \
+  "$TMP/out60campurv.txt" || gagal "verify campuran sumber remote tidak dangkal"
+# depth lebih besar dari riwayat: tidak shallow,
+# trailer tercatat, verify utuh dengan catatan
+"$BIN" "$URL60A" "$URL60B" "$TMP/hasil-depth-besar" \
+  --depth 50 > "$TMP/out60besar.txt" || gagal "gabung depth 50 gagal"
+grep -q "tidak shallow" "$TMP/out60besar.txt" \
+  || gagal "ringkasan depth besar tidak jujur tidak shallow"
+[ "$(git -C "$TMP/hasil-depth-besar" rev-parse --is-shallow-repository)" = "false" ] \
+  || gagal "depth 50 atas riwayat 6 jadi shallow"
+[ "$(git -C "$TMP/hasil-depth-besar" rev-list --count HEAD)" = "13" ] \
+  || gagal "depth 50 jumlah commit bukan penuh 13"
+"$BIN" --verify "$TMP/hasil-depth-besar" "$URL60A" "$URL60B" \
+  > "$TMP/out60besarv.txt" || gagal "verify depth besar gagal"
+grep -q "trailer Hiji-Depth: 50 tercatat, tapi repo output sekarang tidak shallow" \
+  "$TMP/out60besarv.txt" || gagal "verify depth besar tanpa catatan trailer"
+grep -q "utuh terhadap" "$TMP/out60besarv.txt" \
+  || gagal "verify depth besar tidak utuh apa adanya"
+# nilai tidak sah: invalid_depth sebelum menulis,
+# stdout json murni, stderr kosong
+depth_buruk60() {
+  "$BIN" "$URL60A" "$URL60B" "$TMP/hasil-depth-buruk" \
+    "$@" --json > "$TMP/out60buruk.json" 2> "$TMP/err60buruk.txt" \
+    && gagal "depth tidak sah [$*] harusnya gagal"
+  grep -q '"code":"invalid_depth"' "$TMP/out60buruk.json" \
+    || gagal "depth tidak sah [$*] tidak berkode invalid_depth"
+  python3 -c "import json,sys; json.load(open(sys.argv[1]))" \
+    "$TMP/out60buruk.json" \
+    || gagal "depth tidak sah [$*] stdout bukan json murni"
+  [ ! -s "$TMP/err60buruk.txt" ] \
+    || gagal "depth tidak sah [$*] stderr tidak kosong saat json"
+  [ ! -e "$TMP/hasil-depth-buruk" ] \
+    || gagal "depth tidak sah [$*] menulis output"
+}
+depth_buruk60 --depth 0
+depth_buruk60 --depth=-1
+depth_buruk60 --depth -1
+depth_buruk60 --depth 1.5
+depth_buruk60 --depth abc
+depth_buruk60 --depth=
+depth_buruk60 --depth 2147483648
+depth_buruk60 --depth 99999999999999999999
+depth_buruk60 --depth 2 --depth=3
+depth_buruk60 --depth 2 --unshallow
+depth_buruk60 --unshallow
+# nilai hilang di akhir argumen
+"$BIN" "$URL60A" "$URL60B" "$TMP/hasil-depth-buruk" --json --depth \
+  > "$TMP/out60buruk.json" 2>/dev/null \
+  && gagal "depth tanpa nilai harusnya gagal"
+grep -q '"code":"invalid_depth"' "$TMP/out60buruk.json" \
+  || gagal "depth tanpa nilai tidak berkode invalid_depth"
+[ ! -e "$TMP/hasil-depth-buruk" ] || gagal "depth tanpa nilai menulis output"
+# bareng --verify ditolak satu kode, pesan menyebut verify
+"$BIN" --verify "$TMP/hasil-depth" "$URL60A" "$URL60B" \
+  --depth 2 --json > "$TMP/out60v.json" 2>/dev/null \
+  && gagal "verify bareng --depth harusnya gagal"
+grep -q '"code":"invalid_depth"' "$TMP/out60v.json" \
+  || gagal "verify bareng depth tidak berkode invalid_depth"
+grep -q -- "--verify" "$TMP/out60v.json" \
+  || gagal "verify bareng depth pesan tidak menyebut verify"
+# manusia: exit bukan nol, pesan jelas di stderr
+"$BIN" "$URL60A" "$URL60B" "$TMP/hasil-depth-buruk" --depth 0 \
+  > /dev/null 2> "$TMP/err60manusia.txt" \
+  && gagal "depth 0 manusia harusnya gagal"
+grep -q -- "--depth butuh bilangan bulat positif" "$TMP/err60manusia.txt" \
+  || gagal "depth 0 pesan manusia tidak jelas"
+[ ! -e "$TMP/hasil-depth-buruk" ] || gagal "depth 0 manusia menulis output"
+# help menyebut sintaks + contoh benar + kode
+"$BIN" --help > "$TMP/help60.txt" || gagal "--help gagal"
+grep -q -- "\[--depth <n>\]" "$TMP/help60.txt" \
+  || gagal "help tidak menyebut sintaks depth"
+grep -q "hiji --depth 50" "$TMP/help60.txt" \
+  || gagal "help tidak ada contoh --depth 50"
+grep -q "hiji --depth=50" "$TMP/help60.txt" \
+  || gagal "help tidak ada contoh --depth=50"
+grep -q "invalid_depth" "$TMP/help60.txt" \
+  || gagal "help tidak menyebut invalid_depth"
+[ "$("$BIN" --version)" = "hiji 0.47.0" ] || gagal "version bukan hiji 0.47.0"
+[ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo depth A berubah sesudah tes depth"
+[ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo depth B berubah sesudah tes depth"
 
 echo "SEMUA TES LULUS"

@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.46.0](https://img.shields.io/badge/version-0.46.0-blueviolet)
+![Version: 0.47.0](https://img.shields.io/badge/version-0.47.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1339,6 +1339,79 @@ as usual, leaving no orphan reflog behind. Verify a result
 with a reflog message without the flag, as usual; `--verify`
 does not check the reflog.
 
+## Limit remote history depth
+
+Pass `--depth <n>` to limit how much history is fetched from
+remote sources, like `git clone --depth`. The equals form works
+too, and the flag may be given once only. `--depth 50` fetches
+the newest 50 levels of history from each remote source head:
+
+```bash
+hiji https://example.com/repo-a.git https://example.com/repo-b.git --output ./merged --depth 50 --json
+hiji https://example.com/repo-a.git ./repo-b ./merged --depth=50
+hiji https://example.com/repo-a.git https://example.com/repo-b.git ./merged --depth 50 --dry-run
+```
+
+This is for runs that do not need the full history, such as a CI
+job that only builds or checks the merged tree. Be clear about
+what it means: the result of a depth-limited remote fetch is a
+shallow repository and is **not** a complete history. Commits
+older than the limit are not fetched and are simply not in the
+merged repository, so `git log` stops at the shallow boundary.
+No size or percentage saving is promised; how much is skipped
+depends on the sources. A server may also refuse a push that
+would publish the shallow boundary, so deepen the result from
+the sources before publishing it as full history.
+
+Only remote sources are limited. A local source is fetched in
+full, is not cut, and is not turned shallow; hiji warns on
+stderr that `--depth` does not apply to it, so a mixed merge of
+one local and one remote source keeps the local history whole
+and limits only the remote one. If a remote or protocol cannot
+serve a shallow fetch, the merge fails clearly with the fetch
+error and never silently falls back to fetching the full
+history. When the limit is larger than a remote history, or
+every source is local, nothing is actually cut and the result
+is not shallow; the summary says so instead of claiming a
+truncation that did not happen.
+
+When the limit was actually applied to a remote fetch, the
+merge commit records a `Hiji-Depth: <n>` trailer next to the
+`Hiji-Source:` trailers. `--verify` reads that trailer and
+reports the result honestly as shallow (`dangkal, depth <n>,
+bukan riwayat utuh` — shallow, not complete history), per
+source and in the headline, instead of claiming complete
+history; the checks that still apply — merge-commit parents,
+reachable fetched history, folder trees, moved sources, and
+`git fsck --full` — run as usual, including under `--strict`.
+A shallow output without a `Hiji-Depth:` trailer still fails
+verification with `output_shallow`, exactly as before.
+Verification itself never deepens the result: the fetched
+history stays as shallow as it was merged.
+
+In `--json` output the dry-run plan, the merge result, and the
+verify result always carry a top-level `depth` field: the
+positive integer when `--depth` was given (or, for verify, the
+recorded trailer value), or `null` without the flag. Verify
+JSON also marks each source with a `shallow` boolean (`null`
+when the source could not be resolved). Without the flag the
+behaviour is exactly as before, except that this `depth:null`
+field is added to merge, dry-run, and verify JSON. The dry-run
+text summary names the planned limit and says the planned
+result is shallow, without writing anything. A missing,
+non-numeric, zero, negative, fractional, or overflowing value
+(the accepted range is 1 to 2147483647), repeating the flag,
+and combining it with `--verify` fail with failure code
+`invalid_depth` before anything is checked or written, and a
+failure mid-merge cleans the half-made output up as usual.
+Verify a depth result without the flag, as usual. Hiji has no
+`--unshallow` flag, and combining `--depth` with `--unshallow`
+is refused with `invalid_depth` because the two intents
+contradict each other: to merge full history, deepen a shallow
+source in the source repository first (`git fetch --unshallow`
+there, see "If a source is a shallow clone" below), then merge
+without `--depth`.
+
 ## Quiet output
 
 Pass `--quiet` (or `-q`) to suppress the human success summary,
@@ -1580,7 +1653,11 @@ that moved on after the merge is reported as moved instead of
 failing the check, and a trailer pointing at an object that is not
 in the output fails. Merges made before trailers existed are
 checked against the current source heads, as before. A shallow
-output repository fails verification, because its history is cut.
+output repository fails verification, because its history is
+cut — unless the merge commit carries a `Hiji-Depth:` trailer
+from a `--depth` merge, in which case verify reports the
+result honestly as shallow instead of claiming complete
+history (see "Limit remote history depth" above).
 
 ## Features
 
@@ -1610,6 +1687,7 @@ output repository fails verification, because its history is cut.
 - Notes can be attached to the merge commit with repeatable `--note <text>` (also `--note=<text>`): every note is one line and becomes its own paragraph, in flag order, in a single git note at `refs/notes/commits`, attached after the merge commit and before any tag without changing the commit, message, or trailers, readable with `git notes --ref refs/notes/commits show HEAD`, including with `--bare`, `--separate-git-dir`, `--no-checkout`, `--shared`, `--ref-format`, and `--template`. Exact duplicates collapse to one paragraph (first occurrence kept) and the limits count after that collapse: at most 16 notes, each at most 2000 characters, 8000 in total; empty or whitespace-only notes, control characters including newline and tab, and a note starting with `Hiji-Source:` are refused with `invalid_note`, as is combining `--note` with `--verify`, a mid-merge git notes failure is `note_failed` with the half-made output cleaned up, and a result with notes is verified without the flag.
 - The merged repository's reference storage can be chosen with `--ref-format=<files|reftable>` (equals form only, once only), passed to `git init --ref-format=<value>` exactly as given, including with `--bare`, `--separate-git-dir`, `--no-checkout`, `--shared`, `--template`, `--description`, `--config`, `--remote`, and `--tag`, with the explicit flag winning over template files and `--config` entries. Reftable needs a recent enough git: when the local git cannot create the requested format the merge fails with `ref_format_failed` and the half-made output is cleaned up instead of silently falling back to `files`, and older git tools may not be able to read a reftable result. Repeating it, the bare or separate-word form, any other value, or combining it with `--verify` is refused with `invalid_ref_format`, and a reftable result is verified without the flag.
 - The merge commit reflog entry on the output branch and `HEAD` can carry a custom message with `--reflog-message <text>` (also `--reflog-message=<text>`, once only), the manual-git equivalent of `GIT_REFLOG_ACTION` for the merge, readable with `git reflog show --format=%gs`; one line, at most 1024 characters after trimming, trimmed text stored and shown, empty or control-character text (including newline, carriage return, and tab) refused with `invalid_reflog_message`, as are repeating it and combining it with `--verify`. The explicit flag wins over an environment `GIT_REFLOG_ACTION`, only the merge commit entry gets the message (tag and notes reflogs do not), `--bare` still creates the branch and `HEAD` entries with it without persisting `core.logAllRefUpdates`, `--separate-git-dir` keeps the reflog in the separate git directory, `--tag` and `--note` still work, and without the flag behaviour is unchanged except merge and dry-run JSON gain `reflog_message:null`; `--verify` does not check the reflog.
+- Remote history can be limited with `--depth <n>` (also `--depth=<n>`, once only, 1 to 2147483647), like `git clone --depth`: `--depth 50` fetches the newest 50 levels of history from each remote source head, for runs such as CI that do not need the full history. Only remote sources are limited; a local source is fetched in full, is not cut or turned shallow, and hiji warns on stderr that the flag does not apply to it. The result is shallow and is not a complete history — older commits are simply absent, and no size or percentage saving is promised — and a remote or protocol that cannot serve a shallow fetch fails clearly instead of silently falling back to a full fetch. When the limit was actually applied to a remote fetch, the merge commit records a `Hiji-Depth: <n>` trailer and `--verify` reports the result honestly as shallow per source and in the headline, while a shallow output without that trailer still fails with `output_shallow`; verification never deepens the result. Merge, dry-run, and verify JSON always carry a top-level `depth` field (the positive integer, or `null` without the flag), and verify JSON marks each source `shallow`. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with `--verify` or `--unshallow` (hiji has no `--unshallow` flag) are refused with `invalid_depth` before anything is written, and a depth result is verified without the flag.
 
 ## If a source is a shallow clone
 
@@ -1652,7 +1730,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--reflog-message <text>` to set the reflog message of the merge commit entry; see "Set the reflog message of the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above. Add `--color[=<always|auto|never>]` to colour the human output labels; see "Colour output" above. Add `--progress` or `--no-progress` to show or hide plain stage progress lines on stderr; see "Progress output" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--reflog-message <text>` to set the reflog message of the merge commit entry; see "Set the reflog message of the merge commit" above. Add `--depth <n>` to limit how much history is fetched from remote sources; see "Limit remote history depth" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above. Add `--color[=<always|auto|never>]` to colour the human output labels; see "Colour output" above. Add `--progress` or `--no-progress` to show or hide plain stage progress lines on stderr; see "Progress output" above.
 
 Example:
 
