@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.3](https://img.shields.io/badge/version-0.55.3-blueviolet)
+![Version: 0.55.4](https://img.shields.io/badge/version-0.55.4-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1973,15 +1973,16 @@ per-source status), and `failures` with stable machine-readable
 codes such as `folder_missing`, `history_unreachable`,
 `merge_commit_not_found`, `fsck_failed`, `output_shallow`,
 `trailer_unknown_object`, and `source_unavailable`. Verify JSON
-also always carries `lfs_pointers` (`count`, up to 20 `paths` in
+also always carries `lfs_pointers` (`count`, up to 100 `paths` in
 sorted order, `pointers` with each `path`, `oid`, `size`, and
 `verification: "not_verified"`, `truncated`, and `scan_complete`)
 and `invalid_lfs_pointers` for files with the exact Git LFS
 pointer header but a broken `oid` or `size`, which fail verify
 with code `invalid_lfs_pointer` with or without `--strict`. Verify
-JSON also always carries `submodules`, an array with one entry
-per submodule gitlink in the merged tree (`path`, the `commit`
-the gitlink points at, and `verification: "not_verified"`),
+JSON also always carries `submodules`, an array with up to 100
+entries for submodule gitlinks in the merged tree (`path`, the
+`commit` the gitlink points at, and
+`verification: "not_verified"`),
 sorted by path and empty (`[]`) when there are none; it is
 separate from `lfs_pointers`, and a gitlink is reported whether
 or not a `.gitmodules` file describes it. Verify JSON also
@@ -2000,6 +2001,24 @@ outside the tree, and the raw target itself is never shown,
 so a local target path does not leak into the report. The
 human text form shows only aggregate counts per
 `target_kind`, with no raw targets, hashes, or entry list.
+Each of these lists — `lfs_pointers`, `invalid_lfs_pointers`,
+`submodules`, and `symlinks` — shows at most the first 100
+entries in sorted path order, per category, so one large
+category does not hide another. The full total is always
+reported separately: JSON carries `lfs_pointers_total`,
+`invalid_lfs_pointers_total`, `submodules_total`, and
+`symlinks_total`, each with a matching `*_truncated` boolean
+that is `true` only when the total exceeds the 100 shown
+(exactly 100 entries is not truncated, and an empty category
+reports total `0` with `*_truncated: false`). The text form
+carries a summary line per non-empty category with the total,
+how many are shown, and how many were left out of the list.
+The limit only bounds the report: `--strict` failures and
+`invalid_lfs_pointer` failures still come from the full scan,
+even when the entries behind them fall beyond the 100 shown,
+and an incomplete scan is reported separately from truncation.
+Bundle verify applies the same limit, totals, and summary
+lines as folder verify for the same tree.
 `target_sha256` is only a marker for comparing whether two
 reports point at the same target string; it is not proof
 the target exists, can be read, or is safe, and it is not a
@@ -2175,7 +2194,9 @@ The tests check the contents of the folders, that every history is carried over,
   `--verify --bundle` detect and report submodule entries
   (gitlinks, tree entries with mode `160000`) in the merged tree,
   in both text and JSON output (the `submodules` array, always
-  present and empty when there are none), including gitlinks with
+  present, empty when there are none, and showing at most 100
+  entries with `submodules_total` and `submodules_truncated`
+  reporting the full count), including gitlinks with
   no matching `.gitmodules` entry; neither fetches nor checks the
   submodule contents behind those entries, and the commit a
   gitlink points at is not expected to exist in the merged
@@ -2226,7 +2247,9 @@ The tests check the contents of the folders, that every history is carried over,
   ```
 
   The `symlinks` array is always present and empty when
-  there are none, entries are sorted by path, and
+  there are none, shows at most 100 entries sorted by path
+  with `symlinks_total` and `symlinks_truncated` reporting
+  the full count, and
   `target_sha256` is `null` when the target blob cannot be
   read. The hash is only a marker for comparing whether
   two reports point at the same target string; it is not
