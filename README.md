@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.39.0](https://img.shields.io/badge/version-0.39.0-blueviolet)
+![Version: 0.40.0](https://img.shields.io/badge/version-0.40.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -89,7 +89,7 @@ hiji ./repo-a ./repo-b ./merged --message-file merge-message.txt --json
 The file must be UTF-8 text of at most 64 KiB; CRLF line endings are
 normalized and surrounding blank lines are trimmed, then the same
 rules as `--message` apply. `--message-file` cannot be combined with
-`--message` or `--verify`, and `-` (stdin) is not supported; a missing
+`--message`, `--edit`, or `--verify`, and `-` (stdin) is not supported; a missing
 file, a folder, invalid UTF-8, or an empty file is refused before
 anything is written (failure code `invalid_message_file` with
 `--json`), unless `--allow-empty-message` permits the empty file as
@@ -136,6 +136,73 @@ nor `--message-file` was given, and the text itself when non-empty.
 not with `--verify`; verifying an empty-message result works as usual
 without the flag, as long as the trailers, folders, merge commit, and
 object integrity check out.
+
+## Edit the merge message in an editor
+
+Pass `--edit` (or `-e`) to open an editor for the merge commit
+message, like `git commit --edit`:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --edit
+hiji ./repo-a ./repo-b --output ./merged --message "Merge for the release" --edit --json
+hiji --verify ./merged ./repo-a ./repo-b --json
+```
+
+The editor is chosen like git: `GIT_EDITOR`, then `core.editor` from
+git config (read from the caller's directory, as git does), then
+`VISUAL`, then `EDITOR`, then `vi` — `notepad` on Windows. Empty or
+whitespace-only values are skipped to the next choice. The command
+runs through a shell with the message file appended, so an editor
+with arguments such as `code --wait` works as written; it is not
+split naively on spaces. A `--config core.editor=...` entry in the
+same run does not choose the editor: that config is written into the
+merged repository after the merge, as usual.
+
+The editor starts with the `--message` text when given, otherwise the
+default merge message, followed by `#` instruction lines. Lines
+starting with `#` are removed from the final message; a `#` in the
+middle of a line is kept. The one exception is
+`--cleanup=verbatim`, which keeps the edited text exactly as
+written, instruction lines included, so delete them yourself there.
+`--message` is only a draft when combined with `--edit`: it may even
+be empty, to be filled in in the editor. Leaving the editor
+unchanged and exiting successfully uses the starting message.
+
+The edited message is validated exactly like `--message`: an empty
+or whitespace-only result is refused with failure code
+`invalid_message` unless `--allow-empty-message` permits it (the
+commit then holds only the automatic blocks and trailers, as
+described above), and a fake `Hiji-Source:` line or control
+characters other than newline and tab are refused with
+`invalid_message` too — a copied trailer line is never silently
+dropped, because the real trailers are hiji's own record. The result
+must be UTF-8 text; CRLF line endings from the editor are normalized
+to LF, and unicode, emoji, and long lines are fine. `--cleanup`
+applies after the edit, as with any other message, and the automatic
+blocks and trailers are appended after the edited message as usual:
+the source list or the `Hiji-Log:` block, custom `--trailer` lines,
+`Co-authored-by:`, `Signed-off-by:`, and the `Hiji-Source:` trailers.
+
+The editor opens after every validation and the output-folder check
+have passed, but before the output folder is created and before any
+source is touched. An editor that cannot be started, exits non-zero,
+deletes its message file, or leaves non-UTF-8 text fails with
+failure code `edit_failed`: no output folder is created, an existing
+empty output folder stays empty, and the source repositories are
+unchanged, so the run is safe to repeat. The editor runs on the
+terminal, so stdout stays pure JSON with `--json`.
+
+`--dry-run` never opens the editor; it only records the intent. In
+`--json` output the dry-run plan and the merge result both carry an
+`edit` boolean (`false` without the flag). On a dry run `message` is
+the `--message` draft exactly as given, or `null` when no
+`--message` was given. On the merge itself `message` is the final
+edited message — the same field meaning as always, the message body
+before the automatic blocks and trailers — even when editing started
+from the default message. Giving the flag a value (`--edit=true`),
+repeating it, or combining it with `--verify` or `--message-file`
+is refused with failure code `invalid_edit` before anything is
+written. Verifying an edited result works as usual without the flag.
 
 ## Merge commit author
 
@@ -1293,6 +1360,7 @@ output repository fails verification, because its history is cut.
 - The merge commit can carry an `encoding` header via `--encoding <name>` (known encoding names only, stored exactly as given, explicit `utf-8` included).
 - The merge commit message can be cleaned up with `--cleanup <mode>` (`default`, `strip`, `whitespace`, `verbatim`, or `scissors`, spelled exactly in lower case); appended trailers are never removed.
 - An empty merge commit message can be allowed with `--allow-empty-message` (once only, no value): an empty or whitespace-only `--message` or `--message-file`, and a message that becomes empty after `--cleanup`, are accepted and the commit then holds only the automatic blocks and trailers (the `Hiji-Log:` block with `--log`, custom trailers, `Co-authored-by:`, `Signed-off-by:`, and `Hiji-Source:`; the plain source list is not added), while without `--message`/`--message-file` the default message is used exactly as before. A fake `Hiji-Source:` line and control characters are still refused with `invalid_message`, a missing or unreadable `--message-file` keeps `invalid_message_file`, and a valued, repeated, or `--verify` combination is refused with `invalid_allow_empty_message` before anything is written; an empty-message result is verified without the flag.
+- The merge commit message can be edited in an editor with `--edit` (or `-e`, once only, no value), like `git commit --edit`: the editor is chosen like git (`GIT_EDITOR`, then `core.editor`, then `VISUAL`, then `EDITOR`, then `vi`, or `notepad` on Windows; empty values skipped) and runs through a shell so commands with arguments such as `code --wait` work, starting from the `--message` draft (which may be empty) or the default message plus `#` instruction lines that are removed from the final message except under `--cleanup=verbatim`. The edited message is validated exactly like `--message` (empty refused unless `--allow-empty-message`, a fake `Hiji-Source:` line refused with `invalid_message`, CRLF normalized), `--cleanup` applies after the edit, and the automatic blocks and trailers are appended after it as usual. The editor opens before the output folder is created, so an editor failure is `edit_failed` with no half-made output and unchanged sources, and stdout stays pure JSON; `--dry-run` never opens the editor and only records `edit:true` with the draft `message`, while the merge result reports the final edited `message`. A valued, repeated, `--verify`, or `--message-file` combination is refused with `invalid_edit` before anything is written, and an edited result is verified without the flag.
 - The merge commit message can carry a `Hiji-Log:` summary of the newest commits per source with `--log` or `--log=<n>` (20 by default, 1 to 100); an empty source is recorded as `empty` instead of failing.
 - Local config entries can be set in the merged repository with repeatable `--config key=value` (at most 32, written after the merge commit so explicit flags still win); keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused with `invalid_config`.
 - Extra named remotes can be recorded in the merged repository with repeatable `--remote <name=url>` (also `--remote=<name=url>`), config only and without fetching or pushing; duplicate names (case-insensitive, including `--remote origin=...` together with `--origin`) are refused with `duplicate_remote`, and bare paths, unsupported schemes, embedded credentials, and token/password query parameters are refused with `invalid_remote` before anything is written.
@@ -1344,7 +1412,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above.
 
 Example:
 

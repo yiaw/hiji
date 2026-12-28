@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.39.0" ] || gagal "version bukan hiji 0.39.0"
+[ "$("$BIN" --version)" = "hiji 0.40.0" ] || gagal "version bukan hiji 0.40.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -3606,5 +3606,401 @@ kosong_tetap52 invalid_message_file \
   || gagal "repo A berubah sesudah tes allow-empty-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo B berubah sesudah tes allow-empty-message"
+
+# 53. --edit/-e: editor pesan commit gabungan seperti
+# git commit --edit. Editor dipilih GIT_EDITOR,
+# core.editor, VISUAL, EDITOR, vi/notepad, lewat shell
+# (argumen seperti --wait jalan), isi awal --message
+# atau pesan bawaan plus komentar # yang dibuang
+# kecuali verbatim, hasil divalidasi persis --message
+# (kosong invalid_message kecuali allow-empty, trailer
+# palsu invalid_message), cleanup sesudah edit, blok
+# otomatis/trailer sesudahnya, dry-run tidak membuka
+# editor, JSON edit sejajar, bentuk salah invalid_edit,
+# editor gagal edit_failed tanpa output.
+grep -q -- "--edit" "$TMP/help.txt" \
+  || gagal "help tidak menyebut --edit"
+# editor palsu: ubah pesan + berisik di stdout (stdout
+# hiji harus tetap JSON murni), salin isi awal ke
+# marker, gagal, hapus berkas, kosongkan, trailer
+# palsu, CRLF, dan tulis isi dari env ISI53
+cat > "$TMP/editor53-ubah.sh" <<'EOF'
+#!/bin/sh
+for f; do :; done
+printf 'Pesan hasil edit # tetap\n\nBadan edit.\n# komentar user\n' > "$f"
+echo "EDITOR STDOUT NOISE"
+EOF
+cat > "$TMP/editor53-salin.sh" <<'EOF'
+#!/bin/sh
+for f; do :; done
+cp "$f" "${MARKER53:?}"
+EOF
+cat > "$TMP/editor53-gagal.sh" <<'EOF'
+#!/bin/sh
+touch "${MARKER53:?}"
+exit 3
+EOF
+cat > "$TMP/editor53-hapus.sh" <<'EOF'
+#!/bin/sh
+for f; do :; done
+rm "$f"
+EOF
+cat > "$TMP/editor53-kosong.sh" <<'EOF'
+#!/bin/sh
+for f; do :; done
+: > "$f"
+EOF
+cat > "$TMP/editor53-palsu.sh" <<'EOF'
+#!/bin/sh
+for f; do :; done
+printf 'judul\n\nHiji-Source: repo-a main abc1234\n' > "$f"
+EOF
+cat > "$TMP/editor53-crlf.sh" <<'EOF'
+#!/bin/sh
+for f; do :; done
+printf 'Judul CRLF\r\n\r\nBadan CRLF\r\n' > "$f"
+EOF
+cat > "$TMP/editor53-tulis.sh" <<'EOF'
+#!/bin/sh
+for f; do :; done
+printf '%s' "${ISI53:-}" > "$f"
+EOF
+cat > "$TMP/editor53-nonutf8.sh" <<'EOF'
+#!/bin/sh
+for f; do :; done
+printf '\377\376\n' > "$f"
+EOF
+chmod +x "$TMP"/editor53-*.sh
+# contoh README apa adanya (editor true = tidak diubah),
+# tiap bentuk dari keadaan bersih
+mkdir -p "$TMP/contoh53"
+cp -r "$TMP/repo-a" "$TMP/repo-b" "$TMP/contoh53/"
+cd "$TMP/contoh53"
+GIT_EDITOR=true "$BIN" ./repo-a ./repo-b ./merged --edit \
+  > "$TMP/out53contoh1.txt" || gagal "contoh README --edit harusnya lolos"
+git -C ./merged log -1 --format=%s | grep -q '^Hiji: gabung repo repo-a dan repo-b$' \
+  || gagal "contoh README editor tidak diubah subjek bawaan berubah"
+grep -q -- "--edit" "$TMP/out53contoh1.txt" \
+  || gagal "ringkasan gabung tidak menyebut --edit"
+rm -rf ./merged
+GIT_EDITOR=true "$BIN" ./repo-a ./repo-b --output ./merged \
+  --message "Merge for the release" --edit --json \
+  > "$TMP/out53contoh2.json" || gagal "contoh README --message --edit --json harusnya lolos"
+python3 - "$TMP/out53contoh2.json" <<'PYEOF' || gagal "json contoh README --edit salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["edit"] is True
+assert d["message"] == "Merge for the release"
+PYEOF
+"$BIN" --verify ./merged ./repo-a ./repo-b --json \
+  > "$TMP/out53contohv.json" || gagal "contoh README verify hasil edit harusnya lolos"
+grep -q '"ok":true' "$TMP/out53contohv.json" \
+  || gagal "verify contoh README json bukan ok"
+cd "$TMP"
+# gabung utama: editor berargumen lewat shell mengubah
+# pesan, komentar # dibuang, # tengah baris sah, blok
+# --log/trailer/co-author/signoff/Hiji-Source sesudahnya,
+# stdout JSON murni walau editor berisik
+GIT_EDITOR="$TMP/editor53-ubah.sh --wait" "$BIN" \
+  "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53" \
+  --edit --message "draf awal" --log=1 \
+  --trailer "Rilis=0.40.0" \
+  --co-author "Sinta <sinta@example.com>" \
+  --signoff="Tes <tes@contoh.id>" --json \
+  > "$TMP/out53.json" 2> "$TMP/err53.txt" \
+  || gagal "gabung --edit editor palsu harusnya lolos"
+python3 - "$TMP/out53.json" <<'PYEOF' || gagal "json gabung --edit salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["edit"] is True
+assert d["message"] == "Pesan hasil edit # tetap\n\nBadan edit.", d["message"]
+assert d["message_file"] is None and d["allow_empty_message"] is False
+PYEOF
+grep -q "EDITOR STDOUT NOISE" "$TMP/out53.json" \
+  && gagal "stdout editor mencemari JSON hiji"
+git -C "$TMP/hasil-edit53" log -1 --format=%B > "$TMP/pesan53.txt"
+head -n 1 "$TMP/pesan53.txt" | grep -qx 'Pesan hasil edit # tetap' \
+  || gagal "subjek hasil edit salah"
+grep -q '^Badan edit\.$' "$TMP/pesan53.txt" \
+  || gagal "badan hasil edit hilang"
+grep -q '# komentar user' "$TMP/pesan53.txt" \
+  && gagal "komentar # hasil edit ikut masuk commit"
+grep -q '^Hiji-Log:$' "$TMP/pesan53.txt" \
+  || gagal "blok Hiji-Log hilang sesudah edit"
+grep -q '^Rilis: 0.40.0$' "$TMP/pesan53.txt" \
+  || gagal "trailer kustom hilang sesudah edit"
+grep -q '^Co-authored-by: Sinta <sinta@example.com>$' "$TMP/pesan53.txt" \
+  || gagal "co-author hilang sesudah edit"
+grep -q '^Signed-off-by: Tes <tes@contoh.id>$' "$TMP/pesan53.txt" \
+  || gagal "signoff hilang sesudah edit"
+grep -q '^Hiji-Source: repo-a main ' "$TMP/pesan53.txt" \
+  || gagal "trailer Hiji-Source hilang sesudah edit"
+"$BIN" --verify "$TMP/hasil-edit53" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify hasil edit harusnya lolos"
+# bentuk pendek -e
+GIT_EDITOR="$TMP/editor53-ubah.sh" "$BIN" \
+  "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-pendek" -e \
+  > "$TMP/out53pendek.txt" || gagal "gabung -e harusnya lolos"
+git -C "$TMP/hasil-edit53-pendek" log -1 --format=%s \
+  | grep -qx 'Pesan hasil edit # tetap' \
+  || gagal "subjek hasil -e salah"
+# isi awal dari --message dan dari pesan bawaan,
+# editor tidak mengubah = pesan awal dipakai
+MARKER53="$TMP/awal53-draf.txt" GIT_EDITOR="$TMP/editor53-salin.sh" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-draf" \
+  --edit --message "draf dari message" --json \
+  > "$TMP/out53draf.json" || gagal "gabung --edit isi awal draf harusnya lolos"
+head -n 1 "$TMP/awal53-draf.txt" | grep -qx 'draf dari message' \
+  || gagal "isi awal editor bukan --message"
+grep -q '^# Edit the merge commit message' "$TMP/awal53-draf.txt" \
+  || gagal "isi awal editor tanpa komentar petunjuk"
+git -C "$TMP/hasil-edit53-draf" log -1 --format=%s \
+  | grep -qx 'draf dari message' \
+  || gagal "editor tidak mengubah pesan awal tidak dipakai"
+grep -q '# Edit the merge' "$TMP/out53draf.json" \
+  && gagal "komentar petunjuk masuk JSON message"
+MARKER53="$TMP/awal53-bawaan.txt" GIT_EDITOR="$TMP/editor53-salin.sh" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-bawaan" \
+  --edit --json > "$TMP/out53bawaan.json" \
+  || gagal "gabung --edit pesan bawaan harusnya lolos"
+head -n 1 "$TMP/awal53-bawaan.txt" \
+  | grep -qx 'Hiji: gabung repo repo-a dan repo-b' \
+  || gagal "isi awal editor bukan pesan bawaan"
+python3 - "$TMP/out53bawaan.json" <<'PYEOF' || gagal "json edit pesan bawaan salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["edit"] is True
+assert d["message"] == "Hiji: gabung repo repo-a dan repo-b", d["message"]
+PYEOF
+# draf --message kosong diisi di editor
+GIT_EDITOR="$TMP/editor53-ubah.sh" "$BIN" \
+  "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-kosongdraf" \
+  --edit --message "" > /dev/null \
+  || gagal "draf kosong diisi editor harusnya lolos"
+git -C "$TMP/hasil-edit53-kosongdraf" log -1 --format=%s \
+  | grep -qx 'Pesan hasil edit # tetap' \
+  || gagal "draf kosong hasil edit salah"
+# CRLF dari editor dinormalkan LF
+GIT_EDITOR="$TMP/editor53-crlf.sh" "$BIN" \
+  "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-crlf" --edit \
+  > /dev/null || gagal "gabung --edit CRLF harusnya lolos"
+git -C "$TMP/hasil-edit53-crlf" log -1 --format=%B > "$TMP/pesan53crlf.txt"
+grep -q "$(printf '\r')" "$TMP/pesan53crlf.txt" \
+  && gagal "CRLF hasil edit tidak dinormalkan"
+head -n 1 "$TMP/pesan53crlf.txt" | grep -qx 'Judul CRLF' \
+  || gagal "subjek CRLF hasil edit salah"
+# cleanup sesudah edit: verbatim mempertahankan
+# komentar, whitespace merapikan dan komentar petunjuk
+# tetap dibuang, scissors memotong bawah garis
+ISI53="$(printf 'judul verbatim\n# komentar verbatim\n')" \
+  GIT_EDITOR="$TMP/editor53-tulis.sh" "$BIN" \
+  "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-verbatim" \
+  --edit --cleanup verbatim > /dev/null \
+  || gagal "gabung --edit verbatim harusnya lolos"
+git -C "$TMP/hasil-edit53-verbatim" log -1 --format=%B \
+  | grep -qx '# komentar verbatim' \
+  || gagal "verbatim hasil edit tidak mempertahankan komentar"
+ISI53="$(printf 'judul whitespace   \n\n\n# komentar\nisi   \n')" \
+  GIT_EDITOR="$TMP/editor53-tulis.sh" "$BIN" \
+  "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-whitespace" \
+  --edit --cleanup whitespace --json \
+  > "$TMP/out53whitespace.json" \
+  || gagal "gabung --edit whitespace harusnya lolos"
+python3 - "$TMP/out53whitespace.json" <<'PYEOF' || gagal "json edit whitespace salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["edit"] is True and d["cleanup"] == "whitespace"
+assert d["message"] == "judul whitespace\n\nisi\n", repr(d["message"])
+PYEOF
+ISI53="$(printf 'judul scissors\n# ------------------------ >8 ------------------------\nisi bawah\n')" \
+  GIT_EDITOR="$TMP/editor53-tulis.sh" "$BIN" \
+  "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-scissors" \
+  --edit --cleanup scissors > /dev/null \
+  || gagal "gabung --edit scissors harusnya lolos"
+git -C "$TMP/hasil-edit53-scissors" log -1 --format=%B > "$TMP/pesan53scissors.txt"
+grep -q 'isi bawah' "$TMP/pesan53scissors.txt" \
+  && gagal "scissors hasil edit isi bawah ikut masuk"
+head -n 1 "$TMP/pesan53scissors.txt" | grep -qx 'judul scissors' \
+  || gagal "subjek scissors hasil edit salah"
+# pilihan editor: GIT_EDITOR > core.editor > VISUAL >
+# EDITOR, config global diisolasi
+for nama53 in git core visual editor; do
+  cat > "$TMP/editor53-pilih-$nama53.sh" <<EOF
+#!/bin/sh
+for f; do :; done
+printf 'editor terpilih $nama53\n' > "\$f"
+EOF
+  chmod +x "$TMP/editor53-pilih-$nama53.sh"
+done
+git config --file "$TMP/gitconfig53" core.editor "$TMP/editor53-pilih-core.sh"
+: > "$TMP/gitconfig53-kosong"
+GIT_CONFIG_GLOBAL="$TMP/gitconfig53" GIT_CONFIG_SYSTEM=/dev/null \
+  GIT_EDITOR="$TMP/editor53-pilih-git.sh" \
+  VISUAL="$TMP/editor53-pilih-visual.sh" \
+  EDITOR="$TMP/editor53-pilih-editor.sh" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-pilih-git" \
+  --edit > /dev/null || gagal "pilihan GIT_EDITOR harusnya lolos"
+git -C "$TMP/hasil-edit53-pilih-git" log -1 --format=%s \
+  | grep -qx 'editor terpilih git' || gagal "GIT_EDITOR tidak menang"
+env -u GIT_EDITOR GIT_CONFIG_GLOBAL="$TMP/gitconfig53" \
+  GIT_CONFIG_SYSTEM=/dev/null \
+  VISUAL="$TMP/editor53-pilih-visual.sh" \
+  EDITOR="$TMP/editor53-pilih-editor.sh" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-pilih-core" \
+  --edit > /dev/null || gagal "pilihan core.editor harusnya lolos"
+git -C "$TMP/hasil-edit53-pilih-core" log -1 --format=%s \
+  | grep -qx 'editor terpilih core' || gagal "core.editor tidak menang atas VISUAL"
+env -u GIT_EDITOR GIT_CONFIG_GLOBAL="$TMP/gitconfig53-kosong" \
+  GIT_CONFIG_SYSTEM=/dev/null \
+  VISUAL="$TMP/editor53-pilih-visual.sh" \
+  EDITOR="$TMP/editor53-pilih-editor.sh" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-pilih-visual" \
+  --edit > /dev/null || gagal "pilihan VISUAL harusnya lolos"
+git -C "$TMP/hasil-edit53-pilih-visual" log -1 --format=%s \
+  | grep -qx 'editor terpilih visual' || gagal "VISUAL tidak menang atas EDITOR"
+env -u GIT_EDITOR -u VISUAL GIT_CONFIG_GLOBAL="$TMP/gitconfig53-kosong" \
+  GIT_CONFIG_SYSTEM=/dev/null \
+  EDITOR="$TMP/editor53-pilih-editor.sh" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-pilih-editor" \
+  --edit > /dev/null || gagal "pilihan EDITOR harusnya lolos"
+git -C "$TMP/hasil-edit53-pilih-editor" log -1 --format=%s \
+  | grep -qx 'editor terpilih editor' || gagal "EDITOR tidak kepakai"
+# dry-run tidak membuka editor: editor yang akan gagal
+# dan menandai marker tidak dipanggil, niat tercatat
+rm -f "$TMP/marker53-dry.txt"
+MARKER53="$TMP/marker53-dry.txt" GIT_EDITOR="$TMP/editor53-gagal.sh" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-dry" \
+  --edit --message "draf dry" --dry-run --json \
+  > "$TMP/out53dry.json" || gagal "dry-run --edit harusnya lolos"
+[ ! -e "$TMP/marker53-dry.txt" ] || gagal "dry-run membuka editor"
+[ ! -e "$TMP/hasil-edit53-dry" ] || gagal "dry-run --edit menulis output"
+python3 - "$TMP/out53dry.json" <<'PYEOF' || gagal "json dry-run --edit salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True and d["edit"] is True
+assert d["message"] == "draf dry"
+PYEOF
+MARKER53="$TMP/marker53-dry.txt" GIT_EDITOR="$TMP/editor53-gagal.sh" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-dry" \
+  --edit --dry-run --json > "$TMP/out53dry2.json" \
+  || gagal "dry-run --edit tanpa message harusnya lolos"
+python3 - "$TMP/out53dry2.json" <<'PYEOF' || gagal "json dry-run --edit tanpa message salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["edit"] is True and d["message"] is None
+PYEOF
+[ ! -e "$TMP/marker53-dry.txt" ] || gagal "dry-run tanpa message membuka editor"
+GIT_EDITOR="$TMP/editor53-gagal.sh" MARKER53="$TMP/marker53-dry.txt" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-dry" \
+  --edit --dry-run > "$TMP/out53dry.txt" \
+  || gagal "dry-run teks --edit harusnya lolos"
+grep -q "edit: yes" "$TMP/out53dry.txt" \
+  || gagal "dry-run teks tidak menyebut edit"
+# output sudah berisi: editor tidak dibuka sama sekali
+mkdir -p "$TMP/hasil-edit53-penuh" && echo "jangan hilang" > "$TMP/hasil-edit53-penuh/lama.txt"
+rm -f "$TMP/marker53-penuh.txt"
+MARKER53="$TMP/marker53-penuh.txt" GIT_EDITOR="$TMP/editor53-gagal.sh" \
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-penuh" \
+  --edit --json > "$TMP/out53penuh.json" 2>/dev/null \
+  && gagal "output penuh bareng --edit harusnya gagal"
+grep -q '"code":"output_not_empty"' "$TMP/out53penuh.json" \
+  || gagal "output penuh bareng --edit tidak berkode output_not_empty"
+[ ! -e "$TMP/marker53-penuh.txt" ] || gagal "output penuh membuka editor"
+[ "$(cat "$TMP/hasil-edit53-penuh/lama.txt")" = "jangan hilang" ] \
+  || gagal "isi lama output berubah bareng --edit"
+# tanpa flag edit false sejajar dry-run/gabung
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-edit53" \
+  --dry-run --json > "$TMP/out53tanpa-dry.json" \
+  || gagal "dry-run tanpa --edit harusnya lolos"
+grep -q '"edit":false' "$TMP/out53tanpa-dry.json" \
+  || gagal "tanpa flag edit dry-run bukan false"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-tanpa-edit53" \
+  --json > "$TMP/out53tanpa.json" \
+  || gagal "gabung tanpa --edit harusnya lolos"
+grep -q '"edit":false' "$TMP/out53tanpa.json" \
+  || gagal "tanpa flag edit gabung bukan false"
+# hasil edit kosong: ditolak invalid_message tanpa
+# flag kosong, diterima dengan --allow-empty-message
+GIT_EDITOR="$TMP/editor53-kosong.sh" "$BIN" \
+  "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-kosong" \
+  --edit --json > "$TMP/out53kosong.json" 2>/dev/null \
+  && gagal "hasil edit kosong harusnya gagal"
+grep -q '"code":"invalid_message"' "$TMP/out53kosong.json" \
+  || gagal "hasil edit kosong tidak berkode invalid_message"
+[ ! -e "$TMP/hasil-edit53-kosong" ] \
+  || gagal "hasil edit kosong menulis output"
+GIT_EDITOR="$TMP/editor53-kosong.sh" "$BIN" \
+  "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-kosong" \
+  --edit --allow-empty-message --json \
+  > "$TMP/out53kosong-ok.json" \
+  || gagal "hasil edit kosong dengan allow-empty harusnya lolos"
+python3 - "$TMP/out53kosong-ok.json" <<'PYEOF' || gagal "json edit kosong allow salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["edit"] is True and d["allow_empty_message"] is True
+assert d["message"] == ""
+PYEOF
+git -C "$TMP/hasil-edit53-kosong" log -1 --format=%B \
+  | head -n 1 | grep -q '^Hiji-Source: repo-a ' \
+  || gagal "commit edit kosong tidak mulai trailer Hiji-Source"
+"$BIN" --verify "$TMP/hasil-edit53-kosong" "$TMP/repo-a" "$TMP/repo-b" \
+  > /dev/null || gagal "verify hasil edit kosong harusnya lolos"
+# trailer palsu hasil edit ditolak invalid_message,
+# bukan dibuang diam-diam, tanpa output
+GIT_EDITOR="$TMP/editor53-palsu.sh" "$BIN" \
+  "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-palsu" \
+  --edit --json > "$TMP/out53palsu.json" 2>/dev/null \
+  && gagal "trailer palsu hasil edit harusnya gagal"
+grep -q '"code":"invalid_message"' "$TMP/out53palsu.json" \
+  || gagal "trailer palsu hasil edit tidak berkode invalid_message"
+[ ! -e "$TMP/hasil-edit53-palsu" ] \
+  || gagal "trailer palsu hasil edit menulis output"
+# editor gagal/tidak ditemukan/menghapus berkas:
+# edit_failed, output tidak dibuat, sumber utuh
+edit_gagal53() {
+  GIT_EDITOR="$1" MARKER53="$TMP/marker53-gagal.txt" "$BIN" \
+    "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-gagal" \
+    --edit --json > "$TMP/out53gagal.json" 2>/dev/null \
+    && gagal "editor gagal [$1] harusnya gagal"
+  grep -q '"code":"edit_failed"' "$TMP/out53gagal.json" \
+    || gagal "editor gagal [$1] tidak berkode edit_failed"
+  [ ! -e "$TMP/hasil-edit53-gagal" ] \
+    || gagal "editor gagal [$1] meninggalkan output"
+}
+edit_gagal53 "$TMP/editor53-gagal.sh"
+edit_gagal53 "$TMP/tidak-ada-editor53"
+edit_gagal53 "$TMP/editor53-hapus.sh"
+edit_gagal53 "$TMP/editor53-nonutf8.sh"
+# bentuk salah: bernilai/berulang/bareng verify/
+# message-file invalid_edit sebelum menulis
+edit_bentuk53() {
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53-bentuk" \
+    "$@" --json > "$TMP/out53bentuk.json" 2>/dev/null \
+    && gagal "bentuk --edit salah [$*] harusnya gagal"
+  grep -q '"code":"invalid_edit"' "$TMP/out53bentuk.json" \
+    || gagal "bentuk salah [$*] tidak berkode invalid_edit"
+  [ ! -e "$TMP/hasil-edit53-bentuk" ] \
+    || gagal "bentuk salah [$*] menulis output"
+}
+edit_bentuk53 --edit=true
+edit_bentuk53 -etrue
+edit_bentuk53 --edit --edit
+edit_bentuk53 -e --edit
+printf 'pesan berkas\n' > "$TMP/pesan53.txt"
+edit_bentuk53 --edit --message-file "$TMP/pesan53.txt"
+"$BIN" --verify "$TMP/hasil-edit53" "$TMP/repo-a" "$TMP/repo-b" \
+  --edit --json > "$TMP/out53vburuk.json" 2>/dev/null \
+  && gagal "verify bareng --edit harusnya gagal"
+grep -q '"code":"invalid_edit"' "$TMP/out53vburuk.json" \
+  || gagal "verify bareng --edit tidak berkode invalid_edit"
+"$BIN" --verify "$TMP/hasil-edit53-hilang" "$TMP/repo-a" "$TMP/repo-b" \
+  --edit --json > "$TMP/out53vburuk2.json" 2>/dev/null \
+  && gagal "verify output hilang bareng --edit harusnya gagal"
+grep -q '"code":"invalid_edit"' "$TMP/out53vburuk2.json" \
+  || gagal "verify bareng --edit tidak ditolak sebelum memeriksa output"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes edit"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes edit"
 
 echo "SEMUA TES LULUS"

@@ -48,6 +48,44 @@ struct Args {
     allow_empty_message: bool,
     allow_empty_message_dobel: bool,
     allow_empty_message_nilai: bool,
+    /// Buka editor buat pesan commit gabungan
+    /// (--edit/-e, run 28 Des 08.01, tim
+    /// Zeus+Aegir+Ra, core Hephaestus/Ran/Osiris):
+    /// editor dipilih seperti git (GIT_EDITOR,
+    /// core.editor, VISUAL, EDITOR, terakhir vi,
+    /// di Windows notepad), dijalankan lewat shell
+    /// supaya perintah berargumen seperti
+    /// "code --wait" jalan, isi awalnya --message
+    /// bila ada atau pesan bawaan gabungan, plus
+    /// baris komentar petunjuk # yang dibuang dari
+    /// pesan akhir kecuali --cleanup=verbatim.
+    /// Tanpa nilai; --edit=<apa pun> dan -e<apa pun>
+    /// dicatat edit_nilai dan berulang dicatat
+    /// edit_dobel, keduanya ditolak invalid_edit
+    /// di real_main sebelum menulis, sama seperti
+    /// bareng --verify dan --message-file. Berulang
+    /// ditolak mengikuti preseden flag Hiji lain
+    /// (usul Hephaestus idempoten tidak diambil).
+    /// --dry-run tidak membuka editor, cuma
+    /// mencatat niatnya (JSON edit:true). Editor
+    /// dibuka sesudah semua validasi dan cek output
+    /// lolos, sebelum folder output dibuat, jadi
+    /// editor gagal (edit_failed) tidak
+    /// meninggalkan output setengah jadi dan repo
+    /// sumber tidak berubah. Pesan hasil edit
+    /// divalidasi persis --message: kosong ditolak
+    /// kecuali --allow-empty-message, baris palsu
+    /// Hiji-Source: ditolak invalid_message
+    /// (preseden --message, usul Hephaestus membuang
+    /// diam-diam tidak diambil), --cleanup berlaku
+    /// sesudah edit, dan blok otomatis/trailer
+    /// (--log, --trailer, --co-author, --signoff,
+    /// Hiji-Source) ditempel sesudahnya seperti
+    /// biasa. Tanpa flag perilaku lama persis,
+    /// JSON edit:false.
+    edit: bool,
+    edit_dobel: bool,
+    edit_nilai: bool,
     author: Option<String>,
     committer: Option<String>,
     date: Option<String>,
@@ -299,9 +337,10 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--allow-empty-message] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--allow-empty-message] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; not with --verify)
-  -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message or --verify; - for stdin is not supported)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
+  -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - for stdin is not supported)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
+  --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
   --author-date <rfc3339>  Merge commit author date only; wins over --date and GIT_AUTHOR_DATE for the author side (not with --verify)
@@ -344,6 +383,9 @@ fn parse_args() -> Result<Args, String> {
     let mut allow_empty_message = false;
     let mut allow_empty_message_dobel = false;
     let mut allow_empty_message_nilai = false;
+    let mut edit = false;
+    let mut edit_dobel = false;
+    let mut edit_nilai = false;
     let mut author: Option<String> = None;
     let mut committer: Option<String> = None;
     let mut date: Option<String> = None;
@@ -445,6 +487,22 @@ fn parse_args() -> Result<Args, String> {
                 // real_main, bukan error parse polos.
                 allow_empty_message = true;
                 allow_empty_message_nilai = true;
+            }
+            "--edit" | "-e" => {
+                if edit { edit_dobel = true; } else { edit = true; }
+            }
+            s if s.starts_with("--edit=") => {
+                // --edit tanpa nilai; bentuk bernilai
+                // dicatat supaya ditolak invalid_edit
+                // di real_main, bukan error parse polos.
+                edit = true;
+                edit_nilai = true;
+            }
+            s if s.starts_with("-e") && s.len() > 2 => {
+                // -e menempel nilai juga tanpa nilai;
+                // dicatat sama seperti --edit=<apa pun>.
+                edit = true;
+                edit_nilai = true;
             }
             "--author" => {
                 author = Some(it.next().ok_or("waduh, --author butuh bentuk \"Nama <email>\"")?)
@@ -876,6 +934,9 @@ fn parse_args() -> Result<Args, String> {
         allow_empty_message,
         allow_empty_message_dobel,
         allow_empty_message_nilai,
+        edit,
+        edit_dobel,
+        edit_nilai,
         author,
         committer,
         date,
@@ -2041,6 +2102,282 @@ fn baca_message_file(
         validasi_pesan(&isi, izinkan_kosong)
             .map_err(|e| e.replace("--message", "--message-file"))
     }
+}
+
+/// Pilih editor seperti git (kontrak --edit):
+/// GIT_EDITOR, lalu core.editor dari git config,
+/// VISUAL, EDITOR, terakhir vi (Windows: notepad,
+/// karena vi tidak bisa dianggap ada di sana).
+/// Nilai kosong/spasi saja dilewati ke pilihan
+/// berikutnya. Perintah boleh berargumen seperti
+/// "code --wait": dijalankan lewat shell di
+/// perintah_editor, tidak dipecah naif per spasi.
+fn editor_dipilih_dari(
+    git_editor: Option<String>,
+    core_editor: Option<String>,
+    visual: Option<String>,
+    editor: Option<String>,
+    windows: bool,
+) -> String {
+    for calon in [git_editor, core_editor, visual, editor] {
+        if let Some(perintah) = calon {
+            let perintah = perintah.trim();
+            if !perintah.is_empty() {
+                return perintah.to_string();
+            }
+        }
+    }
+    if windows {
+        "notepad".to_string()
+    } else {
+        "vi".to_string()
+    }
+}
+
+/// Editor yang berlaku run ini. core.editor dibaca
+/// lewat git config dari direktori kerja pemanggil
+/// seperti git sendiri; --config core.editor run ini
+/// tidak ikut, config itu baru dipasang di repo
+/// hasil sesudah gabungan jadi.
+fn editor_dipilih() -> String {
+    editor_dipilih_dari(
+        env::var("GIT_EDITOR").ok(),
+        config_git("core.editor"),
+        env::var("VISUAL").ok(),
+        env::var("EDITOR").ok(),
+        cfg!(windows),
+    )
+}
+
+/// Isi awal berkas editor: pesan yang akan dipakai
+/// (--message bila ada, kalau tidak pesan bawaan
+/// gabungan), baris kosong, lalu baris komentar
+/// petunjuk # yang dibuang dari pesan akhir
+/// kecuali --cleanup=verbatim.
+fn isi_awal_editor(pesan: &str) -> String {
+    let mut isi = pesan.to_string();
+    if !isi.is_empty() && !isi.ends_with('\n') {
+        isi.push('\n');
+    }
+    if !isi.ends_with("\n\n") {
+        isi.push('\n');
+    }
+    isi.push_str(
+        "# Edit the merge commit message above.\n\
+         # Lines starting with # are removed from the final message,\n\
+         # except with --cleanup=verbatim, which keeps the text exactly\n\
+         # as written, these lines included.\n\
+         # The source list (or Hiji-Log block) and the trailers,\n\
+         # including Hiji-Source:, are appended automatically after\n\
+         # your message; do not add a Hiji-Source: line yourself.\n",
+    );
+    isi
+}
+
+/// Proses pesan hasil edit jadi pesan efektif:
+/// CRLF dinormalkan LF, baris komentar # dibuang
+/// (kecuali --cleanup=verbatim mempertahankan
+/// persis, baris petunjuk ikut kalau tidak dihapus
+/// sendiri), # di tengah baris isi dipertahankan,
+/// lalu --cleanup berlaku sesudah edit seperti
+/// pesan lain dan validasi persis --message:
+/// kosong/spasi ditolak kecuali
+/// --allow-empty-message, baris palsu
+/// Hiji-Source: dan karakter kontrol ditolak
+/// (preseden --message; usul Hephaestus membuang
+/// trailer palsu diam-diam tidak diambil).
+/// Mode scissors memotong di garis gunting dulu
+/// sebelum komentar dibuang, supaya isi di bawah
+/// garis tidak ikut tersisa.
+fn proses_pesan_edit(
+    mentah: &str,
+    cleanup: Option<&str>,
+    izinkan_kosong: bool,
+) -> Result<String, String> {
+    let mentah = mentah.replace("\r\n", "\n");
+    let tanpa_komentar = |teks: &str| {
+        teks.lines()
+            .filter(|baris| !baris.starts_with('#'))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let ganti_nama = |e: String| e.replace("--message", "pesan hasil --edit");
+    match cleanup {
+        Some("verbatim") => {
+            periksa_pesan(&mentah, true).map_err(ganti_nama)?;
+            let bersih = bersihkan_pesan(&mentah, "verbatim");
+            if bersih.trim().is_empty() {
+                if izinkan_kosong {
+                    Ok(String::new())
+                } else {
+                    Err("waduh, pesan hasil --edit kosong, kasih teks pesan commit-nya atau pakai --allow-empty-message".to_string())
+                }
+            } else {
+                Ok(bersih)
+            }
+        }
+        Some(mode) => {
+            let dasar = if mode == "scissors" {
+                let terpotong: Vec<&str> = mentah
+                    .lines()
+                    .take_while(|baris| *baris != GARIS_GUNTING)
+                    .collect();
+                tanpa_komentar(&terpotong.join("\n"))
+            } else {
+                tanpa_komentar(&mentah)
+            };
+            periksa_pesan(&dasar, true).map_err(ganti_nama)?;
+            let bersih = bersihkan_pesan(&dasar, mode);
+            if bersih.trim().is_empty() {
+                if izinkan_kosong {
+                    Ok(String::new())
+                } else {
+                    Err(format!(
+                        "waduh, pesan hasil --edit jadi kosong sesudah --cleanup {mode}, kasih teks pesan yang tersisa sesudah dibersihkan atau pakai --allow-empty-message"
+                    ))
+                }
+            } else {
+                Ok(bersih)
+            }
+        }
+        None => validasi_pesan(&tanpa_komentar(&mentah), izinkan_kosong).map_err(ganti_nama),
+    }
+}
+
+/// Perintah editor lewat shell seperti git, berkas
+/// pesan ditempel sebagai argumen terakhir, jadi
+/// editor berargumen seperti "code --wait" jalan
+/// apa adanya dan path berkas tidak dipecah spasi.
+#[cfg(not(windows))]
+fn perintah_editor(editor: &str, path: &Path) -> Command {
+    let mut cmd = Command::new("sh");
+    cmd.arg("-c")
+        .arg(format!("{editor} \"$@\""))
+        .arg(editor)
+        .arg(path);
+    cmd
+}
+
+/// Windows: lewat cmd /C, path berkas dikutip;
+/// editor bawaan notepad. Jalur ini tidak bisa
+/// dibuktikan dari VM linux, hanya dirilis apa
+/// adanya seperti biner platform lain.
+#[cfg(windows)]
+fn perintah_editor(editor: &str, path: &Path) -> Command {
+    let mut cmd = Command::new("cmd");
+    cmd.arg("/C")
+        .arg(format!("{editor} \"{}\"", path.display()));
+    cmd
+}
+
+/// Editor jalan di terminal, bukan di stdout hiji,
+/// supaya stdout tetap JSON murni dengan --json:
+/// /dev/tty dipakai buat ketiganya bila ada; tanpa
+/// terminal (skrip/CI) stdin/stderr diwarisi dan
+/// keluaran editor dialihkan ke stderr.
+#[cfg(unix)]
+fn pasang_stdio_editor(cmd: &mut Command) {
+    if let Ok(tty) = fs::OpenOptions::new().read(true).write(true).open("/dev/tty") {
+        if let (Ok(masuk), Ok(keluar)) = (tty.try_clone(), tty.try_clone()) {
+            cmd.stdin(masuk).stdout(keluar).stderr(tty);
+            return;
+        }
+    }
+    cmd.stdin(Stdio::inherit()).stderr(Stdio::inherit());
+    match fs::OpenOptions::new().write(true).open("/dev/stderr") {
+        Ok(stderr) => {
+            cmd.stdout(stderr);
+        }
+        Err(_) => {
+            cmd.stdout(Stdio::inherit());
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn pasang_stdio_editor(cmd: &mut Command) {
+    cmd.stdin(Stdio::inherit())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit());
+}
+
+/// Buka editor buat pesan awal, kembalikan teks
+/// hasil edit mentah. Berkas sementara unik di
+/// folder sementara sistem, selalu dibersihkan
+/// sesudahnya. Editor tidak ditemukan, keluar
+/// bukan nol, menghapus berkasnya, atau hasilnya
+/// bukan UTF-8: gagal dengan pesan yang menyebut
+/// editor gabungan gagal (kode edit_failed di
+/// pemanggil, preseden kegagalan tengah *_failed);
+/// output belum dibuat saat ini jalan, jadi tidak
+/// ada output setengah jadi dan sumber utuh.
+fn jalankan_editor(pesan_awal: &str) -> Result<String, String> {
+    let editor = editor_dipilih();
+    let gagal = |alasan: String| {
+        format!(
+            "waduh, editor gabungan gagal ({editor}): {alasan}; output belum dibuat, repo sumber tidak berubah, aman diulang"
+        )
+    };
+    let mut path = None;
+    for percobaan in 0..100 {
+        let cap = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let calon = env::temp_dir().join(format!(
+            "hiji-edit-{}-{cap}-{percobaan}.txt",
+            std::process::id()
+        ));
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&calon)
+        {
+            Ok(mut berkas) => {
+                if let Err(e) = berkas.write_all(isi_awal_editor(pesan_awal).as_bytes()) {
+                    let _ = fs::remove_file(&calon);
+                    return Err(gagal(format!(
+                        "berkas pesan sementara tidak bisa ditulis: {e}"
+                    )));
+                }
+                path = Some(calon);
+                break;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => {
+                return Err(gagal(format!(
+                    "berkas pesan sementara tidak bisa dibuat: {e}"
+                )))
+            }
+        }
+    }
+    let Some(path) = path else {
+        return Err(gagal(
+            "berkas pesan sementara tidak bisa dibuat".to_string(),
+        ));
+    };
+    let hasil = (|| -> Result<String, String> {
+        let mut cmd = perintah_editor(&editor, &path);
+        pasang_stdio_editor(&mut cmd);
+        let status = cmd
+            .status()
+            .map_err(|e| gagal(format!("editor tidak bisa dijalankan: {e}")))?;
+        if !status.success() {
+            return Err(gagal(format!("editor keluar dengan {status}")));
+        }
+        fs::read_to_string(&path).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::InvalidData {
+                gagal("pesan hasil edit bukan teks UTF-8 yang sah".to_string())
+            } else {
+                gagal(
+                    "berkas pesan hasil edit tidak terbaca, mungkin terhapus editor"
+                        .to_string(),
+                )
+            }
+        })
+    })();
+    let _ = fs::remove_file(&path);
+    hasil
 }
 
 /// Validasi URL --origin (kontrak Aegir, kasus Kratos/Vor
@@ -4027,7 +4364,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"allow_empty_message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -4053,6 +4390,7 @@ fn kerjakan(
                 .unwrap_or_else(|| "null".to_string()),
             message_file_json(args),
             args.allow_empty_message,
+            args.edit,
             args.author
                 .as_deref()
                 .map(json_str)
@@ -4271,6 +4609,13 @@ fn kerjakan(
     } else {
         ""
     };
+    // Baris edit cuma tampil dengan --edit supaya
+    // keluaran teks tanpa flag tetap persis lama.
+    let edit_baris = if args.edit {
+        "\n- pesan commit gabungan diedit lewat editor (--edit)"
+    } else {
+        ""
+    };
     let ref_format_baris = match &args.ref_format {
         Some(format) => format!(
             "\n- ref format: {format} (penyimpanan ref {}, diteruskan ke git init --ref-format={format})",
@@ -4283,7 +4628,7 @@ fn kerjakan(
         None => String::new(),
     };
     Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}{allow_empty_message_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}{allow_empty_message_baris}{edit_baris}\n\nprogram ini tidak push. {petunjuk}",
         if args.bare { " bare" } else { "" },
         output.display(),
         baris.join("\n"),
@@ -4568,7 +4913,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"allow_empty_message\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -4593,6 +4938,7 @@ fn dry_run_json(
             .unwrap_or_else(|| "null".to_string()),
         message_file_json(args),
         args.allow_empty_message,
+        args.edit,
         args.author
             .as_deref()
             .map(json_str)
@@ -5057,6 +5403,51 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
 
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+
+    // --edit cuma buat gabung/dry-run; bareng
+    // --verify, bareng --message-file, berulang, dan
+    // bentuk bernilai --edit=<apa pun>/-e<apa pun>
+    // semuanya ditolak invalid_edit sebelum
+    // memeriksa apa pun, output dan sumber belum
+    // disentuh sama sekali. Blok ini paling awal
+    // supaya gabungan --verify/--message-file +
+    // --edit selalu berkode invalid_edit. Berulang
+    // ditolak mengikuti preseden flag Hiji lain,
+    // bukan idempoten usul Hephaestus: editor cukup
+    // dibuka sekali, sebut flagnya sekali. Bareng
+    // --message boleh: editor membuka isi --message
+    // sebagai draf. Verify hasil edit tanpa flag
+    // ini jalan seperti biasa.
+    if args.edit || args.edit_dobel || args.edit_nilai {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_edit",
+                "waduh, --edit cuma buat gabung atau --dry-run, bukan --verify; verify hasil edit tanpa --edit saja".to_string(),
+            ));
+        }
+        if args.edit_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_edit",
+                "waduh, --edit cuma boleh disebut sekali, editor dibuka sekali saja".to_string(),
+            ));
+        }
+        if args.edit_nilai {
+            return Err(gagal_awal(
+                &args,
+                "invalid_edit",
+                "waduh, --edit tanpa nilai, pakai --edit atau -e saja".to_string(),
+            ));
+        }
+        if args.message_file.is_some() {
+            return Err(gagal_awal(
+                &args,
+                "invalid_edit",
+                "waduh, --edit tidak bisa bareng --message-file; pakai --message sebagai draf yang dibuka editor, atau --edit saja buat pesan bawaan".to_string(),
+            ));
+        }
+    }
 
     // --allow-empty-message cuma buat gabung/dry-run;
     // bareng --verify, berulang, dan bentuk bernilai
@@ -5673,7 +6064,14 @@ fn real_main() -> Result<String, String> {
                 "waduh, --message cuma buat gabung atau --dry-run, bukan --verify".to_string(),
             ));
         }
-        if args.cleanup.is_some() {
+        if args.edit {
+            // --message cuma draf yang dibuka editor:
+            // kekosongan, trailer palsu, dan isi lain
+            // divalidasi pada hasil edit di bawah,
+            // bukan drafnya, jadi draf kosong bisa
+            // diisi di editor. --dry-run tidak membuka
+            // editor dan mencatat draf apa adanya.
+        } else if args.cleanup.is_some() {
             // Pesan mentah dipertahankan buat --cleanup;
             // trim lama tidak boleh memotong verbatim.
             if let Err(e) = periksa_pesan(m, true) {
@@ -5697,7 +6095,8 @@ fn real_main() -> Result<String, String> {
     // JSON dan commit. Tanpa --message pesan bawaan
     // dibersihkan di kerjakan dan flag kosong tidak
     // memaksanya jadi kosong.
-    if let (Some(mode), Some(m)) = (args.cleanup.clone(), args.message.clone()) {
+    let cleanup_pesan = if args.edit { None } else { args.cleanup.clone() };
+    if let (Some(mode), Some(m)) = (cleanup_pesan, args.message.clone()) {
         let bersih = bersihkan_pesan(&m, &mode);
         if bersih.trim().is_empty() {
             if args.allow_empty_message {
@@ -6096,6 +6495,14 @@ fn real_main() -> Result<String, String> {
         } else {
             ""
         };
+        // Baris edit cuma tampil dengan --edit;
+        // dry-run tidak membuka editor, cuma
+        // mencatat niatnya.
+        let edit_baris = if args.edit {
+            "\n  edit: yes (--edit, editor dibuka saat gabung, dry-run tidak membuka editor)"
+        } else {
+            ""
+        };
         let author_baris = match &args.author {
             Some(a) => format!("\n  author : {a}"),
             None => String::new(),
@@ -6259,12 +6666,13 @@ fn real_main() -> Result<String, String> {
             if args.bare { "ya" } else { "tidak" }
         );
         return Ok(format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
             pesan_baris,
             allow_empty_message_baris,
+            edit_baris,
             author_baris,
             committer_baris,
             date_baris,
@@ -6293,7 +6701,10 @@ fn real_main() -> Result<String, String> {
     }
 
     // Output: file ditolak, folder berisi ditolak, folder kosong boleh,
-    // belum ada dibuatkan.
+    // belum ada dibuatkan sesudah editor (bila
+    // --edit) selesai, supaya editor gagal atau
+    // pesan hasil edit ditolak tidak meninggalkan
+    // output setengah jadi.
     let output = &args.output;
     let dibuat_baru = if output.exists() {
         if !output.is_dir() {
@@ -6325,6 +6736,43 @@ fn real_main() -> Result<String, String> {
         }
         false
     } else {
+        true
+    };
+
+    // --edit: editor dibuka sesudah semua validasi
+    // dan cek output lolos, sebelum folder output
+    // dibuat dan sebelum sumber disentuh. Isi awal
+    // --message bila ada, kalau tidak pesan bawaan
+    // gabungan persis subjek bawaan kerjakan.
+    // Hasil edit jadi args.message efektif (makna
+    // field message JSON yang sama: badan pesan
+    // sebelum blok otomatis/trailer), jadi blok
+    // --log, daftar sumber, trailer kustom,
+    // Co-authored-by, Signed-off-by, dan
+    // Hiji-Source ditempel sesudahnya seperti
+    // biasa. Editor gagal berkode edit_failed,
+    // pesan hasil edit rusak berkode
+    // invalid_message, keduanya tanpa output.
+    if args.edit {
+        let pesan_awal = args
+            .message
+            .clone()
+            .unwrap_or_else(|| format!("Hiji: gabung repo {}", nama.join(" dan ")));
+        let hasil_edit = match jalankan_editor(&pesan_awal) {
+            Ok(teks) => teks,
+            Err(e) => return Err(gagal_awal(&args, "edit_failed", e)),
+        };
+        match proses_pesan_edit(
+            &hasil_edit,
+            args.cleanup.as_deref(),
+            args.allow_empty_message,
+        ) {
+            Ok(efektif) => args.message = Some(efektif),
+            Err(e) => return Err(gagal_awal(&args, "invalid_message", e)),
+        }
+    }
+
+    if dibuat_baru {
         fs::create_dir_all(output).map_err(|e| {
             gagal_awal(
                 &args,
@@ -6332,8 +6780,7 @@ fn real_main() -> Result<String, String> {
                 format!("waduh, folder output tidak bisa dibuat: {e}"),
             )
         })?;
-        true
-    };
+    }
 
     match kerjakan(&args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes) {
         Ok(ringkasan) => Ok(ringkasan),
@@ -6394,6 +6841,7 @@ mod tests {
         validasi_description, output_di_dalam_sumber, Source,
         normalisasi_shared, izin_shared, shared_config_git, catatan_shared_windows,
         ref_format_sah, validasi_note, notes_json,
+        editor_dipilih_dari, isi_awal_editor, proses_pesan_edit,
     };
     use std::path::Path;
 
@@ -7452,6 +7900,107 @@ mod tests {
         assert_eq!(
             notes_json(&["satu".to_string(), "dua \"x\"".to_string()]),
             "[\"satu\",\"dua \\\"x\\\"\"]"
+        );
+    }
+    #[test]
+    fn edit_pilihan_editor_dan_pesan() {
+        // Urutan seperti git: GIT_EDITOR, core.editor,
+        // VISUAL, EDITOR, terakhir vi/notepad; nilai
+        // kosong/spasi dilewati, argumen dipertahankan.
+        let pilih = |g: Option<&str>, c: Option<&str>, v: Option<&str>, e: Option<&str>, w: bool| {
+            editor_dipilih_dari(
+                g.map(str::to_string),
+                c.map(str::to_string),
+                v.map(str::to_string),
+                e.map(str::to_string),
+                w,
+            )
+        };
+        assert_eq!(
+            pilih(Some("code --wait"), Some("nano"), Some("vim"), Some("vi"), false),
+            "code --wait"
+        );
+        assert_eq!(pilih(None, Some("nano"), Some("vim"), None, false), "nano");
+        assert_eq!(pilih(Some("  "), None, Some("vim"), Some("nano"), false), "vim");
+        assert_eq!(pilih(None, None, None, Some("nano"), false), "nano");
+        assert_eq!(pilih(None, None, None, None, false), "vi");
+        assert_eq!(pilih(None, None, None, None, true), "notepad");
+        assert_eq!(pilih(Some(""), Some(""), Some(""), Some(""), true), "notepad");
+
+        // Isi awal: pesan, baris kosong, komentar #.
+        let awal = isi_awal_editor("judul draf");
+        assert!(awal.starts_with("judul draf\n\n# Edit the merge commit message"), "{awal}");
+        assert!(isi_awal_editor("").starts_with("\n# Edit"), "draf kosong");
+        assert!(isi_awal_editor("judul\n\n").starts_with("judul\n\n# Edit"));
+
+        // Komentar # dibuang, # di tengah baris sah,
+        // CRLF dinormalkan, unicode/emoji utuh.
+        assert_eq!(
+            proses_pesan_edit("judul # tetap\r\n\r\nisi 🎉 é\r\n# komentar\r\n", None, false)
+                .unwrap(),
+            "judul # tetap\n\nisi 🎉 é"
+        );
+        // Editor tidak mengubah apa pun: pesan awal
+        // dipakai, komentar petunjuk hilang.
+        assert_eq!(
+            proses_pesan_edit(&isi_awal_editor("Hiji: gabung repo a dan b"), None, false)
+                .unwrap(),
+            "Hiji: gabung repo a dan b"
+        );
+        // Baris panjang sah.
+        let panjang = "x".repeat(5000);
+        assert_eq!(
+            proses_pesan_edit(&panjang, None, false).unwrap(),
+            panjang
+        );
+        // Kosong/spasi/komentar saja ditolak kecuali
+        // --allow-empty-message.
+        for kosong in ["", "   \n\t\n", "# cuma komentar\n# lagi\n"] {
+            assert!(proses_pesan_edit(kosong, None, false).is_err(), "{kosong:?}");
+            assert_eq!(proses_pesan_edit(kosong, None, true).unwrap(), "");
+        }
+        // Trailer palsu ditolak preseden --message,
+        // bukan dibuang diam-diam; di baris komentar
+        // ikut terbuang bersama komentarnya.
+        assert!(proses_pesan_edit(
+            "judul\n\nHiji-Source: a main abc\n",
+            None,
+            false
+        )
+        .is_err());
+        assert_eq!(
+            proses_pesan_edit("judul\n# Hiji-Source: a main abc\n", None, false).unwrap(),
+            "judul"
+        );
+        // Karakter kontrol ditolak.
+        assert!(proses_pesan_edit("judul\u{7}bel", None, false).is_err());
+
+        // --cleanup sesudah edit: verbatim mempertahankan
+        // persis termasuk komentar, mode lain komentar
+        // petunjuk tetap dibuang langkah edit, scissors
+        // memotong isi di bawah garis gunting.
+        assert_eq!(
+            proses_pesan_edit("judul\n# komentar\n", Some("verbatim"), false).unwrap(),
+            "judul\n# komentar\n"
+        );
+        assert_eq!(
+            proses_pesan_edit("judul\n# komentar\n", Some("whitespace"), false).unwrap(),
+            "judul\n"
+        );
+        assert_eq!(
+            proses_pesan_edit("judul\n# komentar\n", Some("default"), false).unwrap(),
+            "judul\n"
+        );
+        let gunting = format!("judul\n{GARIS_GUNTING}\nisi bawah\n# komentar\n");
+        assert_eq!(
+            proses_pesan_edit(&gunting, Some("scissors"), false).unwrap(),
+            "judul\n"
+        );
+        // Cleanup jadi kosong: ditolak kecuali flag kosong.
+        assert!(proses_pesan_edit("# saja\n", Some("strip"), false).is_err());
+        assert_eq!(
+            proses_pesan_edit("# saja\n", Some("strip"), true).unwrap(),
+            ""
         );
     }
 }
