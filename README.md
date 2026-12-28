@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.48.0](https://img.shields.io/badge/version-0.48.0-blueviolet)
+![Version: 0.54.0](https://img.shields.io/badge/version-0.54.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1603,7 +1603,27 @@ form works too, and the flag may be given once only:
 hiji ./repo-a ./repo-b ./merged --bundle ./merged.bundle
 hiji ./repo-a ./repo-b ./merged --bundle=./merged.bundle --tag v1.0.0
 git clone ./merged.bundle ./merged-clone
+hiji --verify --bundle ./merged.bundle
 ```
+
+The last command checks the bundle file directly, without a
+manual clone first: it imports the bundle into a temporary
+bare repository (no checkout, no network, no hooks, removed
+afterwards) and proves the merge commit, its parents against
+the `Hiji-Source:` trailers per source, the reachable history
+of every source, whether each source folder matches or
+changed, and `git fsck --full`. The bundle file is only read
+and never changed, a symlink to it is followed, and a
+relative path is resolved once from the folder hiji is
+started in while summaries and JSON show it exactly as
+given. One limit sits right here, not in a footnote: a
+bundle only proves the Git objects inside it. Submodule
+contents are not proven, because only the submodule commit
+pointer is recorded; the submodule repository still has to
+be fetched and checked on its own. Git LFS objects are not
+proven either, because the bundle carries the LFS pointer
+files, not the large files behind them, so a passing fsck
+does not mean the LFS objects are available.
 
 The bundle contains `HEAD`, the output branch, and the
 `--tag` tag when one is made, with the full history behind
@@ -1624,16 +1644,45 @@ history, so treat the bundle like the repository itself.
 In `--json` output the dry-run plan and the merge result
 always carry a top-level `bundle` field: the path exactly
 as given when `--bundle` was given, and `null` without the
-flag; verify JSON always reports `bundle:null`, because the
-bundle is not recorded in the history. `--dry-run` records
-the planned path and never creates the file. If writing the
-bundle fails, the partial bundle file is removed and the
-half-made output is cleaned up like other late failures, so
-the merge can simply be repeated. A missing or repeated
-value, an unusable destination, and combining `--bundle`
-with `--verify` fail with failure code `invalid_bundle`
-before anything is checked or written. Verify a bundled
-result without the flag, as usual.
+flag. Folder-verify JSON reports `bundle:null`, because the
+bundle is not recorded in the history; bundle-verify JSON
+keeps the usual verify shape with `bundle` set to the path
+exactly as given and `output:null`, and each source entry
+carries folder, branch, and commit from the trailer with
+`repo` and `moved` null, because the bundle does not record
+where the sources live now. `--dry-run` records the planned
+path and never creates the file. If writing the bundle
+fails, the partial bundle file is removed and the half-made
+output is cleaned up like other late failures, so the merge
+can simply be repeated. A missing or repeated value and an
+unusable destination fail with failure code
+`invalid_bundle` before anything is checked or written.
+
+Bundle verify takes no positional arguments and no
+`--output`: `hiji --verify --bundle <file>`, with
+`--strict`, `--quiet`, `--verbose`, `--color`,
+`--progress`/`--no-progress`, and `--json` as usual.
+Positional arguments, `--output`, `--dry-run`, and
+`--nama`/`--branch` with this form fail with
+`invalid_bundle`, and merge-only flags keep their usual
+verify refusals. The result ref is `HEAD` when the bundle
+carries one, otherwise its single branch, otherwise its
+single tag, so a bundle holding only a tag still verifies.
+A missing file fails with `bundle_not_found`, a file that
+is not a git bundle (including a folder) with
+`bundle_invalid`, a damaged or truncated bundle with
+`bundle_corrupt`, a bundle that needs prerequisite commits
+outside the file with `bundle_prerequisite_missing`, and a
+sound bundle without `Hiji-Source:` trailers, such as one
+made before trailers existed, with `trailer_missing`. None
+of them passes partially, and the exit code is the same
+non-zero as a failed folder verify. With `--strict`, a
+source folder that changed after the merge fails with
+`folder_changed` just like folder verify; whether a source
+moved cannot be checked from a bundle alone. Passing proves
+the bundle contents are consistent; it does not prove who
+made the bundle, because the trailers are claims inside the
+commit.
 
 ## Fetch sources in parallel
 
@@ -1875,7 +1924,12 @@ folder, instead of trusting the merge blindly:
 ```bash
 hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] \
   [--nama <folder>]... [--branch <branch>]...
+hiji --verify --bundle <file>
 ```
+
+The second form checks a bundle file directly, without a
+manual clone; see "Write a git bundle of the merged
+repository" above for its contract and failure codes.
 
 Verify reports, per source, the branch, commit count, whether the
 source history is reachable from the output HEAD, and whether the
@@ -1965,7 +2019,7 @@ history (see "Limit remote history depth" above).
 - An output folder that already has content is refused, never overwritten.
 - Source repositories are not modified.
 - The tool never pushes on its own. It prints a summary and the manual push steps at the end.
-- `--verify` proves a merged output against its sources: merge-commit parents, reachable histories, and folder trees, with a non-zero exit code on any gap. `--verify --json` prints the same verdict as one JSON object with coded failures, for scripts and CI. `--dry-run --json` resolves the plan (branch, head, local commit counts) and checks the output folder without writing anything, as one JSON object with coded failures. A merge with `--json` reports the merge commit and per-source heads as one JSON object, with coded failures instead of text.
+- `--verify` proves a merged output against its sources: merge-commit parents, reachable histories, and folder trees, with a non-zero exit code on any gap. `--verify --bundle <file>` proves a bundle file directly against its own `Hiji-Source:` trailers, without a manual clone, and never changes the bundle file. `--verify --json` prints the same verdict as one JSON object with coded failures, for scripts and CI. `--dry-run --json` resolves the plan (branch, head, local commit counts) and checks the output folder without writing anything, as one JSON object with coded failures. A merge with `--json` reports the merge commit and per-source heads as one JSON object, with coded failures instead of text.
 - The merge commit carries a `Hiji-Source:` trailer per source (folder, branch, head at merge time), so `--verify` stays accurate after the sources move on.
 - Custom merge commit trailers can be added with repeatable `--trailer key=value` (duplicate keys allowed, `Hiji-` keys reserved); they are written before the `Hiji-Source:` block and ignored by `--verify`.
 - The merge commit can be marked with an annotated tag via `--tag <name>`; the tagger, tag date, and tag message follow the merge committer and subject.
@@ -2055,8 +2109,9 @@ The tests check the contents of the folders, that every history is carried over,
   folder, so submodule paths and URLs need a manual review after a
   merge. Clone the result with `git clone --recurse-submodules` once
   the paths point where you want them.
-- Git LFS: LFS objects are not transferred or verified by the merge or
-  by `--verify`; the tree comparison covers the pointer files, not the
+- Git LFS: LFS objects are not transferred or verified by the merge,
+  by `--verify`, or by `--verify --bundle`; the tree comparison covers
+  the pointer files, not the
   objects behind them. Review `.gitattributes` from the sources and
   test a fresh clone with Git LFS enabled before publishing.
 - Option names are in Indonesian (`--nama-a`, `--nama-b`), matching the tool's own messages.

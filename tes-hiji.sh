@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5354,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,7 +5458,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5537,7 +5537,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5623,7 +5623,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5690,7 +5690,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5825,7 +5825,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 
 
 
@@ -5935,7 +5935,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6125,7 +6125,172 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.53.2" ] || gagal "version bukan hiji 0.53.2"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+cd "$TMP"
+
+# 69. --verify --bundle <berkas> (0.54.0, tim
+# Zeus+Aegir+Ra): bundle diperiksa langsung
+# tanpa clone manual, berkas tidak diubah,
+# rusak/tanpa trailer gagal berkode.
+buat_repo vb-a "isi vb A"
+buat_repo vb-b "isi vb B"
+buat_repo vb-c "isi vb C"
+cd "$TMP"
+"$BIN" "$TMP/vb-a" "$TMP/vb-b" "$TMP/hasil-vb" \
+  --bundle "$TMP/hasil-vb.bundle" --tag v69 --json > "$TMP/out69.json" \
+  || gagal "gabung bundle69 gagal"
+HASH69_SEBELUM="$(sha256sum "$TMP/hasil-vb.bundle" | cut -d' ' -f1)"
+"$BIN" --verify --bundle "$TMP/hasil-vb.bundle" --json \
+  > "$TMP/out69verify.json" || gagal "verify bundle 2 sumber gagal"
+python3 - "$TMP/out69verify.json" "$TMP/hasil-vb.bundle" <<'PYEOF69' || gagal "json verify bundle69 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["bundle"] == sys.argv[2], d
+assert d["output"] is None and d["reference"] == "trailer", d
+assert d["integrity"]["fsck"] == "ok" and d["failures"] == [], d
+assert len(d["sources"]) == 2, d
+for s in d["sources"]:
+    assert s["repo"] is None and s["moved"] is None, s
+    assert s["reachable"] is True and s["folder_status"] == "match", s
+    assert s["status"] == "ok" and s["commits"] == 2, s
+PYEOF69
+[ "$(sha256sum "$TMP/hasil-vb.bundle" | cut -d' ' -f1)" = "$HASH69_SEBELUM" ] \
+  || gagal "verify bundle mengubah berkas bundle"
+# bentuk manusia + path relatif dari cwd awal,
+# bentuk asli tampil di ringkasan dan JSON
+mkdir -p "$TMP/rel69" && cp "$TMP/hasil-vb.bundle" "$TMP/rel69/rel.bundle"
+cd "$TMP/rel69"
+"$BIN" --verify --bundle=rel.bundle > out69rel.txt \
+  || gagal "verify bundle relatif gagal"
+grep -q "verify lolos, bundle rel.bundle utuh terhadap 2 sumber" out69rel.txt \
+  || gagal "ringkasan verify bundle relatif salah"
+"$BIN" --verify --bundle ./rel.bundle --json > out69rel.json \
+  || gagal "verify bundle relatif json gagal"
+grep -q '"bundle":"./rel.bundle"' out69rel.json \
+  || gagal "json verify bundle relatif tidak bentuk asli"
+# symlink bundle diikuti, target tidak berubah
+ln -s rel.bundle taut69.bundle
+HASH69_REL="$(sha256sum rel.bundle | cut -d' ' -f1)"
+"$BIN" --verify --bundle taut69.bundle --json > out69taut.json \
+  || gagal "verify bundle symlink gagal"
+grep -q '"bundle":"taut69.bundle"' out69taut.json \
+  || gagal "json verify bundle symlink salah"
+[ "$(sha256sum rel.bundle | cut -d' ' -f1)" = "$HASH69_REL" ] \
+  || gagal "verify bundle symlink mengubah target"
+ln -s tidak-ada69.bundle putus69.bundle
+"$BIN" --verify --bundle putus69.bundle --json > out69putus.json 2>/dev/null \
+  && gagal "verify bundle symlink putus harusnya gagal"
+grep -q '"code":"bundle_not_found"' out69putus.json \
+  || gagal "symlink putus tidak berkode bundle_not_found"
+cd "$TMP"
+# 3 sumber
+"$BIN" --output "$TMP/hasil-vb3" "$TMP/vb-a" "$TMP/vb-b" "$TMP/vb-c" \
+  --bundle "$TMP/hasil-vb3.bundle" --json > "$TMP/out69tiga.json" \
+  || gagal "gabung bundle69 tiga sumber gagal"
+"$BIN" --verify --bundle "$TMP/hasil-vb3.bundle" --json \
+  > "$TMP/out69tigaverify.json" || gagal "verify bundle 3 sumber gagal"
+python3 - "$TMP/out69tigaverify.json" <<'PYEOF69B' || gagal "json verify bundle 3 sumber salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and len(d["sources"]) == 3, d
+assert [s["folder"] for s in d["sources"]] == ["vb-a", "vb-b", "vb-c"], d
+PYEOF69B
+# verify folder biasa tetap bundle:null
+"$BIN" --verify "$TMP/hasil-vb" "$TMP/vb-a" "$TMP/vb-b" --json \
+  > "$TMP/out69biasa.json" || gagal "verify biasa69 gagal"
+grep -q '"bundle":null' "$TMP/out69biasa.json" \
+  || gagal "verify biasa bundle harus null"
+# quiet/verbose/progress/strict sah
+"$BIN" --verify --bundle "$TMP/hasil-vb.bundle" --quiet \
+  > "$TMP/out69quiet.txt" || gagal "verify bundle quiet gagal"
+[ ! -s "$TMP/out69quiet.txt" ] || gagal "verify bundle quiet tidak senyap"
+"$BIN" --verify --strict --bundle "$TMP/hasil-vb.bundle" --verbose \
+  --progress --json > "$TMP/out69verbose.json" 2> "$TMP/err69verbose.txt" \
+  || gagal "verify bundle verbose gagal"
+grep -q "verbose: bundle: $TMP/hasil-vb.bundle" "$TMP/err69verbose.txt" \
+  || gagal "verbose verify bundle salah"
+grep -q "hiji: progress 6/6 done" "$TMP/err69verbose.txt" \
+  || gagal "progress verify bundle tidak done"
+# folder berubah: dilaporkan, strict menggagalkan
+echo "ubah69" > "$TMP/hasil-vb/vb-a/isi.txt"
+git -C "$TMP/hasil-vb" add . && git -C "$TMP/hasil-vb" commit -qm "ubah69"
+git -C "$TMP/hasil-vb" bundle create "$TMP/berubah69.bundle" \
+  HEAD refs/heads/main > /dev/null 2>&1 || gagal "bundle berubah69 gagal dibuat"
+"$BIN" --verify --bundle "$TMP/berubah69.bundle" --json \
+  > "$TMP/out69berubah.json" || gagal "verify bundle berubah harusnya lolos"
+grep -q '"folder_status":"changed"' "$TMP/out69berubah.json" \
+  || gagal "folder berubah69 tidak dilaporkan"
+"$BIN" --verify --strict --bundle "$TMP/berubah69.bundle" --json \
+  > "$TMP/out69strict.json" 2>/dev/null \
+  && gagal "verify bundle strict berubah harusnya gagal"
+grep -q '"code":"folder_changed"' "$TMP/out69strict.json" \
+  || gagal "strict berubah69 tidak berkode folder_changed"
+# bundle hanya tag tetap lulus
+git -C "$TMP/hasil-vb" bundle create "$TMP/tag69.bundle" \
+  refs/tags/v69 > /dev/null 2>&1 || gagal "bundle tag69 gagal dibuat"
+"$BIN" --verify --bundle "$TMP/tag69.bundle" --json \
+  > "$TMP/out69tag.json" || gagal "verify bundle hanya tag gagal"
+# kegagalan berkode, hash berkas gagal tidak berubah
+cp "$TMP/hasil-vb.bundle" "$TMP/rusak69.bundle"
+printf 'XXXX' | dd of="$TMP/rusak69.bundle" bs=1 seek=200 conv=notrunc 2>/dev/null
+head -c 120 "$TMP/hasil-vb.bundle" > "$TMP/potong69.bundle"
+echo "halo69" > "$TMP/teks69.bundle"
+: > "$TMP/kosong69.bundle"
+git -C "$TMP/vb-a" bundle create "$TMP/biasa69.bundle" \
+  HEAD refs/heads/main > /dev/null 2>&1 || gagal "bundle biasa69 gagal dibuat"
+KEPALA69="$(git -C "$TMP/vb-a" rev-parse HEAD)"
+git -C "$TMP/hasil-vb" bundle create "$TMP/prasyarat69.bundle" \
+  HEAD "^$KEPALA69" > /dev/null 2>&1 || gagal "bundle prasyarat69 gagal dibuat"
+verify_bundle_buruk69() { # berkas kode
+  HASH69_GAGAL="$(sha256sum "$1" 2>/dev/null | cut -d' ' -f1)"
+  "$BIN" --verify --bundle "$1" --json > "$TMP/out69buruk.json" 2>/dev/null \
+    && gagal "verify bundle buruk [$1] harusnya gagal"
+  grep -q "\"code\":\"$2\"" "$TMP/out69buruk.json" \
+    || gagal "verify bundle buruk [$1] tidak berkode $2"
+  grep -q '"ok":false' "$TMP/out69buruk.json" \
+    || gagal "verify bundle buruk [$1] ok bukan false"
+  if [ -f "$1" ]; then
+    [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$HASH69_GAGAL" ] \
+      || gagal "verify bundle gagal mengubah berkas [$1]"
+  fi
+}
+verify_bundle_buruk69 "$TMP/rusak69.bundle" bundle_corrupt
+verify_bundle_buruk69 "$TMP/potong69.bundle" bundle_corrupt
+verify_bundle_buruk69 "$TMP/teks69.bundle" bundle_invalid
+verify_bundle_buruk69 "$TMP/kosong69.bundle" bundle_invalid
+verify_bundle_buruk69 "$TMP/vb-a" bundle_invalid
+verify_bundle_buruk69 "$TMP/tidak-ada69.bundle" bundle_not_found
+verify_bundle_buruk69 "$TMP/biasa69.bundle" trailer_missing
+verify_bundle_buruk69 "$TMP/prasyarat69.bundle" bundle_prerequisite_missing
+# salah bentuk dan flag gabung ditolak berkode,
+# tanpa menulis apa pun
+verify_bundle_salah69() { # kode argumen...
+  KODE69="$1"; shift
+  "$BIN" --verify --bundle "$TMP/hasil-vb.bundle" "$@" --json \
+    > "$TMP/out69salah.json" 2>/dev/null \
+    && gagal "verify bundle salah bentuk [$*] harusnya gagal"
+  grep -q "\"code\":\"$KODE69\"" "$TMP/out69salah.json" \
+    || gagal "verify bundle salah bentuk [$*] tidak berkode $KODE69"
+}
+verify_bundle_salah69 invalid_bundle "$TMP/hasil-vb" "$TMP/vb-a"
+verify_bundle_salah69 invalid_bundle --output "$TMP/out69x"
+verify_bundle_salah69 invalid_bundle --dry-run
+verify_bundle_salah69 invalid_bundle --nama vb-a
+verify_bundle_salah69 invalid_bundle --bundle "$TMP/lain69.bundle"
+verify_bundle_salah69 invalid_jobs --jobs 2
+verify_bundle_salah69 invalid_author --author "Tes <tes@contoh.id>"
+[ ! -e "$TMP/out69x" ] && [ ! -e "$TMP/lain69.bundle" ] \
+  || gagal "verify bundle salah bentuk menulis sesuatu"
+"$BIN" --verify --bundle= --json > "$TMP/out69kosong.json" 2>/dev/null \
+  && gagal "verify bundle nilai kosong harusnya gagal"
+grep -q '"code":"invalid_bundle"' "$TMP/out69kosong.json" \
+  || gagal "verify bundle nilai kosong tidak berkode invalid_bundle"
+"$BIN" --help > "$TMP/help69.txt" || gagal "--help69 gagal"
+grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
+  || gagal "help tidak menyebut verify bundle"
+grep -q "bundle_not_found" "$TMP/help69.txt" \
+  || gagal "help tidak menyebut bundle_not_found"
+[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
 cd "$TMP"
 
 
