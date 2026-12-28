@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
+[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
+[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
+[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
+[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
+[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5354,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
+[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,6 +5458,85 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.49.0" ] || gagal "version bukan hiji 0.49.0"
+[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
+
+
+# 63. --timeout <detik>: batas ambil sumber remote
+# per sumber (Mazu/Takemikazuchi/Vishnu/Erlang/
+# Jord/Susanoo/Fujin/Izanagi), json "timeout".
+URL63A="file://$TMP/repo-filter-a"
+URL63B="file://$TMP/repo-filter-b"
+"$BIN" "$URL63A" "$URL63B" "$TMP/hasil-timeout-dry" \
+  --timeout 30 --dry-run --json > "$TMP/out63dry.json" \
+  || gagal "dry-run timeout gagal"
+grep -q '"timeout":30' "$TMP/out63dry.json" \
+  || gagal "dry-run json timeout salah"
+[ ! -e "$TMP/hasil-timeout-dry" ] || gagal "dry-run timeout menulis output"
+"$BIN" "$URL63A" "$URL63B" "$TMP/hasil-timeout" \
+  --timeout=30 --json > "$TMP/out63.json" \
+  || gagal "gabung timeout gagal"
+grep -q '"timeout":30' "$TMP/out63.json" \
+  || gagal "json timeout salah"
+git -C "$TMP/hasil-timeout" log -1 --format=%B \
+  | grep -q "^Hiji-Timeout: 30$" \
+  || gagal "trailer Hiji-Timeout tidak tercatat"
+"$BIN" --verify "$TMP/hasil-timeout" "$URL63A" "$URL63B" --json \
+  > "$TMP/out63verify.json" || gagal "verify hasil timeout gagal"
+# sumber lokal: peringatan, tanpa trailer
+"$BIN" "$TMP/repo-filter-a" "$TMP/repo-filter-b" "$TMP/hasil-timeout-lokal" \
+  --timeout 30 > "$TMP/out63lokal.txt" 2> "$TMP/err63lokal.txt" \
+  || gagal "gabung timeout lokal gagal"
+grep -q "tidak diterapkan ke sumber lokal" "$TMP/err63lokal.txt" \
+  || gagal "peringatan timeout lokal tidak tampil"
+git -C "$TMP/hasil-timeout-lokal" log -1 --format=%B \
+  | grep -q "Hiji-Timeout" && gagal "timeout lokal tidak boleh bertrailer"
+# fetch lambat diputus: transport ext tidur 5 detik,
+# batas 1 detik, harus gagal cepat berkode
+# fetch_timeout dan output dibersihkan (Susanoo)
+MULAI63=$(date +%s)
+GIT_ALLOW_PROTOCOL=ext "$BIN" "ext::sleep 5" "$URL63B" \
+  "$TMP/hasil-timeout-lambat" --timeout 1 --json \
+  > "$TMP/out63lambat.json" 2> "$TMP/err63lambat.txt" \
+  && gagal "fetch lambat harusnya gagal timeout"
+SELESAI63=$(date +%s)
+[ $((SELESAI63 - MULAI63)) -lt 5 ] \
+  || gagal "timeout tidak memutus fetch lambat"
+grep -q '"code":"fetch_timeout"' "$TMP/out63lambat.json" \
+  || gagal "fetch lambat tidak berkode fetch_timeout"
+[ ! -e "$TMP/hasil-timeout-lambat" ] \
+  || gagal "output fetch timeout tidak dibersihkan"
+# nilai rusak: invalid_timeout, tanpa menulis
+timeout_buruk63() {
+  "$BIN" "$URL63A" "$URL63B" "$TMP/hasil-timeout-buruk" \
+    "$@" --json > "$TMP/out63buruk.json" 2> "$TMP/err63buruk.txt" \
+    && gagal "timeout tidak sah [$*] harusnya gagal"
+  grep -q '"code":"invalid_timeout"' "$TMP/out63buruk.json" \
+    || gagal "timeout tidak sah [$*] tidak berkode invalid_timeout"
+  [ ! -e "$TMP/hasil-timeout-buruk" ] \
+    || gagal "timeout tidak sah [$*] menulis output"
+}
+timeout_buruk63 --timeout=
+timeout_buruk63 --timeout 0
+timeout_buruk63 --timeout -1
+timeout_buruk63 --timeout 1.5
+timeout_buruk63 --timeout abc
+timeout_buruk63 --timeout 86401
+timeout_buruk63 --timeout 30 --timeout=60
+"$BIN" "$URL63A" "$URL63B" "$TMP/hasil-timeout-buruk" \
+  --json --timeout > "$TMP/out63buruk.json" 2>/dev/null \
+  && gagal "timeout tanpa nilai harusnya gagal"
+grep -q '"code":"invalid_timeout"' "$TMP/out63buruk.json" \
+  || gagal "timeout tanpa nilai tidak berkode invalid_timeout"
+"$BIN" --verify "$TMP/hasil-timeout" "$URL63A" "$URL63B" \
+  --timeout 30 --json > "$TMP/out63vv.json" 2>/dev/null \
+  && gagal "verify bareng --timeout harusnya gagal"
+grep -q '"code":"invalid_timeout"' "$TMP/out63vv.json" \
+  || gagal "verify bareng timeout tidak berkode invalid_timeout"
+"$BIN" --help > "$TMP/help63.txt" || gagal "--help gagal"
+grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
+  || gagal "help tidak menyebut sintaks timeout"
+grep -q "invalid_timeout" "$TMP/help63.txt" \
+  || gagal "help tidak menyebut invalid_timeout"
+[ "$("$BIN" --version)" = "hiji 0.50.0" ] || gagal "version bukan hiji 0.50.0"
 
 echo "SEMUA TES LULUS"

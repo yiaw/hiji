@@ -1458,6 +1458,42 @@ An unknown, empty, or repeated spec, and combining
 `invalid_filter` before anything is checked or written.
 Verify a filtered result without the flag, as usual.
 
+## Limit how long fetching a remote source may take
+
+Pass `--timeout <seconds>` to give each remote source at most
+that many seconds to be fetched, counted from when that
+source's fetch starts, not a total across sources, so it stays
+deterministic with `--jobs`. The equals form works too, the
+flag may be given once only, and the value is a whole number
+of seconds from 1 to 86400:
+
+```bash
+hiji https://example.com/repo-a.git https://example.com/repo-b.git --output ./merged --timeout 30 --json
+hiji https://example.com/repo-a.git ./repo-b ./merged --timeout=60
+hiji https://example.com/repo-a.git https://example.com/repo-b.git ./merged --timeout 30 --dry-run
+```
+
+Be honest about what it means: the timeout only aborts a
+fetch that takes too long, naming the source and the limit in
+the error; it does not make fetching faster and no time
+saving is promised. The half-made output is cleaned up, and
+hiji never silently retries without the limit. Only remote
+sources are limited: a local source is fetched as usual, and
+hiji warns on stderr that `--timeout` does not apply to it.
+When the limit was actually applied to a remote fetch, the
+merge commit records a `Hiji-Timeout: <seconds>` trailer
+next to the `Hiji-Source:` trailers.
+
+In `--json` output the dry-run plan and the merge result
+always carry a top-level `timeout` field: the integer when
+`--timeout` was given, and `null` without the flag. A fetch
+that runs past the limit fails with failure code
+`fetch_timeout`. A missing, non-numeric, zero, negative,
+fractional, over-86400, or repeated value, and combining
+`--timeout` with `--verify`, fail with failure code
+`invalid_timeout` before anything is checked or written.
+Verify a timeout result without the flag, as usual.
+
 ## Fetch sources in parallel
 
 Pass `--jobs <n>` to fetch or copy the sources in parallel, at
