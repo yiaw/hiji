@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.40.0" ] || gagal "version bukan hiji 0.40.0"
+[ "$("$BIN" --version)" = "hiji 0.41.0" ] || gagal "version bukan hiji 0.41.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -3704,7 +3704,7 @@ cd "$TMP"
 GIT_EDITOR="$TMP/editor53-ubah.sh --wait" "$BIN" \
   "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-edit53" \
   --edit --message "draf awal" --log=1 \
-  --trailer "Rilis=0.40.0" \
+  --trailer "Rilis=0.41.0" \
   --co-author "Sinta <sinta@example.com>" \
   --signoff="Tes <tes@contoh.id>" --json \
   > "$TMP/out53.json" 2> "$TMP/err53.txt" \
@@ -3727,7 +3727,7 @@ grep -q '# komentar user' "$TMP/pesan53.txt" \
   && gagal "komentar # hasil edit ikut masuk commit"
 grep -q '^Hiji-Log:$' "$TMP/pesan53.txt" \
   || gagal "blok Hiji-Log hilang sesudah edit"
-grep -q '^Rilis: 0.40.0$' "$TMP/pesan53.txt" \
+grep -q '^Rilis: 0.41.0$' "$TMP/pesan53.txt" \
   || gagal "trailer kustom hilang sesudah edit"
 grep -q '^Co-authored-by: Sinta <sinta@example.com>$' "$TMP/pesan53.txt" \
   || gagal "co-author hilang sesudah edit"
@@ -4002,5 +4002,68 @@ grep -q '"code":"invalid_edit"' "$TMP/out53vburuk2.json" \
   || gagal "repo A berubah sesudah tes edit"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo B berubah sesudah tes edit"
+
+# 54. --message-template (run 28 Des 09.01, Poseidon/Mani/Horus)
+printf 'Gabung dari template {{nama}}\n\nIsi template tetap.\n' > "$TMP/template54.txt"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template54" \
+  --message-template "$TMP/template54.txt" --json > "$TMP/out54.json" \
+  || gagal "gabung --message-template gagal"
+grep -q '"message_template":"'"$TMP"'/template54.txt"' "$TMP/out54.json" \
+  || gagal "json message_template bukan path argumen"
+grep -q '"message":"Gabung dari template {{nama}}' "$TMP/out54.json" \
+  || gagal "json message bukan isi template"
+git -C "$TMP/hasil-template54" log -1 --format=%B | grep -q 'Gabung dari template {{nama}}' \
+  || gagal "isi template/placeholder tidak terbaca di commit"
+"$BIN" --verify "$TMP/hasil-template54" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out54v.json" || gagal "verify hasil template gagal"
+# bentuk sama-dengan + dry-run membaca berkas
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template54-dry" \
+  --message-template="$TMP/template54.txt" --dry-run --json > "$TMP/out54dry.json" \
+  || gagal "dry-run --message-template= gagal"
+[ ! -e "$TMP/hasil-template54-dry" ] || gagal "dry-run template menulis output"
+grep -q '"message_template":' "$TMP/out54dry.json" || gagal "dry-run json tanpa message_template"
+# bareng --edit: template jadi isi awal editor
+printf '#!/bin/sh\nprintf "Hasil edit template\\n" > "$1"\n' > "$TMP/editor54.sh"
+chmod +x "$TMP/editor54.sh"
+GIT_EDITOR="$TMP/editor54.sh" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/hasil-template54-edit" --message-template "$TMP/template54.txt" --edit --json \
+  > "$TMP/out54edit.json" || gagal "gabung template+edit gagal"
+git -C "$TMP/hasil-template54-edit" log -1 --format=%B | grep -q 'Hasil edit template' \
+  || gagal "hasil edit template tidak terbaca di commit"
+# template kosong sebagai draf editor boleh
+: > "$TMP/template54-kosong.txt"
+GIT_EDITOR="$TMP/editor54.sh" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/hasil-template54-kosong-edit" --message-template "$TMP/template54-kosong.txt" \
+  --edit > /dev/null || gagal "template kosong+edit harusnya boleh"
+template54_buruk() {
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template54-buruk" \
+    "$@" --json > "$TMP/out54buruk.json" 2>/dev/null \
+    && gagal "bentuk --message-template salah [$*] harusnya gagal"
+  grep -q '"code":"invalid_message_template"' "$TMP/out54buruk.json" \
+    || gagal "bentuk salah [$*] tidak berkode invalid_message_template"
+  [ ! -e "$TMP/hasil-template54-buruk" ] \
+    || gagal "bentuk salah [$*] menulis output"
+}
+template54_buruk --message-template "$TMP/template54.txt" --message "lain"
+template54_buruk --message-template "$TMP/template54.txt" --message-file "$TMP/pesan53.txt"
+template54_buruk --message-template "$TMP/template54.txt" --message-template "$TMP/template54.txt"
+template54_buruk --message-template=
+template54_buruk --message-template "$TMP/tidak-ada54.txt"
+template54_buruk --message-template "$TMP/template54-kosong.txt"
+template54_buruk --message-template "$TMP"
+printf 'bukan utf8 \xff\xfe\n' > "$TMP/template54-rusak.txt"
+template54_buruk --message-template "$TMP/template54-rusak.txt"
+printf 'Judul\n\nHiji-Source: palsu main abc\n' > "$TMP/template54-palsu.txt"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-template54-palsu" \
+  --message-template "$TMP/template54-palsu.txt" --json > "$TMP/out54palsu.json" 2>/dev/null \
+  && gagal "template trailer palsu harusnya gagal"
+grep -q '"code":"invalid_message"' "$TMP/out54palsu.json" \
+  || gagal "template trailer palsu tidak berkode invalid_message"
+[ ! -e "$TMP/hasil-template54-palsu" ] || gagal "template trailer palsu menulis output"
+"$BIN" --verify "$TMP/hasil-template54" "$TMP/repo-a" "$TMP/repo-b" \
+  --message-template "$TMP/template54.txt" --json > "$TMP/out54vburuk.json" 2>/dev/null \
+  && gagal "verify bareng --message-template harusnya gagal"
+grep -q '"code":"invalid_message_template"' "$TMP/out54vburuk.json" \
+  || gagal "verify bareng template tidak berkode invalid_message_template"
 
 echo "SEMUA TES LULUS"

@@ -26,6 +26,24 @@ struct Args {
     /// isinya dibaca dan divalidasi sebelum menulis lalu
     /// menjadi message efektif, path-nya tampil di JSON.
     message_file: Option<String>,
+    /// Berkas template pesan commit gabungan
+    /// (--message-template, run 28 Des 09.01, tim
+    /// Zeus+Aegir+Ra, core Poseidon/Mani/Horus):
+    /// isi berkas UTF-8 jadi pesan gabungan, atau
+    /// isi awal editor bareng --edit. Beda dari
+    /// --template folder repo. Tidak boleh bareng
+    /// --message/--message-file/--verify, berulang
+    /// dicatat message_template_dobel, semuanya
+    /// ditolak invalid_message_template sebelum
+    /// menulis (preseden flag Hiji, bukan kode
+    /// invalid_message_file usul Poseidon atau
+    /// message_template_* usul Mani). Placeholder
+    /// di template tidak diganti. JSON
+    /// message_template path persis argumen atau
+    /// null, sejajar message_file (bukan boolean
+    /// usul Mani), message isi efektifnya.
+    message_template: Option<String>,
+    message_template_dobel: bool,
     /// Izinkan pesan commit gabungan kosong
     /// (--allow-empty-message, run 28 Des 07.01,
     /// kontrak kepala Aegir): hanya mengizinkan
@@ -337,9 +355,9 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
-  -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - for stdin is not supported)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
+  -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - for stdin is not supported)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --date <rfc3339>       Merge commit author and committer date, ISO 8601 with time zone, e.g. 2026-12-27T01:01:00+07:00 (not with --verify)
@@ -380,6 +398,8 @@ fn parse_args() -> Result<Args, String> {
     let mut branch_list: Vec<String> = Vec::new();
     let mut message: Option<String> = None;
     let mut message_file: Option<String> = None;
+    let mut message_template: Option<String> = None;
+    let mut message_template_dobel = false;
     let mut allow_empty_message = false;
     let mut allow_empty_message_dobel = false;
     let mut allow_empty_message_nilai = false;
@@ -476,6 +496,17 @@ fn parse_args() -> Result<Args, String> {
                     return Err("waduh, --message-file cuma boleh disebut sekali".to_string());
                 }
                 message_file = Some(s[2..].to_string());
+            }
+            "--message-template" => {
+                if message_template.is_some() { message_template_dobel = true; }
+                let v = it.next().ok_or("waduh, --message-template butuh path berkas template")?;
+                if message_template.is_none() { message_template = Some(v); }
+            }
+            s if s.starts_with("--message-template=") => {
+                if message_template.is_some() { message_template_dobel = true; }
+                if message_template.is_none() {
+                    message_template = Some(s["--message-template=".len()..].to_string());
+                }
             }
             "--allow-empty-message" => {
                 if allow_empty_message { allow_empty_message_dobel = true; } else { allow_empty_message = true; }
@@ -931,6 +962,8 @@ fn parse_args() -> Result<Args, String> {
         json,
         message,
         message_file,
+        message_template,
+        message_template_dobel,
         allow_empty_message,
         allow_empty_message_dobel,
         allow_empty_message_nilai,
@@ -2102,6 +2135,30 @@ fn baca_message_file(
         validasi_pesan(&isi, izinkan_kosong)
             .map_err(|e| e.replace("--message", "--message-file"))
     }
+}
+
+/// message_template JSON: path persis seperti
+/// argumen, null tanpa flag, sejajar message_file.
+fn message_template_json(args: &Args) -> String {
+    args.message_template
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Baca berkas --message-template: aturan berkas
+/// sama persis --message-file (maks 64 KiB, UTF-8,
+/// CRLF dinormalkan, validasi --message), pesan
+/// error menyebut --message-template. Kosong
+/// diterima hanya dengan --allow-empty-message
+/// atau sebagai draf editor (--edit).
+fn baca_message_template(
+    path: &str,
+    cleanup_ada: bool,
+    izinkan_kosong: bool,
+) -> Result<String, String> {
+    baca_message_file(path, cleanup_ada, izinkan_kosong)
+        .map_err(|e| e.replace("--message-file", "--message-template"))
 }
 
 /// Pilih editor seperti git (kontrak --edit):
@@ -4364,7 +4421,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -4389,6 +4446,7 @@ fn kerjakan(
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
             message_file_json(args),
+            message_template_json(args),
             args.allow_empty_message,
             args.edit,
             args.author
@@ -4913,7 +4971,7 @@ fn dry_run_json(
     }
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -4937,6 +4995,7 @@ fn dry_run_json(
             .map(json_str)
             .unwrap_or_else(|| "null".to_string()),
         message_file_json(args),
+        message_template_json(args),
         args.allow_empty_message,
         args.edit,
         args.author
@@ -6024,6 +6083,61 @@ fn real_main() -> Result<String, String> {
             Err(e) => return Err(gagal_awal(&args, "invalid_co_author", e)),
         }
     };
+
+    // --message-template dibaca sebelum apa pun
+    // ditulis; tidak boleh bareng --message,
+    // --message-file, atau --verify, dan berulang
+    // ditolak, semuanya invalid_message_template.
+    // Bareng --edit boleh: isi template jadi draf
+    // editor (kosong boleh sebagai draf), hasil
+    // edit divalidasi seperti --message. Bareng
+    // --template folder repo boleh, flag beda.
+    if args.message_template_dobel {
+        return Err(gagal_awal(
+            &args,
+            "invalid_message_template",
+            "waduh, --message-template cuma boleh disebut sekali".to_string(),
+        ));
+    }
+    if let Some(path) = args.message_template.clone() {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_message_template",
+                "waduh, --message-template cuma buat gabung atau --dry-run, bukan --verify".to_string(),
+            ));
+        }
+        if args.message.is_some() || args.message_file.is_some() {
+            return Err(gagal_awal(
+                &args,
+                "invalid_message_template",
+                "waduh, --message-template tidak boleh bareng --message atau --message-file; satu sumber pesan saja".to_string(),
+            ));
+        }
+        match baca_message_template(
+            &path,
+            args.cleanup.is_some(),
+            args.allow_empty_message || args.edit,
+        ) {
+            Ok(bersih) => args.message = Some(bersih),
+            Err(e) => {
+                // Isi template yang melanggar aturan
+                // pesan (trailer palsu, kontrol, terlalu
+                // panjang) berkode invalid_message
+                // seperti --message; masalah berkasnya
+                // invalid_message_template.
+                let kode = if e.contains("Hiji-Source:")
+                    || e.contains("karakter kontrol")
+                    || e.contains("maks 10.000 karakter")
+                {
+                    "invalid_message"
+                } else {
+                    "invalid_message_template"
+                };
+                return Err(gagal_awal(&args, kode, e));
+            }
+        }
+    }
 
     // --message-file dibaca sebelum apa pun ditulis; tidak
     // boleh bareng --message (dua sumber pesan, tidak ada

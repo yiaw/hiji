@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.40.0](https://img.shields.io/badge/version-0.40.0-blueviolet)
+![Version: 0.41.0](https://img.shields.io/badge/version-0.41.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -95,6 +95,30 @@ anything is written (failure code `invalid_message_file` with
 `--json`), unless `--allow-empty-message` permits the empty file as
 described below. In `--json` output `message` holds the effective text and
 `message_file` the path exactly as given (`null` without the flag).
+
+For a reusable message, keep it in a template file and pass
+`--message-template`, like `git commit --template`:
+
+```bash
+hiji ./repo-a ./repo-b ./merged --message-template merge-template.txt --json
+hiji ./repo-a ./repo-b ./merged --message-template merge-template.txt --edit
+```
+
+The template file follows the same rules as `--message-file` (UTF-8, at
+most 64 KiB, CRLF normalized, the same message validation), and its text
+becomes the merge commit message. With `--edit` the template is the
+editor's starting text instead, and an empty template is allowed as an
+empty draft to fill in. Placeholders in the template are left exactly as
+written; hiji does not substitute anything. `--message-template` cannot
+be combined with `--message`, `--message-file`, or `--verify`, and
+repeating it is refused; a missing file, a folder, invalid UTF-8, or an
+empty file (without `--edit` or `--allow-empty-message`) is refused
+before anything is written with failure code `invalid_message_template`
+under `--json`. It is different from `--template`, the repository
+template folder, and the two can be used together. In `--json` output
+`message` holds the effective text and `message_template` the path
+exactly as given (`null` without the flag), in both `--dry-run` and the
+merge result; a dry run still reads and validates the template file.
 
 ## Allow an empty merge message
 
