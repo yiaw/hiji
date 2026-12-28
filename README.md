@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.54.0](https://img.shields.io/badge/version-0.54.0-blueviolet)
+![Version: 0.55.0](https://img.shields.io/badge/version-0.55.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1941,8 +1941,13 @@ the output so corrupt or missing objects fail verification instead
 of passing on reachable history alone (dangling objects, which are
 normal after fetches, do not fail it). Passing verify means the
 merged histories, folders, and Git objects are intact; it does not
-cover submodule contents or Git LFS objects, which live outside
-the repository (see Limitations). The exit code is non-zero when
+cover submodule contents, which live outside the repository, or
+the Git LFS objects behind any pointer files in the merged tree:
+verify detects and reports Git LFS pointer files (a text warning
+naming each path, and the JSON `lfs_pointers` field below) because
+those objects are not downloaded or checked, so a passing verify
+is not proof the LFS objects are available or intact (see
+Limitations). The exit code is non-zero when
 anything is missing, so it can gate a script or CI step. Temporary
 refs used during verification are removed afterwards.
 
@@ -1955,7 +1960,13 @@ branch, commit, commit count, reachable, folder status
 per-source status), and `failures` with stable machine-readable
 codes such as `folder_missing`, `history_unreachable`,
 `merge_commit_not_found`, `fsck_failed`, `output_shallow`,
-`trailer_unknown_object`, and `source_unavailable`. An empty source
+`trailer_unknown_object`, and `source_unavailable`. Verify JSON
+also always carries `lfs_pointers` (`count`, up to 20 `paths` in
+sorted order, `pointers` with each `path`, `oid`, `size`, and
+`verification: "not_verified"`, `truncated`, and `scan_complete`)
+and `invalid_lfs_pointers` for files with the exact Git LFS
+pointer header but a broken `oid` or `size`, which fail verify
+with code `invalid_lfs_pointer` with or without `--strict`. An empty source
 is reported as status `empty`, not a failure. The exit code is the
 same as text mode, and failures before verification can even start
 (missing output, not a repository) still print one JSON object.
@@ -1981,6 +1992,12 @@ report it: a folder that changed after the merge fails with
 `folder_changed`, a source that moved since the merge fails with
 `source_moved`, and a merge without `Hiji-Source:` trailers fails
 with `trailer_missing` because drift cannot be proven either way.
+Strict also fails with `lfs_pointer_unverified` when the merged
+tree contains Git LFS pointer files, because their objects are
+not verified here; without `--strict` the same finding is only a
+warning. A healthy repository that uses Git LFS therefore fails
+strict verify on purpose, until its LFS objects are fetched and
+checked separately with Git LFS.
 An empty source still passes in strict mode (it is a legitimate
 state, reported as status `empty`), existing failure codes keep
 their meaning, and `--strict` without `--verify` is refused with
@@ -2109,11 +2126,25 @@ The tests check the contents of the folders, that every history is carried over,
   folder, so submodule paths and URLs need a manual review after a
   merge. Clone the result with `git clone --recurse-submodules` once
   the paths point where you want them.
-- Git LFS: LFS objects are not transferred or verified by the merge,
-  by `--verify`, or by `--verify --bundle`; the tree comparison covers
-  the pointer files, not the
-  objects behind them. Review `.gitattributes` from the sources and
-  test a fresh clone with Git LFS enabled before publishing.
+- Git LFS: `--verify` and `--verify --bundle` only detect and
+  report Git LFS pointer files in the merged tree, in both text
+  and JSON output; neither downloads nor checks the existence,
+  completeness, or integrity of the LFS objects those pointers
+  reference, and the merge does not transfer them either. A
+  passing verification is therefore not proof the LFS objects are
+  available or intact: without `--strict` the finding is only a
+  warning, while `--strict` fails on it, and the LFS objects must
+  be fetched and checked separately with Git LFS before the
+  merged result is relied on. Detection covers pointer files in
+  the merged tree only (regular files under 1024 bytes whose
+  contents match the pointer format exactly), not LFS objects
+  elsewhere in history, large files stored directly in Git, or
+  pointer-like files at or over that size; a plain text file that
+  exactly matches the pointer format is reported as a pointer,
+  and one carrying the exact pointer header with a broken `oid`
+  or `size` fails verification as `invalid_lfs_pointer`. Review
+  `.gitattributes` from the sources and test a fresh clone with
+  Git LFS enabled before publishing.
 - Option names are in Indonesian (`--nama-a`, `--nama-b`), matching the tool's own messages.
 
 ## License

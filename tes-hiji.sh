@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5354,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,7 +5458,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5537,7 +5537,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5623,7 +5623,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5690,7 +5690,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5825,7 +5825,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 
 
 
@@ -5935,7 +5935,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6125,10 +6125,10 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
 cd "$TMP"
 
-# 69. --verify --bundle <berkas> (0.54.0, tim
+# 69. --verify --bundle <berkas> (0.55.0, tim
 # Zeus+Aegir+Ra): bundle diperiksa langsung
 # tanpa clone manual, berkas tidak diubah,
 # rusak/tanpa trailer gagal berkode.
@@ -6290,7 +6290,229 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.54.0" ] || gagal "version bukan hiji 0.54.0"
+[ "$("$BIN" --version)" = "hiji 0.55.0" ] || gagal "version bukan hiji 0.55.0"
+cd "$TMP"
+
+
+
+# 70. verify mendeteksi pointer Git LFS di pohon hasil
+# (teks + JSON, strict gagal berkode, bundle sama,
+# palsu tidak dituduh, rusak selalu gagal)
+mkdir -p "$TMP/lfs70-a/sub/dalam" && cd "$TMP/lfs70-a" && git init -q -b main
+printf 'version https://git-lfs.github.com/spec/v1\noid sha256:%s\nsize 12345\n' \
+  "$(printf 'a%.0s' $(seq 64))" > besar.bin
+printf 'version https://git-lfs.github.com/spec/v1\nsize 999\noid sha256:%s\n' \
+  "$(printf 'b%.0s' $(seq 64))" > sub/dalam/video.mp4
+printf 'version https://git-lfs.github.com/spec/v2\noid sha256:abc\nsize 1\n' > palsu.txt
+printf 'catatan git-lfs\nversion https://git-lfs.github.com/spec/v1\n' > tengah.txt
+printf '*.bin filter=lfs diff=lfs merge=lfs -text\n' > .gitattributes
+python3 -c "
+isi = 'version https://git-lfs.github.com/spec/v1\noid sha256:' + 'c' * 64 + '\nsize 5\n'
+open('raksasa.bin', 'w').write(isi + 'x' * 2000)"
+echo "isi lfs70 a" > isi.txt
+git add . && git commit -qm "lfs70 a"
+printf 'version https://git-lfs.github.com/spec/v1\noid sha256:%s\nsize 7\n' \
+  "$(printf 'd%.0s' $(seq 64))" > lama.bin
+git add lama.bin && git commit -qm "pointer lama"
+git rm -q lama.bin && git commit -qm "hapus pointer lama"
+buat_repo lfs70-b "isi lfs70 B"
+cd "$TMP"
+"$BIN" "$TMP/lfs70-a" "$TMP/lfs70-b" "$TMP/hasil-lfs70" \
+  --bundle "$TMP/hasil-lfs70.bundle" > /dev/null \
+  || gagal "gabung lfs70 gagal"
+# teks: lolos dengan peringatan, dua pointer asli saja;
+# palsu, raksasa >=1024, .gitattributes, dan pointer
+# commit lama yang sudah dihapus tidak dilaporkan
+"$BIN" --verify "$TMP/hasil-lfs70" "$TMP/lfs70-a" "$TMP/lfs70-b" \
+  > "$TMP/out70.txt" || gagal "verify lfs70 harusnya lolos dengan peringatan"
+grep -qF "Peringatan: ditemukan 2 berkas pointer Git LFS di pohon hasil; objek LFS-nya tidak ikut terverifikasi, jadi verifikasi riwayat tetap lolos, tetapi isi berkas besar tersebut belum terbukti utuh." \
+  "$TMP/out70.txt" || gagal "verify lfs70 peringatan LFS tidak persis"
+grep -q "bukan isi utuh" "$TMP/out70.txt" \
+  || gagal "verify lfs70 kalimat utama masih mengklaim utuh"
+[ "$(grep -c '^- pointer LFS:' "$TMP/out70.txt")" -eq 2 ] \
+  || gagal "verify lfs70 jumlah baris pointer bukan 2"
+grep -q "^- pointer LFS: lfs70-a/besar.bin (oid sha256:$(printf 'a%.0s' $(seq 64)), size 12345)$" \
+  "$TMP/out70.txt" || gagal "verify lfs70 pointer besar.bin tidak dilaporkan persis"
+grep -q "^- pointer LFS: lfs70-a/sub/dalam/video.mp4 " "$TMP/out70.txt" \
+  || gagal "verify lfs70 pointer subfolder dalam tidak dilaporkan"
+grep -q "palsu.txt\|raksasa.bin\|lama.bin\|tengah.txt" "$TMP/out70.txt" \
+  && gagal "verify lfs70 menuduh berkas palsu/raksasa/lama"
+# JSON: stdout murni, daftar + oid/size + status
+"$BIN" --verify "$TMP/hasil-lfs70" "$TMP/lfs70-a" "$TMP/lfs70-b" --json \
+  > "$TMP/out70.json" || gagal "verify lfs70 --json harusnya lolos"
+python3 - "$TMP/out70.json" <<'PYEOF70' || gagal "json verify lfs70 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["failures"] == [], d
+lfs = d["lfs_pointers"]
+assert lfs["count"] == 2 and lfs["truncated"] is False, lfs
+assert lfs["scan_complete"] is True, lfs
+assert lfs["paths"] == ["lfs70-a/besar.bin", "lfs70-a/sub/dalam/video.mp4"], lfs
+assert lfs["pointers"][0] == {
+    "path": "lfs70-a/besar.bin",
+    "oid": "sha256:" + "a" * 64,
+    "size": 12345,
+    "verification": "not_verified",
+}, lfs
+assert lfs["pointers"][1]["oid"] == "sha256:" + "b" * 64, lfs
+assert lfs["pointers"][1]["size"] == 999, lfs
+assert d["invalid_lfs_pointers"] == {"count": 0, "entries": [], "truncated": False}, d
+PYEOF70
+# strict: gagal teks + JSON berkode, daftar sama
+"$BIN" --verify --strict "$TMP/hasil-lfs70" "$TMP/lfs70-a" "$TMP/lfs70-b" \
+  > "$TMP/out70strict.txt" 2>&1 \
+  && gagal "verify strict lfs70 harusnya gagal"
+grep -qF "Dalam mode strict, temuan ini membuat verifikasi gagal." \
+  "$TMP/out70strict.txt" || gagal "verify strict lfs70 tidak menyebut strict gagal"
+"$BIN" --verify --strict "$TMP/hasil-lfs70" "$TMP/lfs70-a" "$TMP/lfs70-b" --json \
+  > "$TMP/out70strict.json" 2>/dev/null \
+  && gagal "verify strict lfs70 --json harusnya gagal"
+python3 - "$TMP/out70strict.json" <<'PYEOF70S' || gagal "json verify strict lfs70 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is False and d["strict"] is True, d
+assert [f["code"] for f in d["failures"]] == ["lfs_pointer_unverified"], d
+assert "2 berkas pointer Git LFS" in d["failures"][0]["message"], d
+assert "lfs70-a/besar.bin" in d["failures"][0]["message"], d
+assert d["lfs_pointers"]["count"] == 2, d
+PYEOF70S
+# bundle-verify: laporan pointer sama persis
+"$BIN" --verify --bundle "$TMP/hasil-lfs70.bundle" > "$TMP/out70bundle.txt" \
+  || gagal "verify bundle lfs70 harusnya lolos dengan peringatan"
+grep -qF "Peringatan: ditemukan 2 berkas pointer Git LFS di pohon hasil" \
+  "$TMP/out70bundle.txt" || gagal "verify bundle lfs70 peringatan LFS hilang"
+[ "$(grep -c '^- pointer LFS:' "$TMP/out70bundle.txt")" -eq 2 ] \
+  || gagal "verify bundle lfs70 jumlah baris pointer bukan 2"
+"$BIN" --verify --bundle "$TMP/hasil-lfs70.bundle" --json \
+  > "$TMP/out70bundle.json" || gagal "verify bundle lfs70 --json harusnya lolos"
+python3 - "$TMP/out70bundle.json" "$TMP/out70.json" <<'PYEOF70B' || gagal "json verify bundle lfs70 tidak sama dengan verify biasa"
+import json, sys
+bundle = json.load(open(sys.argv[1]))
+biasa = json.load(open(sys.argv[2]))
+assert bundle["ok"] is True and bundle["failures"] == [], bundle
+assert bundle["lfs_pointers"] == biasa["lfs_pointers"], bundle
+assert bundle["invalid_lfs_pointers"] == biasa["invalid_lfs_pointers"], bundle
+PYEOF70B
+"$BIN" --verify --strict --bundle "$TMP/hasil-lfs70.bundle" --json \
+  > "$TMP/out70bundlestrict.json" 2>/dev/null \
+  && gagal "verify bundle strict lfs70 harusnya gagal"
+grep -q '"code":"lfs_pointer_unverified"' "$TMP/out70bundlestrict.json" \
+  || gagal "verify bundle strict lfs70 tidak berkode lfs_pointer_unverified"
+# bersih tanpa LFS: daftar kosong hadir, strict lolos
+buat_repo bersih70-a "isi bersih70 A"
+buat_repo bersih70-b "isi bersih70 B"
+cd "$TMP"
+"$BIN" "$TMP/bersih70-a" "$TMP/bersih70-b" "$TMP/hasil-bersih70" > /dev/null \
+  || gagal "gabung bersih70 gagal"
+"$BIN" --verify --strict "$TMP/hasil-bersih70" "$TMP/bersih70-a" "$TMP/bersih70-b" \
+  --json > "$TMP/out70bersih.json" \
+  || gagal "verify strict bersih70 harusnya lolos"
+python3 - "$TMP/out70bersih.json" <<'PYEOF70C' || gagal "json verify bersih70 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["failures"] == [], d
+assert d["lfs_pointers"] == {
+    "count": 0, "paths": [], "pointers": [],
+    "truncated": False, "scan_complete": True,
+}, d
+assert d["invalid_lfs_pointers"]["count"] == 0, d
+PYEOF70C
+# pointer rusak: header persis tapi oid/size tidak sah
+# gagal di mode biasa maupun strict, kode terpisah
+mkdir -p "$TMP/lfs70-rusak" && cd "$TMP/lfs70-rusak" && git init -q -b main
+printf 'version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 10\n' \
+  > rusak-oid.bin
+printf 'version https://git-lfs.github.com/spec/v1\noid sha256:%s\nsize abc\n' \
+  "$(printf 'e%.0s' $(seq 64))" > rusak-size.bin
+echo "isi rusak70" > isi.txt
+git add . && git commit -qm "lfs70 rusak"
+cd "$TMP"
+"$BIN" "$TMP/lfs70-rusak" "$TMP/lfs70-b" "$TMP/hasil-rusak70" \
+  --bundle "$TMP/hasil-rusak70.bundle" > /dev/null \
+  || gagal "gabung rusak70 gagal"
+"$BIN" --verify "$TMP/hasil-rusak70" "$TMP/lfs70-rusak" "$TMP/lfs70-b" \
+  > "$TMP/out70rusak.txt" 2>&1 \
+  && gagal "verify rusak70 harusnya gagal walau tanpa strict"
+grep -q "^- pointer LFS rusak: lfs70-rusak/rusak-oid.bin (invalid_oid)$" \
+  "$TMP/out70rusak.txt" || gagal "verify rusak70 oid rusak tidak dilaporkan"
+grep -q "^- pointer LFS rusak: lfs70-rusak/rusak-size.bin (invalid_size)$" \
+  "$TMP/out70rusak.txt" || gagal "verify rusak70 size rusak tidak dilaporkan"
+"$BIN" --verify "$TMP/hasil-rusak70" "$TMP/lfs70-rusak" "$TMP/lfs70-b" --json \
+  > "$TMP/out70rusak.json" 2>/dev/null \
+  && gagal "verify rusak70 --json harusnya gagal"
+python3 - "$TMP/out70rusak.json" <<'PYEOF70R' || gagal "json verify rusak70 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is False, d
+assert [f["code"] for f in d["failures"]] == ["invalid_lfs_pointer"], d
+assert d["lfs_pointers"]["count"] == 0, d
+rusak = d["invalid_lfs_pointers"]
+assert rusak["count"] == 2 and rusak["truncated"] is False, rusak
+assert rusak["entries"] == [
+    {"path": "lfs70-rusak/rusak-oid.bin", "reason": "invalid_oid"},
+    {"path": "lfs70-rusak/rusak-size.bin", "reason": "invalid_size"},
+], rusak
+PYEOF70R
+"$BIN" --verify --bundle "$TMP/hasil-rusak70.bundle" --json \
+  > "$TMP/out70rusakbundle.json" 2>/dev/null \
+  && gagal "verify bundle rusak70 harusnya gagal"
+grep -q '"code":"invalid_lfs_pointer"' "$TMP/out70rusakbundle.json" \
+  || gagal "verify bundle rusak70 tidak berkode invalid_lfs_pointer"
+# lebih dari 20 pointer: count total, daftar terpotong
+mkdir -p "$TMP/lfs70-banyak" && cd "$TMP/lfs70-banyak" && git init -q -b main
+for i in $(seq -w 1 21); do
+  printf 'version https://git-lfs.github.com/spec/v1\noid sha256:%s\nsize %s\n' \
+    "$(printf 'f%.0s' $(seq 64))" "$i" > "p$i.bin"
+done
+echo "isi banyak70" > isi.txt
+git add . && git commit -qm "lfs70 banyak"
+cd "$TMP"
+"$BIN" "$TMP/lfs70-banyak" "$TMP/lfs70-b" "$TMP/hasil-banyak70" > /dev/null \
+  || gagal "gabung banyak70 gagal"
+"$BIN" --verify "$TMP/hasil-banyak70" "$TMP/lfs70-banyak" "$TMP/lfs70-b" --json \
+  > "$TMP/out70banyak.json" || gagal "verify banyak70 --json harusnya lolos"
+python3 - "$TMP/out70banyak.json" <<'PYEOF70M' || gagal "json verify banyak70 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+lfs = d["lfs_pointers"]
+assert lfs["count"] == 21 and lfs["truncated"] is True, lfs
+assert len(lfs["paths"]) == 20 and len(lfs["pointers"]) == 20, lfs
+assert lfs["paths"][0] == "lfs70-banyak/p01.bin", lfs
+assert lfs["paths"][-1] == "lfs70-banyak/p20.bin", lfs
+PYEOF70M
+"$BIN" --verify "$TMP/hasil-banyak70" "$TMP/lfs70-banyak" "$TMP/lfs70-b" \
+  > "$TMP/out70banyak.txt" || gagal "verify banyak70 harusnya lolos"
+grep -q "^- \.\.\. dan 1 pointer LFS lain$" "$TMP/out70banyak.txt" \
+  || gagal "verify banyak70 baris sisa pointer hilang"
+# path ber-newline: JSON escape sah, teks tanpa baris palsu
+mkdir -p "$TMP/lfs70-aneh" && cd "$TMP/lfs70-aneh" && git init -q -b main
+printf 'version https://git-lfs.github.com/spec/v1\noid sha256:%s\nsize 42\n' \
+  "$(printf '9%.0s' $(seq 64))" > "$(printf 'aneh\nbaris.bin')"
+echo "isi aneh70" > isi.txt
+git add . && git commit -qm "lfs70 aneh"
+cd "$TMP"
+"$BIN" "$TMP/lfs70-aneh" "$TMP/lfs70-b" "$TMP/hasil-aneh70" > /dev/null \
+  || gagal "gabung aneh70 gagal"
+"$BIN" --verify "$TMP/hasil-aneh70" "$TMP/lfs70-aneh" "$TMP/lfs70-b" --json \
+  > "$TMP/out70aneh.json" || gagal "verify aneh70 --json harusnya lolos"
+python3 - "$TMP/out70aneh.json" <<'PYEOF70A' || gagal "json verify aneh70 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["lfs_pointers"]["paths"] == ["lfs70-aneh/aneh\nbaris.bin"], d
+PYEOF70A
+"$BIN" --verify "$TMP/hasil-aneh70" "$TMP/lfs70-aneh" "$TMP/lfs70-b" \
+  > "$TMP/out70aneh.txt" || gagal "verify aneh70 harusnya lolos"
+[ "$(grep -c '^- pointer LFS:' "$TMP/out70aneh.txt")" -eq 1 ] \
+  || gagal "verify aneh70 baris pointer bukan 1"
+grep -qF 'lfs70-aneh/aneh\nbaris.bin' "$TMP/out70aneh.txt" \
+  || gagal "verify aneh70 path newline tidak di-escape di teks"
+[ "$(grep -c '^baris' "$TMP/out70aneh.txt")" -eq 0 ] \
+  || gagal "verify aneh70 path menyisipkan baris palsu"
+"$BIN" --help > "$TMP/help70.txt" || gagal "--help70 gagal"
+grep -q "lfs_pointer_unverified" "$TMP/help70.txt" \
+  || gagal "help tidak menyebut lfs_pointer_unverified"
+grep -q "invalid_lfs_pointer" "$TMP/help70.txt" \
+  || gagal "help tidak menyebut invalid_lfs_pointer"
 cd "$TMP"
 
 

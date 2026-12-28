@@ -788,14 +788,14 @@ fn usage() -> &'static str {
   --note <text>          Git note attached to the merge commit, repeatable, also --note=<text>; every --note is one line and becomes its own paragraph, in flag order, in a single git note on the merge commit at refs/notes/commits, readable with git notes show in the merged repository, attached after the merge commit and before any tag, without changing the merge commit, its message, or its trailers. Exact duplicate notes collapse to one paragraph, first occurrence kept, and the limits count after that collapse: at most 16 notes, each at most 2000 characters and 8000 characters in total; empty or whitespace-only notes, control characters (including newline and tab, so one --note is always one line), and a note starting with Hiji-Source: are refused. Text starting with a dash uses the --note=<text> form. The note commit follows the merge commit committer identity and date, like --tag. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --ref-format, --template), because the notes ref lives in the resulting git directory. A branch push does not carry the notes ref along: push refs/notes/commits separately when publishing. Refused notes and combining --note with --verify fail with invalid_note before anything is checked or written, and a git notes failure mid-merge fails with note_failed and cleans the half-made output (and separate git directory) up. Verify a result with notes without this flag, as usual; --verify does not check or require notes (not with --verify)
   --reflog-message <text>  Reflog message for the merge commit entry on the output branch and HEAD in the merged repository, the manual-git equivalent of setting GIT_REFLOG_ACTION for the merge; also --reflog-message=<text>, once only. One line, at most 1024 characters after trimming, must not be empty or whitespace only, and no control characters (including newline, carriage return, and tab); leading and trailing whitespace is trimmed and the trimmed text is what is stored and shown. Text starting with a dash uses the --reflog-message=<text> form. Read it back with git reflog show --format=%gs in the merged repository. The explicit flag wins over a GIT_REFLOG_ACTION already set in the environment, and only the merge commit reflog entry gets this message: tag and notes reflogs do not. With --bare the branch and HEAD reflog entries are still created with this message (without the flag a bare result keeps git's default of no reflogs), with --separate-git-dir the reflog lives in the separate git directory, and --tag and --note still work. --dry-run shows the planned message and writes nothing. Without the flag behaviour is exactly as before, except merge and dry-run JSON gain a reflog_message:null field. Repeating it, an empty or over-long or control-character text, a dash-leading text in the separate-word form, and combining it with --verify are refused with invalid_reflog_message before anything is written: hiji --reflog-message \"merge for release\", hiji --reflog-message=-penting, hiji --dry-run --reflog-message \"merge for release\" are all fine. --verify does not check the reflog (not with --verify)\n
   --depth <n>            Limit how much history is fetched from remote sources, like git clone --depth: also --depth=<n>, once only, a positive whole number from 1 to 2147483647, so --depth 50 fetches the newest 50 levels of history from each remote source head. Only remote sources are limited: a local source is fetched in full, is not cut, and is not turned shallow, and hiji warns on stderr that --depth does not apply to it. The result of a depth-limited remote fetch is shallow and is NOT a complete history: older commits that were not fetched are simply not in the merged repository, and no size or percentage saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Depth: <n> trailer, and --verify then reports the result honestly as shallow (dangkal) instead of claiming complete history; a shallow output without that trailer still fails verification as before. If a remote or protocol cannot serve a shallow fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a depth:null field; with it, merge and dry-run JSON carry the positive integer. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with --verify or --unshallow are refused with invalid_depth before anything is written: hiji --depth 50, hiji --depth=50, and hiji --dry-run --depth 50 are all fine. Hiji has no --unshallow flag: deepen a shallow source in the source repository first (git fetch --unshallow there), then merge without --depth for full history. Verify a depth result without this flag, as usual (not with --verify)\n
-  --filter <spec>        Fetch remote sources as a partial clone, like git clone --filter: also --filter=<spec>, once only. Supported specs are exactly blob:none (no blobs up front), tree:0 (no trees or blobs up front), and blob:limit=<size> (skip blobs larger than <size>, a positive whole number with an optional k, m, or g suffix, for example blob:limit=1m); anything else is refused with invalid_filter before anything is written, and the spec is never passed to git unchecked. The same spec applies to every remote source; a local source is fetched in full and hiji warns on stderr that --filter does not apply to it. A filtered result is partial and is NOT complete: objects that were filtered out are missing until something needs them, and then git fetches them lazily from the promisor remote hiji records for each filtered source, so checkout and history browsing can need network access to that source and can fail offline. No size or time saving is promised. When the filter was actually applied to a remote fetch, the merge commit records a Hiji-Filter: <spec> trailer and --verify reports the result honestly as partial instead of claiming completeness. If a remote or protocol cannot serve a filtered fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a filter:null field; with it, merge and dry-run JSON carry the spec string. A missing, empty, unknown, or repeated value, and combining it with --verify, are refused with invalid_filter before anything is written: hiji --filter=blob:none, hiji --filter blob:none, and hiji --dry-run --filter=blob:none are all fine. Verify a filtered result without this flag, as usual (not with --verify)\n  --jobs <n>             Fetch or copy the sources in parallel, at most <n> at a time; also --jobs=<n>, once only, a whole number from 1 to 16, so --jobs 4 fetches up to four sources at once. The default is 1, which fetches one source at a time exactly as before. The merged result is identical whatever <n> is: merge-commit parents, Hiji-Source trailers, folders, and message order all follow the order the sources were given, never the order they finished in. Each source is fetched into its own temporary staging repository inside the output git directory and then imported into the output in input order, and the staging copies are removed before the merge finishes, so a parallel merge needs temporary disk space for those copies on top of the result itself. Parallel fetching mainly helps when several remote sources are slow to reach; local sources may not get any faster, and no time saving is promised. If one source fails, the error names that source, the half-made output is cleaned up, and the exit code is non-zero, with no fake success. --dry-run only records the planned number and fetches nothing. In --json output the dry-run plan and the merge result always carry a jobs integer (1 without the flag), and stdout stays one pure JSON object; --verbose diagnostics stay on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with --verify are refused with invalid_jobs before anything is written: hiji --jobs 4, hiji --jobs=4, and hiji --dry-run --jobs 4 are all fine. Relative source and output paths are resolved from the folder hiji is started in, whatever the --jobs value, and so are relative --message-file, --message-template, --template, --bundle, and --separate-git-dir paths: they are resolved once from that starting folder, never from a source repository or the output folder. Every one of those paths is shown in summaries and JSON exactly as given, not rewritten to an absolute path. A symlink given to --message-file or --message-template is followed and the file is read once before anything is written; --template and the --bundle destination keep refusing symlinks. Verify a parallel merge result without this flag, as usual (not with --verify)\n  --timeout <seconds>    Limit how long fetching each remote source may take: also --timeout=<seconds>, once only, a whole number of seconds from 1 to 86400, so --timeout 30 gives each remote source at most 30 seconds, counted from when that source's fetch starts, not a total across sources, so it stays deterministic with --jobs. A fetch that runs past the limit is aborted, the error names the source and the limit, the half-made output is cleaned up, and hiji never silently retries without the limit. Local sources are not limited and hiji warns on stderr that --timeout does not apply to them. The timeout only aborts a fetch that takes too long; it does not make fetching faster and no time saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Timeout: <seconds> trailer. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a timeout:null field; with it, merge and dry-run JSON carry the integer. A missing, non-numeric, zero, negative, fractional, or over-86400 value, repeating the flag, and combining it with --verify are refused with invalid_timeout before anything is written: hiji --timeout 30, hiji --timeout=30, and hiji --dry-run --timeout 30 are all fine. Verify a timeout result without this flag, as usual (not with --verify)\n  --retry <n>            Retry fetching a remote source that fails temporarily: also --retry=<n>, once only, a whole number from 0 to 5, meaning n extra attempts after the first, so --retry 2 tries at most three times in total and --retry 0 is one attempt exactly as without the flag. Only temporary remote failures are retried (connection dropped, temporary DNS failure, fetch timeout, server error), with a rising wait of 1, 3, 7, 15, then 31 seconds between attempts, logged one line per retry on stderr so stdout JSON stays pure; --timeout still limits each attempt on its own. Failures that cannot succeed on a retry (authentication refused, repository or branch not found, shallow source) are never retried, and local sources are never retried either: hiji warns on stderr that --retry does not apply to them. Retrying does not make fetching faster and no time saving is promised; if every attempt fails, hiji fails naming the source and the number of attempts, the half-made output is cleaned up, and there is no fake success. The merged result is identical to a merge that succeeded first time: same parents, trailers, folders, and source order. When the flag was applied to a remote source, the merge commit records a Hiji-Retry: <n> trailer (including an explicit 0). Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a retry:null field; with it, merge and dry-run JSON carry the integer and verify JSON reads it back from the trailer. A missing, non-numeric, negative, fractional, over-5, or repeated value, and combining it with --verify, are refused with invalid_retry before anything is written: hiji --retry 2, hiji --retry=2, and hiji --dry-run --retry 2 are all fine. Verify a retry result without this flag, as usual (not with --verify)\n  -4, --ipv4 / -6, --ipv6  Fetch remote sources over IPv4 only (-4, --ipv4) or IPv6 only (-6, --ipv6), like git fetch -4/-6: exactly one of the four forms, once only, without a value, so hiji --ipv4 <remote-a> <remote-b> <output> and hiji -6 --json <remote-a> <remote-b> <output> are fine, while repeating it (including the alias, such as -4 --ipv4), combining both families, a value form such as --ipv4=true or -4=1, a combined short form such as -46, and combining it with --verify are refused with invalid_ip_version before anything is written. The limit applies to every fetch of a remote source and to resolving a remote source's branch and head before fetching: git ls-remote does not accept -4/-6, so hiji resolves those with a restricted fetch probe into a temporary repository instead of an unrestricted ls-remote, and --timeout, --retry, and --jobs keep applying to each attempt and source as usual. Local sources are not affected and are fetched as usual; when every source is local hiji warns once on stderr that the limit does not apply and carries on, and no Hiji-IP-Version trailer is recorded. When at least one remote source was actually fetched under the limit, the merge commit records a Hiji-IP-Version: 4 or Hiji-IP-Version: 6 trailer. Be honest about the limit: it only restricts how hiji itself fetches remote sources; it does not filter repository contents, history, or addresses written inside a repository, and a proxy, an external transport, a redirect, an SSH or credential helper, or lazy promisor fetching after a --filter merge can still resolve or connect outside this limit. If a remote has no address in the chosen family the fetch fails and hiji never silently falls back to the other family. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an ip_version:null field; with it, merge and dry-run JSON carry the integer 4 or 6, and verify JSON always reports ip_version:null because verify does not fetch under this flag. Verify an --ipv4/--ipv6 result without this flag, as usual (not with --verify)\n  --bundle <file>        Also write a git bundle of the merged repository to <file> after the merge commit is created, so the result can be moved or cloned without a server: also --bundle=<file>, once only. The bundle contains HEAD, the output branch, and the --tag tag when one is made, with the full history behind them, so git clone <file> gives a repository whose history reaches every source head. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside a local source, or inside the --template folder; anything else is refused with invalid_bundle before anything is written. The bundle path is not recorded in the merge commit message or trailers, so a local path never leaks into the history. Warning: a bundle is a copy of the repository history and is not encrypted; anyone who gets the file gets that history, so treat it like the repository itself. Without the flag behaviour is exactly as before, except merge, dry-run, and folder-verify JSON gain a bundle:null field; with it, merge and dry-run JSON carry the path exactly as given, bundle-verify JSON carries it too with output null, and --dry-run never creates the file. If writing the bundle fails, the partial bundle file is removed and the half-made output is cleaned up like other late failures, so the merge can simply be repeated. Repeating the flag and a missing value are refused with invalid_bundle before anything is written. With --verify and no positional arguments or --output, --bundle instead checks an existing bundle file directly, without a manual clone: hiji --verify --bundle <file> imports the bundle into a temporary bare repository (no checkout, no network, no hooks; the temporary repository is removed afterwards), proves the merge commit in the result ref history (HEAD when present, otherwise the single branch, otherwise the single tag), that its parents match the Hiji-Source trailers per source in order, that every source history is reachable, whether each source folder matches or changed, and that git fsck --full passes. The bundle file is only read and never changed, a symlink to it is followed like other explicit input files, and a relative path is resolved once from the starting folder while summaries and JSON show it exactly as given. Verify JSON keeps the usual verify shape with bundle set to that path and output null; each source entry carries folder, branch, and commit from the trailer with repo and moved null, because the bundle does not record where the sources live now. A missing file fails with bundle_not_found, a file that is not a git bundle (including a folder) with bundle_invalid, a damaged or truncated bundle with bundle_corrupt, a bundle that needs prerequisite commits outside the file with bundle_prerequisite_missing, and a sound bundle without Hiji-Source trailers (for example one made before trailers existed) with trailer_missing; none of them passes partially, and the exit code is the same non-zero as a failed folder verify. Positional arguments, --output, --dry-run, and --nama/--branch with this form are refused with invalid_bundle, and merge-only flags keep their usual verify refusals. Passing proves the bundle contents are consistent; it does not prove who made it, because trailers are claims inside the commit, and it does not cover submodule contents or Git LFS objects (see the README Limitations)\n
+  --filter <spec>        Fetch remote sources as a partial clone, like git clone --filter: also --filter=<spec>, once only. Supported specs are exactly blob:none (no blobs up front), tree:0 (no trees or blobs up front), and blob:limit=<size> (skip blobs larger than <size>, a positive whole number with an optional k, m, or g suffix, for example blob:limit=1m); anything else is refused with invalid_filter before anything is written, and the spec is never passed to git unchecked. The same spec applies to every remote source; a local source is fetched in full and hiji warns on stderr that --filter does not apply to it. A filtered result is partial and is NOT complete: objects that were filtered out are missing until something needs them, and then git fetches them lazily from the promisor remote hiji records for each filtered source, so checkout and history browsing can need network access to that source and can fail offline. No size or time saving is promised. When the filter was actually applied to a remote fetch, the merge commit records a Hiji-Filter: <spec> trailer and --verify reports the result honestly as partial instead of claiming completeness. If a remote or protocol cannot serve a filtered fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a filter:null field; with it, merge and dry-run JSON carry the spec string. A missing, empty, unknown, or repeated value, and combining it with --verify, are refused with invalid_filter before anything is written: hiji --filter=blob:none, hiji --filter blob:none, and hiji --dry-run --filter=blob:none are all fine. Verify a filtered result without this flag, as usual (not with --verify)\n  --jobs <n>             Fetch or copy the sources in parallel, at most <n> at a time; also --jobs=<n>, once only, a whole number from 1 to 16, so --jobs 4 fetches up to four sources at once. The default is 1, which fetches one source at a time exactly as before. The merged result is identical whatever <n> is: merge-commit parents, Hiji-Source trailers, folders, and message order all follow the order the sources were given, never the order they finished in. Each source is fetched into its own temporary staging repository inside the output git directory and then imported into the output in input order, and the staging copies are removed before the merge finishes, so a parallel merge needs temporary disk space for those copies on top of the result itself. Parallel fetching mainly helps when several remote sources are slow to reach; local sources may not get any faster, and no time saving is promised. If one source fails, the error names that source, the half-made output is cleaned up, and the exit code is non-zero, with no fake success. --dry-run only records the planned number and fetches nothing. In --json output the dry-run plan and the merge result always carry a jobs integer (1 without the flag), and stdout stays one pure JSON object; --verbose diagnostics stay on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with --verify are refused with invalid_jobs before anything is written: hiji --jobs 4, hiji --jobs=4, and hiji --dry-run --jobs 4 are all fine. Relative source and output paths are resolved from the folder hiji is started in, whatever the --jobs value, and so are relative --message-file, --message-template, --template, --bundle, and --separate-git-dir paths: they are resolved once from that starting folder, never from a source repository or the output folder. Every one of those paths is shown in summaries and JSON exactly as given, not rewritten to an absolute path. A symlink given to --message-file or --message-template is followed and the file is read once before anything is written; --template and the --bundle destination keep refusing symlinks. Verify a parallel merge result without this flag, as usual (not with --verify)\n  --timeout <seconds>    Limit how long fetching each remote source may take: also --timeout=<seconds>, once only, a whole number of seconds from 1 to 86400, so --timeout 30 gives each remote source at most 30 seconds, counted from when that source's fetch starts, not a total across sources, so it stays deterministic with --jobs. A fetch that runs past the limit is aborted, the error names the source and the limit, the half-made output is cleaned up, and hiji never silently retries without the limit. Local sources are not limited and hiji warns on stderr that --timeout does not apply to them. The timeout only aborts a fetch that takes too long; it does not make fetching faster and no time saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Timeout: <seconds> trailer. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a timeout:null field; with it, merge and dry-run JSON carry the integer. A missing, non-numeric, zero, negative, fractional, or over-86400 value, repeating the flag, and combining it with --verify are refused with invalid_timeout before anything is written: hiji --timeout 30, hiji --timeout=30, and hiji --dry-run --timeout 30 are all fine. Verify a timeout result without this flag, as usual (not with --verify)\n  --retry <n>            Retry fetching a remote source that fails temporarily: also --retry=<n>, once only, a whole number from 0 to 5, meaning n extra attempts after the first, so --retry 2 tries at most three times in total and --retry 0 is one attempt exactly as without the flag. Only temporary remote failures are retried (connection dropped, temporary DNS failure, fetch timeout, server error), with a rising wait of 1, 3, 7, 15, then 31 seconds between attempts, logged one line per retry on stderr so stdout JSON stays pure; --timeout still limits each attempt on its own. Failures that cannot succeed on a retry (authentication refused, repository or branch not found, shallow source) are never retried, and local sources are never retried either: hiji warns on stderr that --retry does not apply to them. Retrying does not make fetching faster and no time saving is promised; if every attempt fails, hiji fails naming the source and the number of attempts, the half-made output is cleaned up, and there is no fake success. The merged result is identical to a merge that succeeded first time: same parents, trailers, folders, and source order. When the flag was applied to a remote source, the merge commit records a Hiji-Retry: <n> trailer (including an explicit 0). Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a retry:null field; with it, merge and dry-run JSON carry the integer and verify JSON reads it back from the trailer. A missing, non-numeric, negative, fractional, over-5, or repeated value, and combining it with --verify, are refused with invalid_retry before anything is written: hiji --retry 2, hiji --retry=2, and hiji --dry-run --retry 2 are all fine. Verify a retry result without this flag, as usual (not with --verify)\n  -4, --ipv4 / -6, --ipv6  Fetch remote sources over IPv4 only (-4, --ipv4) or IPv6 only (-6, --ipv6), like git fetch -4/-6: exactly one of the four forms, once only, without a value, so hiji --ipv4 <remote-a> <remote-b> <output> and hiji -6 --json <remote-a> <remote-b> <output> are fine, while repeating it (including the alias, such as -4 --ipv4), combining both families, a value form such as --ipv4=true or -4=1, a combined short form such as -46, and combining it with --verify are refused with invalid_ip_version before anything is written. The limit applies to every fetch of a remote source and to resolving a remote source's branch and head before fetching: git ls-remote does not accept -4/-6, so hiji resolves those with a restricted fetch probe into a temporary repository instead of an unrestricted ls-remote, and --timeout, --retry, and --jobs keep applying to each attempt and source as usual. Local sources are not affected and are fetched as usual; when every source is local hiji warns once on stderr that the limit does not apply and carries on, and no Hiji-IP-Version trailer is recorded. When at least one remote source was actually fetched under the limit, the merge commit records a Hiji-IP-Version: 4 or Hiji-IP-Version: 6 trailer. Be honest about the limit: it only restricts how hiji itself fetches remote sources; it does not filter repository contents, history, or addresses written inside a repository, and a proxy, an external transport, a redirect, an SSH or credential helper, or lazy promisor fetching after a --filter merge can still resolve or connect outside this limit. If a remote has no address in the chosen family the fetch fails and hiji never silently falls back to the other family. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an ip_version:null field; with it, merge and dry-run JSON carry the integer 4 or 6, and verify JSON always reports ip_version:null because verify does not fetch under this flag. Verify an --ipv4/--ipv6 result without this flag, as usual (not with --verify)\n  --bundle <file>        Also write a git bundle of the merged repository to <file> after the merge commit is created, so the result can be moved or cloned without a server: also --bundle=<file>, once only. The bundle contains HEAD, the output branch, and the --tag tag when one is made, with the full history behind them, so git clone <file> gives a repository whose history reaches every source head. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside a local source, or inside the --template folder; anything else is refused with invalid_bundle before anything is written. The bundle path is not recorded in the merge commit message or trailers, so a local path never leaks into the history. Warning: a bundle is a copy of the repository history and is not encrypted; anyone who gets the file gets that history, so treat it like the repository itself. Without the flag behaviour is exactly as before, except merge, dry-run, and folder-verify JSON gain a bundle:null field; with it, merge and dry-run JSON carry the path exactly as given, bundle-verify JSON carries it too with output null, and --dry-run never creates the file. If writing the bundle fails, the partial bundle file is removed and the half-made output is cleaned up like other late failures, so the merge can simply be repeated. Repeating the flag and a missing value are refused with invalid_bundle before anything is written. With --verify and no positional arguments or --output, --bundle instead checks an existing bundle file directly, without a manual clone: hiji --verify --bundle <file> imports the bundle into a temporary bare repository (no checkout, no network, no hooks; the temporary repository is removed afterwards), proves the merge commit in the result ref history (HEAD when present, otherwise the single branch, otherwise the single tag), that its parents match the Hiji-Source trailers per source in order, that every source history is reachable, whether each source folder matches or changed, and that git fsck --full passes. The bundle file is only read and never changed, a symlink to it is followed like other explicit input files, and a relative path is resolved once from the starting folder while summaries and JSON show it exactly as given. Verify JSON keeps the usual verify shape with bundle set to that path and output null; each source entry carries folder, branch, and commit from the trailer with repo and moved null, because the bundle does not record where the sources live now. A missing file fails with bundle_not_found, a file that is not a git bundle (including a folder) with bundle_invalid, a damaged or truncated bundle with bundle_corrupt, a bundle that needs prerequisite commits outside the file with bundle_prerequisite_missing, and a sound bundle without Hiji-Source trailers (for example one made before trailers existed) with trailer_missing; none of them passes partially, and the exit code is the same non-zero as a failed folder verify. Positional arguments, --output, --dry-run, and --nama/--branch with this form are refused with invalid_bundle, and merge-only flags keep their usual verify refusals. Passing proves the bundle contents are consistent; it does not prove who made it, because trailers are claims inside the commit, and it does not cover submodule contents or the Git LFS objects behind any pointer files: Git LFS pointer files in the bundle tree are detected and reported exactly like folder verify (text warning and JSON lfs_pointers), but the objects they reference are not downloaded or checked for existence or integrity, so a passing bundle is not proof its LFS objects are available (see the README Limitations)\n
   -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
   -v, --verbose          Print extra diagnostics to stderr only: per source the repository, folder, branch, head commit, and commit count, plus the output folder and the merge commit (for --dry-run, the plan and a clear note that nothing will be written; for --verify, the checks that passed). Stdout is exactly the same as without the flag, human text and JSON alike, and the JSON schema is unchanged with no verbose field, so hiji --verbose, hiji -v, hiji --verbose --json, hiji --verify --verbose, and hiji --dry-run --verbose are all fine. Once only and without a value; --verbose=<anything>, -v<anything> (other than the combined -vq/-qv below), and repeating it are refused with invalid_verbose before anything is written, and combining it with --quiet/-q, including -vq and -qv, is refused with invalid_verbose_quiet (a wrongly shaped verbose is reported first). Errors still go to stderr with the same exit code, and a refused verbose flag prints no diagnostics of its own
   --color[=<always|auto|never>]  Colour the human output labels, like git --color: bare --color means --color=always, --color=never never colours, and the default --color=auto colours only when the destination is a terminal (stdout for the summary, stderr for verbose diagnostics and errors, judged separately), unless NO_COLOR is set (any value, including empty) or TERM=dumb, both of which switch auto off; --color=always wins over NO_COLOR and TERM=dumb. Only mode/status/error labels are coloured (the success word, Dry run, verify pass/fail, the verbose: prefix, and the error prefix); paths, names, hashes, and values stay plain and every colour is closed with a reset. With --json, stdout stays one pure JSON object with no ANSI codes and no color field, while verbose diagnostics on stderr follow the stderr colour decision. Combining it with --quiet, --verbose, --verify, or --dry-run is fine: hiji --color, hiji --color=always, hiji --color=never, hiji --verify --color=always, hiji --dry-run --color=never. A separate value word is not taken (write --color=always, not --color always). Once only; any other value (including empty or different capitalization) and repeating it are refused with invalid_color before anything is written
   --progress             Show plain stage progress lines on stderr, like git --progress: one \"hiji: progress <stage>/<total> <label>\" line per stage (merge: validating inputs, initializing output repository, fetching sources, creating merge commit, finishing output, done; --verify: validating inputs, checking output repository, resolving sources, checking folders and merge commit, checking object integrity, done; --dry-run: validating inputs (dry-run), planning merge (dry-run), done (dry-run, nothing written)). Without the flag progress shows only when stderr is a terminal and --quiet is not given; --progress forces it even when stderr is a file or pipe. Lines are plain text with no ANSI codes and no carriage returns, even with --color=always, and the final done line appears only on success: a failure leaves the error as the last line, with no fake done. Stdout is unchanged, human text and JSON alike, and the JSON schema is unchanged with no progress field, so hiji --progress, hiji --progress --json, hiji --verify --progress, and hiji --dry-run --progress are all fine. Once only and without a value; --progress=<anything>, repeating it, and combining it with --no-progress are refused with invalid_progress before anything is written, and combining it with --quiet/-q is refused with invalid_progress_quiet (a wrongly shaped flag is reported first). An early failure prints no progress at all, and with --json its stdout stays one pure JSON object with the usual failures code and stderr stays empty
   --no-progress          Never show stage progress lines, like git --no-progress, neither on a terminal nor to a file; stdout, JSON, and exit codes are unchanged and there is no progress field in JSON. Combining it with --quiet/-q, --verbose, --color, --verify, --dry-run, or --json is fine: hiji --no-progress, hiji --no-progress --quiet, hiji --verify --no-progress, hiji --dry-run --no-progress --json. Once only and without a value; --no-progress=<anything>, repeating it, and combining it with --progress are refused with invalid_progress before anything is written
   --dry-run              Print the merge plan and exit without writing anything
-  --verify               Check a merged output against its sources and exit; with --bundle <file> and no positional arguments, check that bundle file directly instead (see --bundle)\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers). With --verify --bundle, a changed folder fails the same way; source movement cannot be checked from a bundle alone\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
+  --verify               Check a merged output against its sources and exit; with --bundle <file> and no positional arguments, check that bundle file directly instead (see --bundle). Git LFS pointer files in the merged tree are detected and reported (text warning, JSON lfs_pointers with path, oid, and size) because the LFS objects behind them are not downloaded or verified; without --strict that is a warning only, and a file with the exact LFS pointer header but a broken oid or size fails as invalid_lfs_pointer either way\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers), and fail with lfs_pointer_unverified if the merged tree contains Git LFS pointer files, because their objects are not verified here; a healthy repository that uses Git LFS therefore fails strict verify on purpose, until its LFS objects are fetched and checked separately. With --verify --bundle, a changed folder and LFS pointers fail the same way; source movement cannot be checked from a bundle alone\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -5015,12 +5015,28 @@ fn git_timeout(args: &[&str], cwd: Option<&Path>, detik: u64) -> Result<String, 
 /// membaca dan menulis ulang objek commit apa adanya
 /// tanpa trim/lossy seperti git().
 fn git_bytes(args: &[&str], cwd: Option<&Path>, stdin: Option<&[u8]>) -> Result<Vec<u8>, String> {
+    git_bytes_env_force(args, cwd, stdin, &[])
+}
+
+/// Seperti git_bytes, tapi environment yang diberikan
+/// selalu dipasang: dipakai pindaian LFS verify bundle
+/// supaya HOME/config repo sementara yang sama dengan
+/// pemeriksaan bundle lain yang berlaku.
+fn git_bytes_env_force(
+    args: &[&str],
+    cwd: Option<&Path>,
+    stdin: Option<&[u8]>,
+    envs: &[(&str, &str)],
+) -> Result<Vec<u8>, String> {
     let mut cmd = Command::new("git");
     cmd.args(args);
     if let Some(dir) = cwd {
         cmd.current_dir(dir);
     }
     cmd.env("GIT_NO_REPLACE_OBJECTS", "1");
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut anak = cmd
         .spawn()
@@ -7113,9 +7129,10 @@ fn trailers_json(trailers: &[(String, String)]) -> String {
 /// supaya stdout tetap JSON murni buat script/CI.
 fn json_gagal_awal_strict(output: &Path, kode: &str, pesan: &str, strict: bool) -> String {
     format!(
-        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":null,\"output\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":null,\"output\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},{},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
         strict,
         json_str(&output.display().to_string()),
+        lfs_json(&HasilPindaiLfs::kosong_belum_dipindai()),
         json_str(kode),
         json_str(pesan)
     )
@@ -7129,7 +7146,7 @@ fn json_gagal_awal_strict(output: &Path, kode: &str, pesan: &str, strict: bool) 
 /// output itu apa adanya.
 fn json_gagal_awal_bundle(args: &Args, kode: &str, pesan: &str) -> String {
     format!(
-        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":{},\"output\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":{},\"output\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},{},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
         args.strict,
         bundle_json(args),
         if args.bundle_verify {
@@ -7137,6 +7154,7 @@ fn json_gagal_awal_bundle(args: &Args, kode: &str, pesan: &str) -> String {
         } else {
             json_str(&args.output.display().to_string())
         },
+        lfs_json(&HasilPindaiLfs::kosong_belum_dipindai()),
         json_str(kode),
         json_str(pesan)
     )
@@ -7477,6 +7495,487 @@ fn dry_run_json(
         sumber_json.join(","),
         args.sources.len()
     ))
+}
+
+/// Satu berkas pointer Git LFS sah di pohon hasil
+/// gabungan (run 29 Des 01.01, tim Zeus+Aegir+Ra,
+/// masukan Kratos/Artemis/Anubis/Ran/Jord/Gefjun/
+/// Mani/Vor/Osiris/Isis/Horus/Poseidon). Objek LFS
+/// di balik pointer tidak ikut terverifikasi:
+/// yang dilaporkan keberadaan pointer-nya saja.
+struct PointerLfs {
+    path: String,
+    oid: String,
+    size: u64,
+}
+
+/// Pointer rusak: baris pertama persis header
+/// pointer Git LFS, tapi oid/size-nya tidak sah
+/// (Isis). Bukan pointer valid dan bukan berkas
+/// biasa: header menunjukkan berkas memang
+/// dimaksudkan sebagai pointer, jadi identitas
+/// objeknya yang tidak bisa dipercaya membuat
+/// verify gagal di mode biasa maupun strict.
+struct PointerLfsRusak {
+    path: String,
+    alasan: &'static str,
+}
+
+struct HasilPindaiLfs {
+    pointer: Vec<PointerLfs>,
+    rusak: Vec<PointerLfsRusak>,
+    /// False bila ada kandidat yang tidak bisa
+    /// dibaca (blob hilang tersaring, ls-tree
+    /// gagal): bukan "tidak ada pointer", tapi
+    /// "tidak bisa diperiksa penuh" (Ran).
+    lengkap: bool,
+    sebab_tidak_lengkap: Option<String>,
+}
+
+impl HasilPindaiLfs {
+    fn kosong_belum_dipindai() -> Self {
+        HasilPindaiLfs {
+            pointer: Vec::new(),
+            rusak: Vec::new(),
+            lengkap: false,
+            sebab_tidak_lengkap: None,
+        }
+    }
+}
+
+/// Klasifikasi isi berkas kecil sebagai pointer
+/// Git LFS. None = bukan pointer (baris pertama
+/// bukan header persis, jadi teks yang sekadar
+/// menyebut LFS tidak salah tuduh). Some(Ok) =
+/// pointer sah: baris pertama persis header,
+/// baris oid sha256: diikuti tepat 64 heksadesimal
+/// kecil, baris size bilangan desimal nonnegatif
+/// yang muat di u64; urutan oid/size boleh
+/// tertukar dan baris ekstensi kunci-nilai lain
+/// diabaikan (Kratos, format pointer memang
+/// mengizinkan ekstensi). Some(Err(alasan)) =
+/// header persis tapi sisanya rusak (Isis):
+/// missing_oid, missing_size, invalid_oid,
+/// invalid_size, atau invalid_line buat baris
+/// yang tidak berbentuk kunci-nilai. Akhir baris
+/// CRLF diterima sebagai terminator, isi barisnya
+/// tetap harus persis.
+fn klasifikasi_pointer_lfs(isi: &[u8]) -> Option<Result<(String, u64), &'static str>> {
+    const HEADER: &[u8] = b"version https://git-lfs.github.com/spec/v1";
+    let mut baris_baris: Vec<&[u8]> = isi.split(|b| *b == b'\n').collect();
+    // Newline penutup menghasilkan potongan kosong
+    // terakhir; itu bukan baris isi.
+    if baris_baris.last().map(|b| b.is_empty()).unwrap_or(false) {
+        baris_baris.pop();
+    }
+    fn bersih<'a>(baris: &'a [u8]) -> &'a [u8] {
+        baris.strip_suffix(b"\r").unwrap_or(baris)
+    }
+    let Some(pertama) = baris_baris.first() else {
+        return None;
+    };
+    if bersih(pertama) != HEADER {
+        return None;
+    }
+    let mut oid: Option<String> = None;
+    let mut size: Option<u64> = None;
+    for mentah in &baris_baris[1..] {
+        let baris = bersih(mentah);
+        let Some(pemisah) = baris.iter().position(|b| *b == b' ') else {
+            return Some(Err("invalid_line"));
+        };
+        let (kunci, nilai) = (&baris[..pemisah], &baris[pemisah + 1..]);
+        if kunci.is_empty()
+            || !kunci
+                .iter()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+            || nilai.is_empty()
+        {
+            return Some(Err("invalid_line"));
+        }
+        match kunci {
+            b"oid" => {
+                if oid.is_some() {
+                    return Some(Err("invalid_oid"));
+                }
+                let Some(hex) = nilai.strip_prefix(b"sha256:") else {
+                    return Some(Err("invalid_oid"));
+                };
+                if hex.len() != 64
+                    || !hex
+                        .iter()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
+                {
+                    return Some(Err("invalid_oid"));
+                }
+                oid = Some(String::from_utf8_lossy(hex).into_owned());
+            }
+            b"size" => {
+                if size.is_some()
+                    || !nilai.iter().all(|b| b.is_ascii_digit())
+                {
+                    return Some(Err("invalid_size"));
+                }
+                match String::from_utf8_lossy(nilai).parse::<u64>() {
+                    Ok(n) => size = Some(n),
+                    Err(_) => return Some(Err("invalid_size")),
+                }
+            }
+            // Baris ekstensi pointer (mis. ext-...)
+            // diabaikan, bukan bukti rusak.
+            _ => {}
+        }
+    }
+    match (oid, size) {
+        (Some(oid), Some(size)) => Some(Ok((oid, size))),
+        (None, _) => Some(Err("missing_oid")),
+        (_, None) => Some(Err("missing_size")),
+    }
+}
+
+/// Pindai pohon hasil gabungan mencari pointer
+/// Git LFS tanpa membaca working tree, yang bisa
+/// sudah ter-smudge jadi berkas asli (Gefjun):
+/// metadata dari git ls-tree -r -z -l, kandidat
+/// hanya blob reguler (100644/100755) berukuran
+/// < 1024 byte sesuai batas format pointer,
+/// isinya dibaca batch dan OID yang sama
+/// didedupe. Symlink dan submodule (gitlink)
+/// dilewati, .gitattributes tidak dijadikan
+/// gerbang saringan. Berkas >= 1024 byte tidak
+/// pernah dibuka, jadi berkas besar yang diawali
+/// teks mirip header tidak dituduh. Kandidat yang
+/// blob-nya hilang (mis. tersaring --filter)
+/// membuat pindaian tidak lengkap, bukan bersih.
+fn pindai_pointer_lfs(
+    jalankan: &dyn Fn(&[&str], Option<&[u8]>) -> Result<Vec<u8>, String>,
+    pohon: &str,
+) -> HasilPindaiLfs {
+    let mut hasil = HasilPindaiLfs {
+        pointer: Vec::new(),
+        rusak: Vec::new(),
+        lengkap: true,
+        sebab_tidak_lengkap: None,
+    };
+    let tidak_lengkap = |hasil: &mut HasilPindaiLfs, sebab: String| {
+        hasil.lengkap = false;
+        if hasil.sebab_tidak_lengkap.is_none() {
+            hasil.sebab_tidak_lengkap = Some(sebab);
+        }
+    };
+    let daftar = match jalankan(&["ls-tree", "-r", "-z", "-l", pohon], None) {
+        Ok(d) => d,
+        Err(e) => {
+            let ringkas = e.lines().next().unwrap_or("git ls-tree gagal");
+            tidak_lengkap(&mut hasil, format!("pohon hasil tidak bisa didaftar: {ringkas}"));
+            return hasil;
+        }
+    };
+    // Kandidat per OID blob: satu pointer yang
+    // muncul di banyak path dibaca sekali, semua
+    // path tetap dilaporkan.
+    let mut kandidat: Vec<(String, Vec<String>)> = Vec::new();
+    for entri in daftar.split(|b| *b == 0) {
+        if entri.is_empty() {
+            continue;
+        }
+        let Some(tab) = entri.iter().position(|b| *b == b'\t') else {
+            tidak_lengkap(&mut hasil, "entri pohon hasil tidak terbaca".to_string());
+            continue;
+        };
+        let (meta, path_mentah) = (&entri[..tab], &entri[tab + 1..]);
+        let kolom: Vec<&[u8]> = meta
+            .split(|b| *b == b' ')
+            .filter(|k| !k.is_empty())
+            .collect();
+        if kolom.len() != 4 {
+            tidak_lengkap(&mut hasil, "entri pohon hasil tidak terbaca".to_string());
+            continue;
+        }
+        let (mode, jenis, oid_blob, ukuran) = (kolom[0], kolom[1], kolom[2], kolom[3]);
+        if jenis != b"blob" || (mode != b"100644" && mode != b"100755") {
+            continue;
+        }
+        let path = String::from_utf8_lossy(path_mentah).into_owned();
+        let ukuran: Option<u64> = String::from_utf8_lossy(ukuran).parse().ok();
+        let Some(ukuran) = ukuran else {
+            // Ukuran "-" pada blob reguler berarti
+            // blob-nya tidak ada di repo ini.
+            tidak_lengkap(
+                &mut hasil,
+                format!("blob {path} tidak ada di repo ini, isinya tidak bisa diperiksa"),
+            );
+            continue;
+        };
+        if ukuran >= 1024 {
+            continue;
+        }
+        let oid_blob = String::from_utf8_lossy(oid_blob).into_owned();
+        match kandidat.iter_mut().find(|(o, _)| *o == oid_blob) {
+            Some((_, paths)) => paths.push(path),
+            None => kandidat.push((oid_blob, vec![path])),
+        }
+    }
+    if kandidat.is_empty() {
+        return hasil;
+    }
+    let masukan: Vec<u8> = kandidat
+        .iter()
+        .flat_map(|(oid, _)| format!("{oid}\n").into_bytes())
+        .collect();
+    let keluaran = match jalankan(&["cat-file", "--batch"], Some(&masukan)) {
+        Ok(k) => k,
+        Err(e) => {
+            let ringkas = e.lines().next().unwrap_or("git cat-file gagal");
+            tidak_lengkap(
+                &mut hasil,
+                format!("isi berkas kecil di pohon hasil tidak bisa dibaca: {ringkas}"),
+            );
+            return hasil;
+        }
+    };
+    // Keluaran batch per permintaan berurutan:
+    // "<oid> blob <ukuran>\n<isi>\n" atau
+    // "<oid> missing\n".
+    let mut posisi = 0usize;
+    for (oid_blob, paths) in &kandidat {
+        let Some(akhir_baris) = keluaran[posisi..].iter().position(|b| *b == b'\n') else {
+            tidak_lengkap(&mut hasil, "keluaran git cat-file terpotong".to_string());
+            break;
+        };
+        let kepala = String::from_utf8_lossy(&keluaran[posisi..posisi + akhir_baris])
+            .into_owned();
+        posisi += akhir_baris + 1;
+        let kolom: Vec<&str> = kepala.split_whitespace().collect();
+        if kolom.len() == 2 && kolom[1] == "missing" {
+            tidak_lengkap(
+                &mut hasil,
+                format!(
+                    "blob {} tidak ada di repo ini, isinya tidak bisa diperiksa",
+                    paths[0]
+                ),
+            );
+            continue;
+        }
+        let ukuran_isi: Option<usize> = if kolom.len() == 3 && kolom[1] == "blob" {
+            kolom[2].parse().ok()
+        } else {
+            None
+        };
+        let Some(ukuran_isi) = ukuran_isi else {
+            tidak_lengkap(&mut hasil, "keluaran git cat-file tidak terbaca".to_string());
+            break;
+        };
+        if posisi + ukuran_isi > keluaran.len() {
+            tidak_lengkap(&mut hasil, "keluaran git cat-file terpotong".to_string());
+            break;
+        }
+        let isi = &keluaran[posisi..posisi + ukuran_isi];
+        // Satu newline pemisah sesudah isi.
+        posisi += ukuran_isi + 1;
+        match klasifikasi_pointer_lfs(isi) {
+            None => {}
+            Some(Ok((oid, size))) => {
+                for path in paths {
+                    hasil.pointer.push(PointerLfs {
+                        path: path.clone(),
+                        oid: oid.clone(),
+                        size,
+                    });
+                }
+            }
+            Some(Err(alasan)) => {
+                for path in paths {
+                    hasil.rusak.push(PointerLfsRusak {
+                        path: path.clone(),
+                        alasan,
+                    });
+                }
+            }
+        }
+        let _ = oid_blob;
+    }
+    hasil.pointer.sort_by(|a, b| a.path.cmp(&b.path));
+    hasil.rusak.sort_by(|a, b| a.path.cmp(&b.path));
+    hasil
+}
+
+/// Path buat teks manusia: karakter kontrol
+/// (termasuk newline dari nama berkas) di-escape
+/// supaya path tidak menyisipkan baris palsu ke
+/// laporan (Poseidon). JSON memakai json_str.
+fn path_teks_aman(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for c in path.chars() {
+        match c {
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Field JSON LFS verify, sejajar field verify
+/// lain dan selalu hadir walau kosong (Poseidon),
+/// dengan rincian oid/size per pointer (Ran,
+/// Anubis, Horus). Daftar dipotong 20 entri
+/// pertama urut abjad, count selalu total
+/// sebenarnya, truncated hanya bila melebihi 20.
+fn lfs_json(hasil: &HasilPindaiLfs) -> String {
+    let paths: Vec<String> = hasil
+        .pointer
+        .iter()
+        .take(20)
+        .map(|p| json_str(&p.path))
+        .collect();
+    let pointers: Vec<String> = hasil
+        .pointer
+        .iter()
+        .take(20)
+        .map(|p| {
+            format!(
+                "{{\"path\":{},\"oid\":{},\"size\":{},\"verification\":\"not_verified\"}}",
+                json_str(&p.path),
+                json_str(&format!("sha256:{}", p.oid)),
+                p.size
+            )
+        })
+        .collect();
+    let rusak: Vec<String> = hasil
+        .rusak
+        .iter()
+        .take(20)
+        .map(|p| {
+            format!(
+                "{{\"path\":{},\"reason\":{}}}",
+                json_str(&p.path),
+                json_str(p.alasan)
+            )
+        })
+        .collect();
+    format!(
+        "\"lfs_pointers\":{{\"count\":{},\"paths\":[{}],\"pointers\":[{}],\"truncated\":{},\"scan_complete\":{}}},\"invalid_lfs_pointers\":{{\"count\":{},\"entries\":[{}],\"truncated\":{}}}",
+        hasil.pointer.len(),
+        paths.join(","),
+        pointers.join(","),
+        hasil.pointer.len() > 20,
+        hasil.lengkap,
+        hasil.rusak.len(),
+        rusak.join(","),
+        hasil.rusak.len() > 20
+    )
+}
+
+/// Terapkan hasil pindaian LFS ke laporan teks
+/// dan daftar kegagalan verify (biasa dan bundle
+/// sama persis, Ran): pointer sah tanpa strict
+/// lolos dengan peringatan Mani, strict gagal
+/// berkode lfs_pointer_unverified (Artemis);
+/// pointer rusak selalu gagal berkode
+/// invalid_lfs_pointer (Isis, tidak dicampur
+/// kode strict); pindaian tidak lengkap
+/// dilaporkan apa adanya dan strict
+/// menggagalkannya berkode lfs_scan_incomplete
+/// (Ran).
+fn terapkan_lfs(
+    hasil: &HasilPindaiLfs,
+    strict: bool,
+    baris: &mut Vec<String>,
+    gagal: &mut Vec<(&'static str, String)>,
+) {
+    if !hasil.pointer.is_empty() {
+        let mut peringatan = format!(
+            "- Peringatan: ditemukan {} berkas pointer Git LFS di pohon hasil; objek LFS-nya tidak ikut terverifikasi, jadi verifikasi riwayat tetap lolos, tetapi isi berkas besar tersebut belum terbukti utuh.",
+            hasil.pointer.len()
+        );
+        if strict {
+            peringatan.push_str(" Dalam mode strict, temuan ini membuat verifikasi gagal.");
+        }
+        baris.push(peringatan);
+        for p in hasil.pointer.iter().take(20) {
+            baris.push(format!(
+                "- pointer LFS: {} (oid sha256:{}, size {})",
+                path_teks_aman(&p.path),
+                p.oid,
+                p.size
+            ));
+        }
+        if hasil.pointer.len() > 20 {
+            baris.push(format!(
+                "- ... dan {} pointer LFS lain",
+                hasil.pointer.len() - 20
+            ));
+        }
+        if strict {
+            let contoh: Vec<String> = hasil
+                .pointer
+                .iter()
+                .take(3)
+                .map(|p| path_teks_aman(&p.path))
+                .collect();
+            gagal.push((
+                "lfs_pointer_unverified",
+                format!(
+                    "ditemukan {} berkas pointer Git LFS di pohon hasil (mis. {}); objek LFS-nya tidak ikut terverifikasi (strict)",
+                    hasil.pointer.len(),
+                    contoh.join(", ")
+                ),
+            ));
+        }
+    }
+    if !hasil.rusak.is_empty() {
+        for p in hasil.rusak.iter().take(20) {
+            baris.push(format!(
+                "- pointer LFS rusak: {} ({})",
+                path_teks_aman(&p.path),
+                p.alasan
+            ));
+        }
+        if hasil.rusak.len() > 20 {
+            baris.push(format!(
+                "- ... dan {} pointer LFS rusak lain",
+                hasil.rusak.len() - 20
+            ));
+        }
+        let contoh: Vec<String> = hasil
+            .rusak
+            .iter()
+            .take(3)
+            .map(|p| format!("{} ({})", path_teks_aman(&p.path), p.alasan))
+            .collect();
+        gagal.push((
+            "invalid_lfs_pointer",
+            format!(
+                "ditemukan {} berkas berheader pointer Git LFS tapi oid/size-nya tidak sah (mis. {}), identitas objek LFS-nya tidak bisa dipercaya",
+                hasil.rusak.len(),
+                contoh.join(", ")
+            ),
+        ));
+    }
+    if !hasil.lengkap {
+        if let Some(sebab) = &hasil.sebab_tidak_lengkap {
+            baris.push(format!(
+                "- Peringatan: pindaian pointer Git LFS tidak bisa diperiksa penuh: {sebab}; ketiadaan pointer di laporan ini bukan bukti pohon hasil bersih dari pointer LFS.{}",
+                if strict {
+                    " Dalam mode strict, ketidakpastian ini membuat verifikasi gagal."
+                } else {
+                    ""
+                }
+            ));
+            if strict {
+                gagal.push((
+                    "lfs_scan_incomplete",
+                    format!(
+                        "pindaian pointer Git LFS tidak bisa diperiksa penuh: {sebab} (strict)"
+                    ),
+                ));
+            }
+        }
+    }
 }
 
 /// Periksa hasil gabungan terhadap sumbernya: commit gabungan berparent
@@ -7957,6 +8456,16 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         }
     }
 
+    // Pointer Git LFS di pohon HEAD hasil: objek
+    // LFS-nya tidak ikut terverifikasi, jadi
+    // dilaporkan apa adanya; strict menggagalkan
+    // pointer sah, pointer rusak selalu gagal.
+    let hasil_lfs = pindai_pointer_lfs(
+        &|argumen, stdin| git_bytes(argumen, Some(output), stdin),
+        &head,
+    );
+    terapkan_lfs(&hasil_lfs, args.strict, &mut baris, &mut gagal);
+
     // --verbose verify: rincian per sumber + output +
     // commit gabungan + pemeriksaan yang lolos ke
     // stderr saja. Verify gagal disebut gagal apa
@@ -7973,6 +8482,12 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         verbose_baris.push(format!(
             "merge commit: {}",
             merge_sha.as_deref().unwrap_or("unknown")
+        ));
+        verbose_baris.push(format!(
+            "lfs pointers: {} (invalid: {}, scan complete: {}; LFS objects are not verified)",
+            hasil_lfs.pointer.len(),
+            hasil_lfs.rusak.len(),
+            hasil_lfs.lengkap
         ));
         if gagal.is_empty() {
             verbose_baris.push(format!(
@@ -7998,7 +8513,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             })
             .collect();
         let objek = format!(
-            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":null,\"output\":{},\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},\"sources\":[{}],\"failures\":[{}]}}",
+            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":null,\"output\":{},\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},{},\"sources\":[{}],\"failures\":[{}]}}",
             gagal.is_empty(),
             args.strict,
             depth_json(depth_trailer),
@@ -8009,6 +8524,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             json_str(if pakai_trailer { "trailer" } else { "current_heads" }),
             merge_sha.as_deref().map(json_str).unwrap_or_else(|| "null".to_string()),
             json_str(if fsck_ok { "ok" } else { "fail" }),
+            lfs_json(&hasil_lfs),
             sumber_json.join(","),
             failures.join(",")
         );
@@ -8037,6 +8553,15 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
                     baris.join("\n")
                 ));
             }
+        }
+        if !hasil_lfs.pointer.is_empty() || !hasil_lfs.lengkap {
+            return Ok(format!(
+                "verify{} lolos (pointer Git LFS di pohon hasil belum terverifikasi objeknya, bukan isi utuh), {} terverifikasi sebatas riwayat dan folder dari {} sumber\n{}",
+                if args.strict { " strict" } else { "" },
+                args.output.display(),
+                args.sources.len(),
+                baris.join("\n")
+            ));
         }
         Ok(format!(
             "verify{} lolos, {} utuh terhadap {} sumber\n{}",
@@ -8792,6 +9317,29 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
         }
     }
 
+    // Pointer Git LFS di pohon ujung bundle, cara
+    // dan aturan yang sama persis dengan verify
+    // biasa (Ran): bundle tidak membawa objek
+    // LFS-nya, jadi yang dibuktikan pointer-nya
+    // ada di pohon, bukan objeknya tersedia.
+    let hasil_lfs = pindai_pointer_lfs(
+        &|argumen, stdin| {
+            git_bytes_env_force(
+                argumen,
+                Some(&sementara),
+                stdin,
+                &[
+                    ("GIT_CONFIG_NOSYSTEM", "1"),
+                    ("HOME", &sementara_str),
+                    ("XDG_CONFIG_HOME", &sementara_str),
+                    ("GIT_TERMINAL_PROMPT", "0"),
+                ],
+            )
+        },
+        &ujung,
+    );
+    terapkan_lfs(&hasil_lfs, args.strict, &mut baris, &mut gagal);
+
     if args.verbose {
         let mut verbose_baris = vec![format!("bundle: {teks}")];
         verbose_baris.extend(verbose_sumber_baris);
@@ -8803,6 +9351,12 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
         verbose_baris.push(format!(
             "merge commit: {}",
             merge_sha.as_deref().unwrap_or("unknown")
+        ));
+        verbose_baris.push(format!(
+            "lfs pointers: {} (invalid: {}, scan complete: {}; LFS objects are not verified)",
+            hasil_lfs.pointer.len(),
+            hasil_lfs.rusak.len(),
+            hasil_lfs.lengkap
         ));
         if gagal.is_empty() {
             verbose_baris.push(
@@ -8828,7 +9382,7 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
             })
             .collect();
         let objek = format!(
-            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":{},\"output\":null,\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},\"sources\":[{}],\"failures\":[{}]}}",
+            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":{},\"output\":null,\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},{},\"sources\":[{}],\"failures\":[{}]}}",
             gagal.is_empty(),
             args.strict,
             depth_json(depth_trailer),
@@ -8846,6 +9400,7 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
                 .map(json_str)
                 .unwrap_or_else(|| "null".to_string()),
             json_str(if fsck_ok { "ok" } else { "fail" }),
+            lfs_json(&hasil_lfs),
             sumber_json.join(","),
             failures.join(",")
         );
@@ -8875,6 +9430,15 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
                     baris.join("\n")
                 ));
             }
+        }
+        if !hasil_lfs.pointer.is_empty() || !hasil_lfs.lengkap {
+            return Ok(format!(
+                "verify{} lolos (pointer Git LFS di pohon hasil belum terverifikasi objeknya, bukan isi utuh), bundle {} terverifikasi sebatas riwayat dan folder dari {} sumber\n{}",
+                if args.strict { " strict" } else { "" },
+                teks,
+                trailer_sumber.len(),
+                baris.join("\n")
+            ));
         }
         Ok(format!(
             "verify{} lolos, bundle {} utuh terhadap {} sumber\n{}",
@@ -11284,6 +11848,7 @@ mod tests {
         ip_flag, baca_ref_probe,
         editor_dipilih_dari, isi_awal_editor, proses_pesan_edit,
         warna_aktif, ModeWarna, progress_aktif, baris_progress,
+        klasifikasi_pointer_lfs, path_teks_aman,
     };
     use std::path::Path;
 
@@ -12642,4 +13207,85 @@ mod tests {
         assert!(!baris_progress(6, 6, "done").contains('\r'));
     }
 
+    #[test]
+    fn pointer_lfs_klasifikasi_ketat() {
+        let oid = "a".repeat(64);
+        let sah = format!(
+            "version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize 123\n"
+        );
+        assert_eq!(
+            klasifikasi_pointer_lfs(sah.as_bytes()),
+            Some(Ok((oid.clone(), 123)))
+        );
+        // Urutan tertukar, ekstensi, CRLF, tanpa
+        // newline penutup tetap sah.
+        let tertukar = format!(
+            "version https://git-lfs.github.com/spec/v1\r\nsize 0\r\next-0-foo bar\r\noid sha256:{oid}"
+        );
+        assert_eq!(
+            klasifikasi_pointer_lfs(tertukar.as_bytes()),
+            Some(Ok((oid.clone(), 0)))
+        );
+        // Bukan header persis: teks biasa, tidak
+        // dituduh walau menyebut git-lfs.
+        for palsu in [
+            "version https://git-lfs.github.com/spec/v2\noid sha256:x\nsize 1\n",
+            "catatan tentang git-lfs\nversion https://git-lfs.github.com/spec/v1\n",
+            " version https://git-lfs.github.com/spec/v1\n",
+            "",
+            "halo\n",
+        ] {
+            assert_eq!(klasifikasi_pointer_lfs(palsu.as_bytes()), None, "{palsu:?}");
+        }
+        // Header persis tapi rusak: alasan persis.
+        let rusak = [
+            ("version https://git-lfs.github.com/spec/v1\nsize 1\n", "missing_oid"),
+            (
+                &format!("version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\n"),
+                "missing_size",
+            ),
+            (
+                "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 1\n",
+                "invalid_oid",
+            ),
+            (
+                &format!(
+                    "version https://git-lfs.github.com/spec/v1\noid sha256:{}\nsize 1\n",
+                    "A".repeat(64)
+                ),
+                "invalid_oid",
+            ),
+            (
+                &format!(
+                    "version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize -1\n"
+                ),
+                "invalid_size",
+            ),
+            (
+                &format!(
+                    "version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize 99999999999999999999999\n"
+                ),
+                "invalid_size",
+            ),
+            (
+                "version https://git-lfs.github.com/spec/v1\nCatatan: ini prosa bebas\n",
+                "invalid_line",
+            ),
+            (
+                &format!(
+                    "version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\noid sha256:{oid}\nsize 1\n"
+                ),
+                "invalid_oid",
+            ),
+        ];
+        for (isi, alasan) in rusak {
+            assert_eq!(
+                klasifikasi_pointer_lfs(isi.as_bytes()),
+                Some(Err(alasan)),
+                "{isi:?}"
+            );
+        }
+        // Path teks tidak menyisipkan baris palsu.
+        assert_eq!(path_teks_aman("a/b\nc\\d"), "a/b\\nc\\\\d");
+    }
 }
