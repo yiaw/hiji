@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.45.0](https://img.shields.io/badge/version-0.45.0-blueviolet)
+![Version: 0.46.0](https://img.shields.io/badge/version-0.46.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1283,6 +1283,62 @@ so the run can be repeated. Verify a result with notes
 without the flag, as usual; `--verify` does not check or
 require notes.
 
+## Set the reflog message of the merge commit
+
+Pass `--reflog-message "<text>"` to set the reflog message of
+the merge commit entry on the output branch and `HEAD` in the
+merged repository — the manual-git equivalent of setting
+`GIT_REFLOG_ACTION` for the merge. The equals form works too,
+and the flag may be given once only:
+
+```bash
+hiji ./repo-a ./repo-b --output ./merged --reflog-message "merge for release" --json
+hiji ./repo-a ./repo-b ./merged --reflog-message="merge for release"
+git -C ./merged reflog show --format=%gs HEAD
+git -C ./merged reflog show --format=%gs main
+```
+
+Both reflogs then carry exactly that text as the merge commit
+entry's message (`%gs`). The text is one line, at most 1024
+characters after trimming; leading and trailing whitespace is
+trimmed and the trimmed text is what is stored and shown.
+Empty or whitespace-only text and control characters —
+including newline, carriage return, and tab, so the message
+is always a single reflog line — are refused. Unicode, emoji,
+quotes, and backslashes are kept as given, and text starting
+with a dash uses the `--reflog-message=<text>` form, for
+example `--reflog-message=-penting`.
+
+The explicit flag wins over a `GIT_REFLOG_ACTION` already set
+in the environment. Only the merge commit reflog entry gets
+this message: a `--tag` has no reflog entry of its own here
+and a `--note` reflog keeps git's standard notes message, so
+neither is claimed to carry the reflog message. Every
+companion flag keeps working: with `--bare` the branch and
+`HEAD` reflog entries are still created with this message
+(without the flag a bare result keeps git's default of no
+reflogs at all, and the flag does not persist
+`core.logAllRefUpdates` into the result's config), with
+`--separate-git-dir` the reflog lives in the separate git
+directory, and `--tag` and `--note` still work. A reflog is
+local to the merged repository and is not pushed with the
+branch.
+
+In `--json` output the dry-run plan and the merge result
+always carry a top-level `reflog_message` field: the trimmed
+text, or `null` without the flag. Without the flag the
+behaviour is exactly as before, except that this
+`reflog_message:null` field is added to merge and dry-run
+JSON. The dry-run text summary names the planned message
+when the flag is given, without writing anything. Refused
+texts, repeating the flag, and combining it with `--verify`
+fail with failure code `invalid_reflog_message` before
+anything is checked or written, and a failure mid-merge
+cleans the half-made output (and separate git directory) up
+as usual, leaving no orphan reflog behind. Verify a result
+with a reflog message without the flag, as usual; `--verify`
+does not check the reflog.
+
 ## Quiet output
 
 Pass `--quiet` (or `-q`) to suppress the human success summary,
@@ -1553,6 +1609,7 @@ output repository fails verification, because its history is cut.
 - The merged repository can be shared with `--shared[=<mode>]` (bare means `group`; `false`/`true`/`umask`/`group`/`all`/`world`/`everybody` or a four-digit octal such as `0660`, equals form only, once only): `core.sharedRepository` is recorded and the git directory permissions follow the mode exactly as `git init --shared` sets them, including a separate git directory and a bare root, while working-tree files are unchanged and template files are clamped to the mode; on Windows the mode is recorded without applying unix permissions or changing ACLs, and the summary says so. Repeating it, a separate value word, an unknown mode, or combining it with `--verify` is refused with `invalid_shared`, and a shared result is verified without the flag.
 - Notes can be attached to the merge commit with repeatable `--note <text>` (also `--note=<text>`): every note is one line and becomes its own paragraph, in flag order, in a single git note at `refs/notes/commits`, attached after the merge commit and before any tag without changing the commit, message, or trailers, readable with `git notes --ref refs/notes/commits show HEAD`, including with `--bare`, `--separate-git-dir`, `--no-checkout`, `--shared`, `--ref-format`, and `--template`. Exact duplicates collapse to one paragraph (first occurrence kept) and the limits count after that collapse: at most 16 notes, each at most 2000 characters, 8000 in total; empty or whitespace-only notes, control characters including newline and tab, and a note starting with `Hiji-Source:` are refused with `invalid_note`, as is combining `--note` with `--verify`, a mid-merge git notes failure is `note_failed` with the half-made output cleaned up, and a result with notes is verified without the flag.
 - The merged repository's reference storage can be chosen with `--ref-format=<files|reftable>` (equals form only, once only), passed to `git init --ref-format=<value>` exactly as given, including with `--bare`, `--separate-git-dir`, `--no-checkout`, `--shared`, `--template`, `--description`, `--config`, `--remote`, and `--tag`, with the explicit flag winning over template files and `--config` entries. Reftable needs a recent enough git: when the local git cannot create the requested format the merge fails with `ref_format_failed` and the half-made output is cleaned up instead of silently falling back to `files`, and older git tools may not be able to read a reftable result. Repeating it, the bare or separate-word form, any other value, or combining it with `--verify` is refused with `invalid_ref_format`, and a reftable result is verified without the flag.
+- The merge commit reflog entry on the output branch and `HEAD` can carry a custom message with `--reflog-message <text>` (also `--reflog-message=<text>`, once only), the manual-git equivalent of `GIT_REFLOG_ACTION` for the merge, readable with `git reflog show --format=%gs`; one line, at most 1024 characters after trimming, trimmed text stored and shown, empty or control-character text (including newline, carriage return, and tab) refused with `invalid_reflog_message`, as are repeating it and combining it with `--verify`. The explicit flag wins over an environment `GIT_REFLOG_ACTION`, only the merge commit entry gets the message (tag and notes reflogs do not), `--bare` still creates the branch and `HEAD` entries with it without persisting `core.logAllRefUpdates`, `--separate-git-dir` keeps the reflog in the separate git directory, `--tag` and `--note` still work, and without the flag behaviour is unchanged except merge and dry-run JSON gain `reflog_message:null`; `--verify` does not check the reflog.
 
 ## If a source is a shallow clone
 
@@ -1595,7 +1652,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 
 Folder names default to the repository names. Branches default to each source repository's main branch.
 
-Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above. Add `--color[=<always|auto|never>]` to colour the human output labels; see "Colour output" above. Add `--progress` or `--no-progress` to show or hide plain stage progress lines on stderr; see "Progress output" above.
+Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--reflog-message <text>` to set the reflog message of the merge commit entry; see "Set the reflog message of the merge commit" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above. Add `--color[=<always|auto|never>]` to colour the human output labels; see "Colour output" above. Add `--progress` or `--no-progress` to show or hide plain stage progress lines on stderr; see "Progress output" above.
 
 Example:
 

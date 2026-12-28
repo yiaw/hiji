@@ -487,10 +487,31 @@ struct Args {
     /// flag ini tetap jalan dan tidak menuntut note.
     notes: Vec<String>,
     notes_strip_spasi: bool,
+    /// Pesan reflog commit gabungan
+    /// (--reflog-message <teks>, run 28 Des 14.01,
+    /// kontrak kepala Aegir/Ra + core
+    /// Artemis/Ran/Tefnut): satu baris maks 1024
+    /// karakter sesudah tepi dipangkas, nilai
+    /// terpangkas yang dipakai/ditampilkan, jadi
+    /// pesan entri reflog commit gabungan di branch
+    /// hasil dan HEAD repo hasil (padanan manual
+    /// GIT_REFLOG_ACTION). Sekali saja; berulang
+    /// dicatat supaya ditolak invalid_reflog_message.
+    /// Nilai diawali strip lewat bentuk spasi dicatat
+    /// terpisah supaya ditolak invalid_reflog_message
+    /// dan diarahkan ke bentuk
+    /// --reflog-message=<teks>, pola --description.
+    /// Bareng --verify ditolak kode yang sama;
+    /// --dry-run menampilkan rencana tanpa menulis.
+    /// Tanpa flag None: perilaku lama persis, JSON
+    /// hanya bertambah reflog_message:null.
+    reflog_message: Option<String>,
+    reflog_message_dobel: bool,
+    reflog_message_strip_spasi: bool,
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - for stdin is not supported)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -518,6 +539,7 @@ fn usage() -> &'static str {
   --shared[=<mode>]      Share the merged repository's git directory permissions, like git init --shared. Bare --shared means group; a value only takes the equals form --shared=<mode>, because a separate value word would be ambiguous with a repository argument. Modes: false, true (= group), umask, group, all, world and everybody (= all), or a four-digit octal starting with 0 such as 0660 (the owner must keep read and write, as git requires; 0000 behaves like umask, as in git). The mode is recorded as core.sharedRepository (group as 1, all as 2, octal as given with execute bits folded away by git, nothing for false/umask) and applied to the git directory only, including a separate git directory and the root of a bare repository: group adds group read/write (and setgid on folders), all also adds other read (execute on folders and executable files), an octal mode is exact, and false/umask keep the usual umask behaviour. Working-tree files are not changed, template files are clamped to the requested mode, and explicit flags still win over template files and over a --config core.sharedRepository entry. On Windows the mode is accepted and recorded, but unix permissions are not applied and no ACL is changed; the summary says so. Once only; repeating it, a separate value word, an unknown mode, and combining it with --verify are refused with invalid_shared before anything is written. Verify a shared result without this flag, as usual; --verify does not check permissions (not with --verify)
   --ref-format=<files|reftable>  Reference storage format of the merged repository, like git init --ref-format: files keeps references as plain files and packed-refs, reftable stores them in git's binary reftable tables (.git/reftable, or reftable/ at the root of a bare repository or in a separate git directory). The value only takes the equals form --ref-format=<files|reftable>, once only; a separate value word would be ambiguous with a repository argument. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --template, --description, --config, --remote, --tag), and the explicit flag wins over template files and --config entries (extensions.* config keys are refused as usual). Reftable needs a recent enough git: when the git on this machine cannot create the requested format, the merge fails with ref_format_failed and the half-made output is cleaned up instead of silently falling back to files, and older git tools may not be able to read a reftable result at all. Repeating it, the bare or separate-word form, any other value (including empty or different capitalization), and combining it with --verify are refused with invalid_ref_format before anything is written. Verify a reftable result without this flag, as usual (not with --verify)
   --note <text>          Git note attached to the merge commit, repeatable, also --note=<text>; every --note is one line and becomes its own paragraph, in flag order, in a single git note on the merge commit at refs/notes/commits, readable with git notes show in the merged repository, attached after the merge commit and before any tag, without changing the merge commit, its message, or its trailers. Exact duplicate notes collapse to one paragraph, first occurrence kept, and the limits count after that collapse: at most 16 notes, each at most 2000 characters and 8000 characters in total; empty or whitespace-only notes, control characters (including newline and tab, so one --note is always one line), and a note starting with Hiji-Source: are refused. Text starting with a dash uses the --note=<text> form. The note commit follows the merge commit committer identity and date, like --tag. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --ref-format, --template), because the notes ref lives in the resulting git directory. A branch push does not carry the notes ref along: push refs/notes/commits separately when publishing. Refused notes and combining --note with --verify fail with invalid_note before anything is checked or written, and a git notes failure mid-merge fails with note_failed and cleans the half-made output (and separate git directory) up. Verify a result with notes without this flag, as usual; --verify does not check or require notes (not with --verify)
+  --reflog-message <text>  Reflog message for the merge commit entry on the output branch and HEAD in the merged repository, the manual-git equivalent of setting GIT_REFLOG_ACTION for the merge; also --reflog-message=<text>, once only. One line, at most 1024 characters after trimming, must not be empty or whitespace only, and no control characters (including newline, carriage return, and tab); leading and trailing whitespace is trimmed and the trimmed text is what is stored and shown. Text starting with a dash uses the --reflog-message=<text> form. Read it back with git reflog show --format=%gs in the merged repository. The explicit flag wins over a GIT_REFLOG_ACTION already set in the environment, and only the merge commit reflog entry gets this message: tag and notes reflogs do not. With --bare the branch and HEAD reflog entries are still created with this message (without the flag a bare result keeps git's default of no reflogs), with --separate-git-dir the reflog lives in the separate git directory, and --tag and --note still work. --dry-run shows the planned message and writes nothing. Without the flag behaviour is exactly as before, except merge and dry-run JSON gain a reflog_message:null field. Repeating it, an empty or over-long or control-character text, a dash-leading text in the separate-word form, and combining it with --verify are refused with invalid_reflog_message before anything is written: hiji --reflog-message \"merge for release\", hiji --reflog-message=-penting, hiji --dry-run --reflog-message \"merge for release\" are all fine. --verify does not check the reflog (not with --verify)\n
   -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
   -v, --verbose          Print extra diagnostics to stderr only: per source the repository, folder, branch, head commit, and commit count, plus the output folder and the merge commit (for --dry-run, the plan and a clear note that nothing will be written; for --verify, the checks that passed). Stdout is exactly the same as without the flag, human text and JSON alike, and the JSON schema is unchanged with no verbose field, so hiji --verbose, hiji -v, hiji --verbose --json, hiji --verify --verbose, and hiji --dry-run --verbose are all fine. Once only and without a value; --verbose=<anything>, -v<anything> (other than the combined -vq/-qv below), and repeating it are refused with invalid_verbose before anything is written, and combining it with --quiet/-q, including -vq and -qv, is refused with invalid_verbose_quiet (a wrongly shaped verbose is reported first). Errors still go to stderr with the same exit code, and a refused verbose flag prints no diagnostics of its own
   --color[=<always|auto|never>]  Colour the human output labels, like git --color: bare --color means --color=always, --color=never never colours, and the default --color=auto colours only when the destination is a terminal (stdout for the summary, stderr for verbose diagnostics and errors, judged separately), unless NO_COLOR is set (any value, including empty) or TERM=dumb, both of which switch auto off; --color=always wins over NO_COLOR and TERM=dumb. Only mode/status/error labels are coloured (the success word, Dry run, verify pass/fail, the verbose: prefix, and the error prefix); paths, names, hashes, and values stay plain and every colour is closed with a reset. With --json, stdout stays one pure JSON object with no ANSI codes and no color field, while verbose diagnostics on stderr follow the stderr colour decision. Combining it with --quiet, --verbose, --verify, or --dry-run is fine: hiji --color, hiji --color=always, hiji --color=never, hiji --verify --color=always, hiji --dry-run --color=never. A separate value word is not taken (write --color=always, not --color always). Once only; any other value (including empty or different capitalization) and repeating it are refused with invalid_color before anything is written
@@ -595,6 +617,9 @@ fn parse_args() -> Result<Args, String> {
     let mut ref_format_telanjang = false;
     let mut notes: Vec<String> = Vec::new();
     let mut notes_strip_spasi = false;
+    let mut reflog_message: Option<String> = None;
+    let mut reflog_message_dobel = false;
+    let mut reflog_message_strip_spasi = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -1040,6 +1065,20 @@ fn parse_args() -> Result<Args, String> {
             s if s.starts_with("--note=") => {
                 notes.push(s["--note=".len()..].to_string());
             }
+            "--reflog-message" => {
+                let v = it.next().ok_or("waduh, --reflog-message butuh teks pesan reflog")?;
+                // Nilai diawali strip lewat bentuk spasi
+                // dicatat, ditolak invalid_reflog_message
+                // di real_main: teks begitu pakai bentuk
+                // --reflog-message=<teks> supaya tidak
+                // tertukar flag lain, pola --description.
+                if v.starts_with('-') { reflog_message_strip_spasi = true; }
+                if reflog_message.is_some() { reflog_message_dobel = true; } else { reflog_message = Some(v); }
+            }
+            s if s.starts_with("--reflog-message=") => {
+                let v = s["--reflog-message=".len()..].to_string();
+                if reflog_message.is_some() { reflog_message_dobel = true; } else { reflog_message = Some(v); }
+            }
             "--verbose" | "-v" => {
                 if verbose {
                     verbose_dobel = true;
@@ -1352,6 +1391,9 @@ fn parse_args() -> Result<Args, String> {
         ref_format_telanjang,
         notes,
         notes_strip_spasi,
+        reflog_message,
+        reflog_message_dobel,
+        reflog_message_strip_spasi,
     })
 }
 
@@ -3654,6 +3696,45 @@ fn notes_json(notes: &[String]) -> String {
     format!("[{}]", isi.join(","))
 }
 
+/// Pesan reflog commit gabungan dari
+/// --reflog-message (kontrak kepala Aegir/Ra + core
+/// Artemis/Ran/Tefnut 28 Des 14.01): satu baris,
+/// tepi teks dipangkas dan nilai terpangkas yang
+/// dipakai/ditampilkan. Kosong/spasi saja, karakter
+/// kontrol apa pun di teks mentah (termasuk baris
+/// baru, CR, dan tab, jadi satu pesan selalu satu
+/// baris reflog), dan lebih dari 1024 karakter
+/// sesudah pemangkasan ditolak sebelum apa pun
+/// diperiksa/ditulis. Pesan error tidak menggemakan
+/// masukan user supaya karakter kontrol tidak ikut
+/// bocor ke output.
+fn validasi_reflog_message(teks: &str) -> Result<String, String> {
+    if teks.chars().any(|c| c.is_control()) {
+        return Err(
+            "waduh, --reflog-message satu baris saja: tanpa karakter kontrol, baris baru, CR, atau tab"
+                .to_string(),
+        );
+    }
+    let terpangkas = teks.trim();
+    if terpangkas.is_empty() {
+        return Err("waduh, --reflog-message tidak boleh kosong atau spasi saja".to_string());
+    }
+    if terpangkas.chars().count() > 1024 {
+        return Err("waduh, --reflog-message maks 1024 karakter".to_string());
+    }
+    Ok(terpangkas.to_string())
+}
+
+/// Field "reflog_message" JSON dry-run dan gabung:
+/// teks terpangkas, null tanpa flag, sama di
+/// keduanya (preseden description).
+fn reflog_message_json(args: &Args) -> String {
+    args.reflog_message
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
 /// Jalankan git, kembalikan stdout. Error berisi stderr git apa adanya.
 fn git(args: &[&str], cwd: Option<&Path>) -> Result<String, String> {
     git_env(args, cwd, &[])
@@ -4452,7 +4533,46 @@ fn kerjakan(
     };
 
     cetak_progress(args, 5, 6, "finishing output");
-    git(&["update-ref", "HEAD", &commit_gabung], Some(output))?;
+    // --reflog-message: pesan entri reflog commit
+    // gabungan di branch hasil dan HEAD dipasang
+    // eksplisit lewat update-ref -m, jadi %gs kedua
+    // reflog persis teks terpangkas. Audit git asli
+    // 28 Des 14.01: GIT_REFLOG_ACTION lingkungan
+    // tidak menyentuh update-ref plumbing (entri
+    // tanpa pesan), jadi env saja tidak cukup dan
+    // flag eksplisit ini menang lawan env yang sudah
+    // terisi. Env tidak dipasang hiji ke perintah
+    // lain: reflog notes tetap pesan standar git dan
+    // tag tidak punya reflog, jadi pesan ini hanya
+    // entri commit gabungan, bukan tag/notes.
+    // --bare: repo bare bawaan git tanpa reflog sama
+    // sekali, jadi core.logAllRefUpdates=true hanya
+    // untuk perintah update-ref ini (-c tidak
+    // persisten di config hasil) supaya entri branch
+    // dan HEAD benar-benar tercipta dengan pesan
+    // itu, terbukti uji git asli; tanpa flag repo
+    // bare tetap tanpa reflog seperti lama.
+    // --separate-git-dir jalan apa adanya: perintah
+    // dari output mendarat di git-dir terpisah.
+    match &args.reflog_message {
+        Some(pesan) if args.bare => git(
+            &[
+                "-c",
+                "core.logAllRefUpdates=true",
+                "update-ref",
+                "-m",
+                pesan,
+                "HEAD",
+                &commit_gabung,
+            ],
+            Some(output),
+        )?,
+        Some(pesan) => git(
+            &["update-ref", "-m", pesan, "HEAD", &commit_gabung],
+            Some(output),
+        )?,
+        None => git(&["update-ref", "HEAD", &commit_gabung], Some(output))?,
+    };
     // Checkout hasil cuma buat repo berfolder kerja;
     // repo bare memang tidak punya checkout.
     // --no-checkout melewati checkout: folder kerja
@@ -4477,7 +4597,27 @@ fn kerjakan(
             )?;
         }
     } else if !args.bare {
-        git(&["reset", "--quiet", "--hard", "HEAD"], Some(output))?;
+        if args.reflog_message.is_some() {
+            // Checkout tanpa menggerakkan HEAD: reset
+            // --hard akan menambah entri reflog HEAD
+            // sendiri ("reset: moving to HEAD", atau
+            // GIT_REFLOG_ACTION lingkungan) di atas
+            // entri commit gabungan, jadi folder kerja
+            // diisi restore dari HEAD yang tidak
+            // menyentuh reflog. Index sudah persis tree
+            // HEAD dari read-tree di atas; index kosong
+            // (semua sumber kosong) tidak ada yang
+            // direstore dan pathspec :/ akan gagal.
+            let daftar = git_bytes(&["ls-files", "-z"], Some(output), None)?;
+            if !daftar.is_empty() {
+                git(
+                    &["restore", "--source=HEAD", "--staged", "--worktree", "--", ":/"],
+                    Some(output),
+                )?;
+            }
+        } else {
+            git(&["reset", "--quiet", "--hard", "HEAD"], Some(output))?;
+        }
     }
     // --origin hanya mencatat remote di config: tidak fetch,
     // tidak push, tidak menyentuh jaringan sama sekali, jadi
@@ -4783,7 +4923,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -4835,6 +4975,7 @@ fn kerjakan(
             signoffs_json(signoffs),
             co_authors_json(co_authors),
             notes_json(notes),
+            reflog_message_json(args),
             gpg_sign_json(args),
             signing_format_json(args),
             sumber_json.join(",")
@@ -5021,6 +5162,16 @@ fn kerjakan(
             notes.len()
         )
     };
+    // Baris reflog cuma tampil dengan
+    // --reflog-message supaya keluaran teks tanpa
+    // flag tetap persis lama.
+    let reflog_baris = match &args.reflog_message {
+        Some(pesan) => format!(
+            "\n- reflog: pesan entri commit gabungan di branch {} dan HEAD: {pesan} (baca pakai git reflog show --format=%gs)",
+            output_branch_efektif(args)
+        ),
+        None => String::new(),
+    };
     // Baris pesan kosong cuma tampil dengan
     // --allow-empty-message supaya keluaran teks
     // tanpa flag tetap persis lama.
@@ -5048,7 +5199,7 @@ fn kerjakan(
         None => String::new(),
     };
     Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}{allow_empty_message_baris}{edit_baris}\n\nprogram ini tidak push. {petunjuk}",
+        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, riwayat lama bisa ditelusuri pakai git log{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}{reflog_baris}{allow_empty_message_baris}{edit_baris}\n\nprogram ini tidak push. {petunjuk}",
         if args.bare { " bare" } else { "" },
         output.display(),
         baris.join("\n"),
@@ -5360,7 +5511,7 @@ fn dry_run_json(
     cetak_verbose(args, &verbose_baris);
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -5411,6 +5562,7 @@ fn dry_run_json(
         signoffs_json(signoffs),
         co_authors_json(co_authors),
         notes_json(notes),
+        reflog_message_json(args),
         gpg_sign_json(args),
         signing_format_json(args),
         sumber_json.join(","),
@@ -6388,6 +6540,55 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
                 "invalid_allow_empty_message",
                 "waduh, --allow-empty-message tanpa nilai, pakai --allow-empty-message saja".to_string(),
             ));
+        }
+    }
+
+    // --reflog-message cuma buat gabung/dry-run;
+    // bareng --verify (satu kode saja,
+    // invalid_reflog_message, pesan menyebut
+    // verify), berulang, nilai diawali strip lewat
+    // bentuk spasi, dan isi tidak sah semuanya
+    // ditolak invalid_reflog_message sebelum
+    // memeriksa apa pun, output dan sumber belum
+    // disentuh sama sekali (kontrak kepala
+    // Aegir/Ra). Blok ini sebelum blok --note
+    // supaya gabungan --verify + --reflog-message
+    // selalu berkode invalid_reflog_message. Nilai
+    // terpangkas disimpan balik supaya JSON,
+    // rencana dry-run, ringkasan, dan reflog
+    // memakai teks yang sama persis. Verify hasil
+    // ber-reflog-message tanpa flag ini jalan
+    // seperti biasa dan tidak memeriksa reflog.
+    if args.reflog_message.is_some()
+        || args.reflog_message_dobel
+        || args.reflog_message_strip_spasi
+    {
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_reflog_message",
+                "waduh, --reflog-message cuma buat gabung atau --dry-run, bukan --verify; verify hasil ber-reflog-message tanpa --reflog-message saja, --verify tidak memeriksa reflog".to_string(),
+            ));
+        }
+        if args.reflog_message_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_reflog_message",
+                "waduh, --reflog-message cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.reflog_message_strip_spasi {
+            return Err(gagal_awal(
+                &args,
+                "invalid_reflog_message",
+                "waduh, nilai --reflog-message diawali strip pakai bentuk --reflog-message=<teks>".to_string(),
+            ));
+        }
+        if let Some(teks) = &args.reflog_message {
+            match validasi_reflog_message(teks) {
+                Ok(terpangkas) => args.reflog_message = Some(terpangkas),
+                Err(e) => return Err(gagal_awal(&*args, "invalid_reflog_message", e)),
+            }
         }
     }
 
@@ -7641,6 +7842,16 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
                 notes.len()
             )
         };
+        // Baris reflog cuma tampil dengan
+        // --reflog-message dan menyebut pesan
+        // terpangkasnya, supaya teks dry-run tanpa
+        // flag tetap persis lama.
+        let reflog_baris = match &args.reflog_message {
+            Some(pesan) => format!(
+                "\n  reflog message: {pesan} (entri reflog commit gabungan di branch hasil dan HEAD, dry-run tidak menulis)"
+            ),
+            None => String::new(),
+        };
         let bare_baris = format!(
             "\n  bare: {}",
             if args.bare { "ya" } else { "tidak" }
@@ -7655,7 +7866,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         }
         cetak_progress(&*args, 3, 3, "done (dry-run, nothing written)");
         return Ok(senyap(&*args, format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
@@ -7686,6 +7897,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
             shared_baris,
             ref_format_baris,
             notes_baris,
+            reflog_baris,
         )));
     }
 
@@ -7840,7 +8052,7 @@ mod tests {
         subjek_bersih, validasi_log, validasi_config, config_json, config_nilai,
         validasi_description, output_di_dalam_sumber, Source,
         normalisasi_shared, izin_shared, shared_config_git, catatan_shared_windows,
-        ref_format_sah, validasi_note, notes_json,
+        ref_format_sah, validasi_note, notes_json, validasi_reflog_message,
         editor_dipilih_dari, isi_awal_editor, proses_pesan_edit,
         warna_aktif, ModeWarna, progress_aktif, baris_progress,
     };
@@ -8902,6 +9114,30 @@ mod tests {
             notes_json(&["satu".to_string(), "dua \"x\"".to_string()]),
             "[\"satu\",\"dua \\\"x\\\"\"]"
         );
+    }
+    #[test]
+    fn reflog_message_validasi() {
+        // Tepi dipangkas, nilai terpangkas yang
+        // dipakai; unicode/emoji/kutip/backslash dan
+        // awalan strip apa adanya.
+        assert_eq!(
+            validasi_reflog_message("  gabung buat rilis  ").unwrap(),
+            "gabung buat rilis"
+        );
+        assert_eq!(
+            validasi_reflog_message("-penting \u{1f600} \"kutip\" \\ miring").unwrap(),
+            "-penting \u{1f600} \"kutip\" \\ miring"
+        );
+        assert_eq!(validasi_reflog_message(&"x".repeat(1024)).unwrap().len(), 1024);
+        // Spasi tepi tidak ikut batas 1024.
+        assert!(validasi_reflog_message(&format!("  {}  ", "x".repeat(1024))).is_ok());
+        for rusak in [
+            "", "   ", "satu\ndua", "satu\rdua", "tab\tdi tengah",
+            "kontrol\u{7}bel", "\t", "tepi\n",
+        ] {
+            assert!(validasi_reflog_message(rusak).is_err(), "{rusak:?}");
+        }
+        assert!(validasi_reflog_message(&"x".repeat(1025)).is_err());
     }
     #[test]
     fn edit_pilihan_editor_dan_pesan() {

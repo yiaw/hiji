@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.45.0" ] || gagal "version bukan hiji 0.45.0"
+[ "$("$BIN" --version)" = "hiji 0.46.0" ] || gagal "version bukan hiji 0.46.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.45.0" ] || gagal "version bukan hiji 0.45.0"
+[ "$("$BIN" --version)" = "hiji 0.46.0" ] || gagal "version bukan hiji 0.46.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,10 +4718,195 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.45.0" ] || gagal "version bukan hiji 0.45.0"
+[ "$("$BIN" --version)" = "hiji 0.46.0" ] || gagal "version bukan hiji 0.46.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo B berubah sesudah tes progress"
+
+# 59. --reflog-message "<teks>": pesan entri reflog commit
+# gabungan di branch hasil dan HEAD (padanan manual
+# GIT_REFLOG_ACTION), sekali saja, satu baris maks 1024
+# karakter sesudah tepi dipangkas. JSON dry-run dan gabung
+# selalu "reflog_message": teks terpangkas atau null.
+# dry-run JSON + teks menyebut pesan terpangkas, tanpa menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reflog-dry" \
+  --reflog-message "  gabung buat rilis  " --dry-run --json \
+  > "$TMP/out59dry.json" || gagal "dry-run reflog-message gagal"
+grep -q '"reflog_message":"gabung buat rilis"' "$TMP/out59dry.json" \
+  || gagal "dry-run json reflog_message tidak terpangkas"
+python3 - "$TMP/out59dry.json" <<'PYEOF59' || gagal "dry-run json reflog bukan json murni"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True
+assert d["reflog_message"] == "gabung buat rilis"
+PYEOF59
+[ ! -e "$TMP/hasil-reflog-dry" ] || gagal "dry-run reflog-message menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reflog-dry" \
+  --reflog-message "gabung buat rilis" --dry-run \
+  > "$TMP/out59dry.txt" || gagal "dry-run reflog-message teks gagal"
+grep -q "reflog message: gabung buat rilis" "$TMP/out59dry.txt" \
+  || gagal "dry-run teks reflog tidak menyebut pesan"
+[ ! -e "$TMP/hasil-reflog-dry" ] || gagal "dry-run reflog teks menulis output"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reflog-dry" \
+  --dry-run --json > "$TMP/out59dry2.json" \
+  || gagal "dry-run tanpa reflog-message gagal"
+grep -q '"reflog_message":null' "$TMP/out59dry2.json" \
+  || gagal "dry-run json tanpa reflog-message bukan null"
+# gabung: flag menang lawan GIT_REFLOG_ACTION lingkungan,
+# %gs HEAD dan branch persis pesan, tag/note tetap sah dan
+# reflog-nya tidak ikut pesan ini
+GIT_REFLOG_ACTION="aksi lingkungan" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  --output "$TMP/hasil-reflog" \
+  --reflog-message "  gabung buat rilis  " \
+  --tag rilis-reflog --note "catatan reflog" --json \
+  > "$TMP/out59.json" || gagal "gabung reflog-message gagal"
+grep -q '"reflog_message":"gabung buat rilis"' "$TMP/out59.json" \
+  || gagal "json gabung reflog_message salah"
+[ "$(git -C "$TMP/hasil-reflog" reflog show --format=%gs HEAD)" = "gabung buat rilis" ] \
+  || gagal "reflog HEAD bukan pesan --reflog-message persis"
+[ "$(git -C "$TMP/hasil-reflog" reflog show --format=%gs main)" = "gabung buat rilis" ] \
+  || gagal "reflog branch hasil bukan pesan --reflog-message persis"
+[ "$(git -C "$TMP/hasil-reflog" reflog show --format=%gs refs/notes/commits)" \
+  = "notes: Notes added by 'git notes add'" ] \
+  || gagal "reflog notes ikut berubah pesan --reflog-message"
+[ -z "$(git -C "$TMP/hasil-reflog" reflog show --format=%gs refs/tags/rilis-reflog)" ] \
+  || gagal "tag punya reflog berisi pesan --reflog-message"
+[ "$(cat "$TMP/hasil-reflog/repo-a/isi.txt")" = "isi A" ] \
+  || gagal "checkout hasil reflog-message isi A salah"
+[ -z "$(git -C "$TMP/hasil-reflog" status --porcelain)" ] \
+  || gagal "status hasil reflog-message tidak bersih"
+"$BIN" --verify "$TMP/hasil-reflog" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+  || gagal "verify hasil ber-reflog-message tanpa flag harusnya lolos"
+# bentuk sama-dengan diawali strip + ringkasan teks
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reflog-strip" \
+  --reflog-message=-penting > "$TMP/out59teks.txt" \
+  || gagal "gabung reflog-message=-penting gagal"
+[ "$(git -C "$TMP/hasil-reflog-strip" reflog show --format=%gs main)" = "-penting" ] \
+  || gagal "reflog bentuk sama-dengan strip tidak persis"
+grep -q "reflog: pesan entri commit gabungan di branch main dan HEAD: -penting" \
+  "$TMP/out59teks.txt" || gagal "ringkasan reflog tidak menyebut pesan"
+# tanpa flag: json null, perilaku reflog lama (entri reset HEAD)
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reflog-tanpa" --json \
+  > "$TMP/out59tanpa.json" || gagal "gabung tanpa reflog-message gagal"
+grep -q '"reflog_message":null' "$TMP/out59tanpa.json" \
+  || gagal "json gabung tanpa reflog-message bukan null"
+git -C "$TMP/hasil-reflog-tanpa" reflog show --format=%gs HEAD \
+  | grep -q "reset: moving to HEAD" \
+  || gagal "reflog HEAD tanpa flag berubah dari perilaku lama"
+# bentuk tidak sah: invalid_reflog_message sebelum menulis
+reflog_buruk59() {
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reflog-buruk" \
+    "$@" --json > "$TMP/out59buruk.json" 2>/dev/null \
+    && gagal "reflog-message tidak sah [$*] harusnya gagal"
+  grep -q '"code":"invalid_reflog_message"' "$TMP/out59buruk.json" \
+    || gagal "reflog-message tidak sah [$*] tidak berkode invalid_reflog_message"
+  [ ! -e "$TMP/hasil-reflog-buruk" ] \
+    || gagal "reflog-message tidak sah [$*] menulis output"
+}
+reflog_buruk59 --reflog-message ""
+reflog_buruk59 --reflog-message "   "
+reflog_buruk59 --reflog-message "$(printf 'satu\ndua')"
+reflog_buruk59 --reflog-message "$(printf 'satu\rdua')"
+reflog_buruk59 --reflog-message "$(printf 'tab\tdi tengah')"
+reflog_buruk59 --reflog-message "$(printf 'kontrol\abel')"
+reflog_buruk59 --reflog-message -penting
+reflog_buruk59 --reflog-message "satu" --reflog-message "dua"
+reflog_buruk59 --reflog-message="satu" --reflog-message "dua"
+PANJANG59="$(printf 'x%.0s' $(seq 1 1025))"
+reflog_buruk59 --reflog-message "$PANJANG59"
+# dry-run tidak sah juga berkode sama, tanpa menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reflog-buruk" \
+  --reflog-message "" --dry-run --json > "$TMP/out59buruk.json" 2>/dev/null \
+  && gagal "dry-run reflog-message kosong harusnya gagal"
+grep -q '"code":"invalid_reflog_message"' "$TMP/out59buruk.json" \
+  || gagal "dry-run reflog kosong tidak berkode invalid_reflog_message"
+[ ! -e "$TMP/hasil-reflog-buruk" ] || gagal "dry-run reflog kosong menulis output"
+# tepat 1024 karakter sah
+PAS59="$(printf 'x%.0s' $(seq 1 1024))"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reflog-pas" \
+  --reflog-message "$PAS59" --json > "$TMP/out59pas.json" \
+  || gagal "reflog-message tepat 1024 karakter harusnya sah"
+[ "$(git -C "$TMP/hasil-reflog-pas" reflog show --format=%gs main)" = "$PAS59" ] \
+  || gagal "reflog 1024 karakter tidak persis"
+# bareng --verify ditolak satu kode, pesan menyebut verify
+"$BIN" --verify "$TMP/hasil-reflog" "$TMP/repo-a" "$TMP/repo-b" \
+  --reflog-message "gabung buat rilis" --json > "$TMP/out59v.json" 2>/dev/null \
+  && gagal "verify bareng --reflog-message harusnya gagal"
+grep -q '"code":"invalid_reflog_message"' "$TMP/out59v.json" \
+  || gagal "verify bareng reflog tidak berkode invalid_reflog_message"
+grep -q -- "--verify" "$TMP/out59v.json" \
+  || gagal "verify bareng reflog pesan tidak menyebut verify"
+# bare: entri reflog branch dan HEAD benar-benar tercipta
+# dengan pesan itu, config logAllRefUpdates tidak persisten,
+# tag/note tetap sah; bare tanpa flag tetap tanpa reflog
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reflog-bare.git" \
+  --bare --reflog-message "pesan bare" \
+  --tag rilis-bare --note "catatan bare" --json > "$TMP/out59bare.json" \
+  || gagal "gabung bare reflog-message gagal"
+[ "$(git -C "$TMP/hasil-reflog-bare.git" reflog show --format=%gs HEAD)" = "pesan bare" ] \
+  || gagal "reflog HEAD bare bukan pesan --reflog-message"
+[ "$(git -C "$TMP/hasil-reflog-bare.git" reflog show --format=%gs main)" = "pesan bare" ] \
+  || gagal "reflog branch bare bukan pesan --reflog-message"
+git -C "$TMP/hasil-reflog-bare.git" config core.logAllRefUpdates > /dev/null 2>&1 \
+  && gagal "core.logAllRefUpdates bare persisten di config hasil"
+git -C "$TMP/hasil-reflog-bare.git" rev-parse -q --verify refs/tags/rilis-bare > /dev/null \
+  || gagal "tag bareng bare reflog tidak ada"
+"$BIN" --verify "$TMP/hasil-reflog-bare.git" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+  || gagal "verify bare ber-reflog-message tanpa flag harusnya lolos"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-bare-tanpa-reflog.git" \
+  --bare --json > /dev/null || gagal "gabung bare tanpa reflog-message gagal"
+[ -z "$(git -C "$TMP/hasil-bare-tanpa-reflog.git" reflog show --format=%gs main)" ] \
+  || gagal "bare tanpa flag tiba-tiba punya reflog branch"
+# separate-git-dir: reflog di git-dir terpisah
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-reflog-sep" \
+  --separate-git-dir "$TMP/hasil-reflog-sep.git" \
+  --reflog-message "pesan separate" --json > "$TMP/out59sep.json" \
+  || gagal "gabung separate reflog-message gagal"
+[ "$(git -C "$TMP/hasil-reflog-sep" reflog show --format=%gs main)" = "pesan separate" ] \
+  || gagal "reflog separate bukan pesan --reflog-message"
+grep -q "pesan separate" "$TMP/hasil-reflog-sep.git/logs/refs/heads/main" \
+  || gagal "berkas reflog tidak di git-dir terpisah"
+[ "$(cat "$TMP/hasil-reflog-sep/repo-a/isi.txt")" = "isi A" ] \
+  || gagal "checkout separate reflog isi A salah"
+"$BIN" --verify "$TMP/hasil-reflog-sep" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+  || gagal "verify separate ber-reflog-message tanpa flag harusnya lolos"
+# gagal tengah sesudah commit gabungan (update-ref digagalkan):
+# output dan git-dir terpisah dibersihkan, tidak ada reflog yatim
+mkdir -p "$TMP/git-palsu59"
+GIT_ASLI59="$(command -v git)"
+cat > "$TMP/git-palsu59/git" <<EOF59
+#!/bin/sh
+if [ "\$1" = "update-ref" ]; then
+  echo "update-ref sengaja digagalkan tes" >&2
+  exit 1
+fi
+exec "$GIT_ASLI59" "\$@"
+EOF59
+chmod +x "$TMP/git-palsu59/git"
+PATH="$TMP/git-palsu59:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/hasil-reflog-gagal" \
+  --separate-git-dir "$TMP/hasil-reflog-gagal.git" \
+  --reflog-message "pesan gagal" --json > "$TMP/out59gagal.json" 2>/dev/null \
+  && gagal "update-ref gagal harusnya menggagalkan gabungan"
+grep -q '"code":"merge_failed"' "$TMP/out59gagal.json" \
+  || gagal "update-ref gagal tidak berkode merge_failed"
+[ ! -e "$TMP/hasil-reflog-gagal" ] && [ ! -e "$TMP/hasil-reflog-gagal.git" ] \
+  || gagal "reflog gagal output/git-dir terpisah tidak dibersihkan"
+# help menyebut sintaks + contoh benar + kode
+"$BIN" --help > "$TMP/help59.txt" || gagal "--help gagal"
+grep -q -- "\[--reflog-message <text>\]" "$TMP/help59.txt" \
+  || gagal "help tidak menyebut sintaks reflog-message"
+grep -q 'hiji --reflog-message "merge for release"' "$TMP/help59.txt" \
+  || gagal "help tidak ada contoh --reflog-message"
+grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
+  || gagal "help tidak ada contoh --reflog-message=-penting"
+grep -q "invalid_reflog_message" "$TMP/help59.txt" \
+  || gagal "help tidak menyebut invalid_reflog_message"
+[ "$("$BIN" --version)" = "hiji 0.46.0" ] || gagal "version bukan hiji 0.46.0"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes reflog-message"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes reflog-message"
 
 echo "SEMUA TES LULUS"
