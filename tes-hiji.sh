@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.42.0" ] || gagal "version bukan hiji 0.42.0"
+[ "$("$BIN" --version)" = "hiji 0.43.0" ] || gagal "version bukan hiji 0.43.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4130,5 +4130,165 @@ grep -q '"code":"invalid_quiet_json"' "$TMP/out55json.json" \
   || gagal "repo A berubah sesudah tes quiet"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo B berubah sesudah tes quiet"
+
+# 56. --verbose/-v (run 28 Des 11.01, kontrak Aegir/Ra/Kratos/Ran/Vor)
+# gabung verbose: stdout persis sama seperti tanpa flag (tanggal
+# dipaku supaya commit gabungan deterministik), rincian per sumber
+# + output + commit gabungan di stderr saja
+SHA_A56="$(cd "$TMP/repo-a" && git rev-parse HEAD)"
+SHA_B56="$(cd "$TMP/repo-b" && git rev-parse HEAD)"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56" \
+  --date 2026-12-28T11:01:00+07:00 \
+  > "$TMP/out56polos.txt" 2> "$TMP/err56polos.txt" \
+  || gagal "gabung polos pembanding verbose gagal"
+[ ! -s "$TMP/err56polos.txt" ] || gagal "gabung tanpa verbose stderr tidak kosong"
+MERGE56="$(cd "$TMP/hasil-verbose56" && git rev-parse HEAD)"
+rm -rf "$TMP/hasil-verbose56"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56" \
+  --date 2026-12-28T11:01:00+07:00 --verbose \
+  > "$TMP/out56.txt" 2> "$TMP/err56.txt" || gagal "gabung --verbose gagal"
+cmp -s "$TMP/out56polos.txt" "$TMP/out56.txt" \
+  || gagal "gabung --verbose stdout beda dari tanpa flag"
+grep -q "^verbose: output: $TMP/hasil-verbose56\$" "$TMP/err56.txt" \
+  || gagal "verbose tidak menyebut output"
+grep -q "^verbose: source 1: repo=$TMP/repo-a folder=repo-a branch=main commit=$SHA_A56 commits=2\$" "$TMP/err56.txt" \
+  || gagal "verbose rincian sumber 1 salah"
+grep -q "^verbose: source 2: repo=$TMP/repo-b folder=repo-b branch=main commit=$SHA_B56 commits=2\$" "$TMP/err56.txt" \
+  || gagal "verbose rincian sumber 2 salah"
+grep -q "^verbose: merge commit: $MERGE56\$" "$TMP/err56.txt" \
+  || gagal "verbose tidak menyebut commit gabungan persis"
+# -v bentuk pendek gabung
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56v" -v \
+  > "$TMP/out56v.txt" 2> "$TMP/err56v.txt" || gagal "gabung -v gagal"
+grep -q "^verbose: merge commit: " "$TMP/err56v.txt" \
+  || gagal "-v tidak mencetak diagnostik"
+# --verbose --json: stdout satu objek JSON murni tanpa field verbose
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56json" \
+  --verbose --json > "$TMP/out56.json" 2> "$TMP/err56json.txt" \
+  || gagal "gabung --verbose --json gagal"
+python3 - "$TMP/out56.json" <<'PYEOF56' || gagal "json verbose tidak murni/ada field verbose"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and "verbose" not in d, d
+PYEOF56
+grep -q "^verbose: source 1: " "$TMP/err56json.txt" \
+  || gagal "--verbose --json diagnostik stderr hilang"
+# dry-run verbose manusia: stdout persis rencana biasa, stderr
+# rincian + tegas tidak menulis, output tidak terbentuk
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56-dry" --dry-run \
+  > "$TMP/out56drypolos.txt" 2>/dev/null || gagal "dry-run polos pembanding verbose gagal"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56-dry" \
+  --dry-run --verbose > "$TMP/out56dry.txt" 2> "$TMP/err56dry.txt" \
+  || gagal "dry-run --verbose gagal"
+cmp -s "$TMP/out56drypolos.txt" "$TMP/out56dry.txt" \
+  || gagal "dry-run --verbose stdout beda dari tanpa flag"
+grep -q "^verbose: dry-run plan: nothing will be written\$" "$TMP/err56dry.txt" \
+  || gagal "dry-run verbose tidak tegas tidak menulis"
+grep -q "commit=$SHA_A56 commits=2" "$TMP/err56dry.txt" \
+  || gagal "dry-run verbose rincian sumber salah"
+grep -q "^verbose: merge commit: not created (dry-run, nothing written)\$" "$TMP/err56dry.txt" \
+  || gagal "dry-run verbose commit gabungan tidak jujur"
+[ ! -e "$TMP/hasil-verbose56-dry" ] || gagal "dry-run --verbose menulis output"
+# dry-run verbose json: stdout murni, tidak menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56-dryjson" \
+  --dry-run --verbose --json > "$TMP/out56dry.json" 2> "$TMP/err56dryjson.txt" \
+  || gagal "dry-run --verbose --json gagal"
+python3 - "$TMP/out56dry.json" <<'PYEOF56B' || gagal "json dry-run verbose tidak murni/ada field verbose"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True and "verbose" not in d, d
+PYEOF56B
+grep -q "nothing will be written" "$TMP/err56dryjson.txt" \
+  || gagal "dry-run json verbose stderr tidak tegas tidak menulis"
+[ ! -e "$TMP/hasil-verbose56-dryjson" ] || gagal "dry-run json --verbose menulis output"
+# verify verbose: stdout persis verify biasa, stderr pemeriksaan lolos
+"$BIN" --verify "$TMP/hasil-verbose56" "$TMP/repo-a" "$TMP/repo-b" \
+  > "$TMP/out56vpolos.txt" 2>/dev/null || gagal "verify polos pembanding verbose gagal"
+"$BIN" --verify "$TMP/hasil-verbose56" "$TMP/repo-a" "$TMP/repo-b" --verbose \
+  > "$TMP/out56verify.txt" 2> "$TMP/err56verify.txt" \
+  || gagal "verify --verbose gagal"
+cmp -s "$TMP/out56vpolos.txt" "$TMP/out56verify.txt" \
+  || gagal "verify --verbose stdout beda dari tanpa flag"
+grep -q "^verbose: verify checks passed: " "$TMP/err56verify.txt" \
+  || gagal "verify verbose tidak menyebut pemeriksaan lolos"
+grep -q "fsck ok" "$TMP/err56verify.txt" \
+  || gagal "verify verbose tidak menyebut fsck"
+grep -q "^verbose: merge commit: $MERGE56\$" "$TMP/err56verify.txt" \
+  || gagal "verify verbose commit gabungan salah"
+# verify verbose json: stdout murni tanpa field verbose
+"$BIN" --verify "$TMP/hasil-verbose56" "$TMP/repo-a" "$TMP/repo-b" \
+  --verbose --json > "$TMP/out56verify.json" 2> "$TMP/err56verifyjson.txt" \
+  || gagal "verify --verbose --json gagal"
+python3 - "$TMP/out56verify.json" <<'PYEOF56C' || gagal "json verify verbose tidak murni/ada field verbose"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and "verbose" not in d, d
+PYEOF56C
+grep -q "verify checks passed" "$TMP/err56verifyjson.txt" \
+  || gagal "verify json verbose stderr hilang"
+# gagal tetap non-nol dan tidak ada sukses palsu: gabung ke output
+# berisi + verify hasil bukan gabungan
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56" --verbose \
+  > "$TMP/out56gagal.txt" 2> "$TMP/err56gagal.txt" \
+  && gagal "gabung verbose ke output berisi harusnya gagal"
+[ -s "$TMP/err56gagal.txt" ] || gagal "gabung verbose gagal error tertelan"
+grep -q "verbose: merge commit:" "$TMP/err56gagal.txt" \
+  && gagal "gabung verbose gagal mencetak sukses palsu"
+"$BIN" --verify "$TMP/hasil-quiet55-bukan" "$TMP/repo-a" "$TMP/repo-b" --verbose \
+  > "$TMP/out56vgagal.txt" 2> "$TMP/err56vgagal.txt" \
+  && gagal "verify verbose hasil bukan gabungan harusnya gagal"
+[ -s "$TMP/err56vgagal.txt" ] || gagal "verify verbose gagal error tertelan"
+grep -q "checks passed" "$TMP/err56vgagal.txt" \
+  && gagal "verify verbose gagal mencetak lolos palsu"
+# bentuk salah: invalid_verbose sebelum menulis, tanpa diagnostik
+# verbose dari kegagalan flagnya sendiri (json murni di stdout)
+verbose56_buruk() {
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56-buruk" \
+    "$@" --json > "$TMP/out56buruk.json" 2> "$TMP/err56buruk.txt" \
+    && gagal "bentuk --verbose salah [$*] harusnya gagal"
+  grep -q '"code":"invalid_verbose"' "$TMP/out56buruk.json" \
+    || gagal "bentuk salah [$*] tidak berkode invalid_verbose"
+  [ ! -s "$TMP/err56buruk.txt" ] \
+    || gagal "bentuk salah [$*] mengeluarkan diagnostik verbose"
+  [ ! -e "$TMP/hasil-verbose56-buruk" ] || gagal "bentuk salah [$*] menulis output"
+}
+verbose56_buruk --verbose=true
+verbose56_buruk --verbose=
+verbose56_buruk -vtrue
+verbose56_buruk -v --verbose
+verbose56_buruk --verbose --verbose
+verbose56_buruk -vv
+# presedensi: bentuk verbose salah + quiet tetap invalid_verbose
+verbose56_buruk --verbose=true --quiet
+verbose56_buruk --verbose --verbose --quiet
+# bareng quiet: invalid_verbose_quiet sebelum menulis, termasuk
+# -vq dan -qv, juga bareng json
+verbose56_quiet() {
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56-buruk" \
+    "$@" --json > "$TMP/out56quiet.json" 2> "$TMP/err56quiet.txt" \
+    && gagal "--verbose bareng quiet [$*] harusnya gagal"
+  grep -q '"code":"invalid_verbose_quiet"' "$TMP/out56quiet.json" \
+    || gagal "bareng quiet [$*] tidak berkode invalid_verbose_quiet"
+  [ ! -s "$TMP/err56quiet.txt" ] \
+    || gagal "bareng quiet [$*] mengeluarkan diagnostik verbose"
+  [ ! -e "$TMP/hasil-verbose56-buruk" ] || gagal "bareng quiet [$*] menulis output"
+}
+verbose56_quiet --verbose --quiet
+verbose56_quiet -v -q
+verbose56_quiet -vq
+verbose56_quiet -qv
+verbose56_quiet --quiet --verbose
+# tanpa json bentuk salah: stdout kosong, error manusia di stderr
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-verbose56-buruk" --verbose=true \
+  > "$TMP/out56polosburuk.txt" 2> "$TMP/err56polosburuk.txt" \
+  && gagal "--verbose=true tanpa json harusnya gagal"
+[ ! -s "$TMP/out56polosburuk.txt" ] || gagal "--verbose=true stdout tidak kosong"
+[ -s "$TMP/err56polosburuk.txt" ] || gagal "--verbose=true error manusia tertelan"
+grep -q "^verbose: " "$TMP/err56polosburuk.txt" \
+  && gagal "--verbose=true mengeluarkan diagnostik verbose"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes verbose"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes verbose"
 
 echo "SEMUA TES LULUS"

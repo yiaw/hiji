@@ -40,6 +40,31 @@ struct Args {
     quiet: bool,
     quiet_dobel: bool,
     quiet_nilai: bool,
+    /// Rincian (--verbose/-v, run 28 Des 11.01, tim
+    /// Zeus+Aegir+Ra, kontrak Aegir/Ra/Kratos/Ran/
+    /// Vor): diagnostik rincian per sumber
+    /// (sumber/folder/branch/commit/jumlah commit),
+    /// output, dan commit gabungan atau rencana
+    /// dry-run/verify ke stderr saja. Stdout manusia
+    /// dan JSON persis sama seperti tanpa flag, dan
+    /// field verbose tidak tampil di JSON. Sah
+    /// bareng --json (stdout tetap murni), --verify,
+    /// dan --dry-run. Tanpa nilai dan sekali saja;
+    /// bernilai dicatat verbose_nilai dan berulang
+    /// verbose_dobel, keduanya ditolak
+    /// invalid_verbose di real_main sebelum menulis.
+    /// Bareng --quiet/-q ditolak
+    /// invalid_verbose_quiet, termasuk gabungan
+    /// -vq/-qv yang dibaca sebagai dua flag itu.
+    /// Presedensi: bentuk verbose yang salah
+    /// dilaporkan lebih dulu, konflik quiet
+    /// sesudahnya. Kegagalan flag ini sendiri tidak
+    /// mengeluarkan diagnostik verbose, dan verbose
+    /// tidak pernah mencetak sukses palsu. Tanpa
+    /// flag perilaku lama persis.
+    verbose: bool,
+    verbose_dobel: bool,
+    verbose_nilai: bool,
     message: Option<String>,
     /// Berkas pesan commit gabungan (--message-file/-F);
     /// isinya dibaca dan divalidasi sebelum menulis lalu
@@ -374,8 +399,8 @@ struct Args {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--quiet] [--verbose] [--dry-run] [--json]
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--verbose] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - for stdin is not supported)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -403,6 +428,7 @@ fn usage() -> &'static str {
   --ref-format=<files|reftable>  Reference storage format of the merged repository, like git init --ref-format: files keeps references as plain files and packed-refs, reftable stores them in git's binary reftable tables (.git/reftable, or reftable/ at the root of a bare repository or in a separate git directory). The value only takes the equals form --ref-format=<files|reftable>, once only; a separate value word would be ambiguous with a repository argument. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --template, --description, --config, --remote, --tag), and the explicit flag wins over template files and --config entries (extensions.* config keys are refused as usual). Reftable needs a recent enough git: when the git on this machine cannot create the requested format, the merge fails with ref_format_failed and the half-made output is cleaned up instead of silently falling back to files, and older git tools may not be able to read a reftable result at all. Repeating it, the bare or separate-word form, any other value (including empty or different capitalization), and combining it with --verify are refused with invalid_ref_format before anything is written. Verify a reftable result without this flag, as usual (not with --verify)
   --note <text>          Git note attached to the merge commit, repeatable, also --note=<text>; every --note is one line and becomes its own paragraph, in flag order, in a single git note on the merge commit at refs/notes/commits, readable with git notes show in the merged repository, attached after the merge commit and before any tag, without changing the merge commit, its message, or its trailers. Exact duplicate notes collapse to one paragraph, first occurrence kept, and the limits count after that collapse: at most 16 notes, each at most 2000 characters and 8000 characters in total; empty or whitespace-only notes, control characters (including newline and tab, so one --note is always one line), and a note starting with Hiji-Source: are refused. Text starting with a dash uses the --note=<text> form. The note commit follows the merge commit committer identity and date, like --tag. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --ref-format, --template), because the notes ref lives in the resulting git directory. A branch push does not carry the notes ref along: push refs/notes/commits separately when publishing. Refused notes and combining --note with --verify fail with invalid_note before anything is checked or written, and a git notes failure mid-merge fails with note_failed and cleans the half-made output (and separate git directory) up. Verify a result with notes without this flag, as usual; --verify does not check or require notes (not with --verify)
   -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
+  -v, --verbose          Print extra diagnostics to stderr only: per source the repository, folder, branch, head commit, and commit count, plus the output folder and the merge commit (for --dry-run, the plan and a clear note that nothing will be written; for --verify, the checks that passed). Stdout is exactly the same as without the flag, human text and JSON alike, and the JSON schema is unchanged with no verbose field, so hiji --verbose, hiji -v, hiji --verbose --json, hiji --verify --verbose, and hiji --dry-run --verbose are all fine. Once only and without a value; --verbose=<anything>, -v<anything> (other than the combined -vq/-qv below), and repeating it are refused with invalid_verbose before anything is written, and combining it with --quiet/-q, including -vq and -qv, is refused with invalid_verbose_quiet (a wrongly shaped verbose is reported first). Errors still go to stderr with the same exit code, and a refused verbose flag prints no diagnostics of its own
   --dry-run              Print the merge plan and exit without writing anything
   --verify               Check a merged output against its sources and exit\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers)\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
@@ -482,6 +508,9 @@ fn parse_args() -> Result<Args, String> {
     let mut quiet = false;
     let mut quiet_dobel = false;
     let mut quiet_nilai = false;
+    let mut verbose = false;
+    let mut verbose_dobel = false;
+    let mut verbose_nilai = false;
 
     let mut it = env::args().skip(1).peekable();
     while let Some(arg) = it.next() {
@@ -905,6 +934,34 @@ fn parse_args() -> Result<Args, String> {
             s if s.starts_with("--note=") => {
                 notes.push(s["--note=".len()..].to_string());
             }
+            "--verbose" | "-v" => {
+                if verbose { verbose_dobel = true; } else { verbose = true; }
+            }
+            "-vq" | "-qv" => {
+                // Gabungan sah dibaca sebagai dua flag:
+                // konfliknya ditolak invalid_verbose_quiet
+                // di real_main, bukan nilai menempel.
+                if verbose { verbose_dobel = true; } else { verbose = true; }
+                if quiet { quiet_dobel = true; } else { quiet = true; }
+            }
+            s if s.starts_with("--verbose=") => {
+                // --verbose tanpa nilai; bentuk bernilai
+                // dicatat supaya ditolak invalid_verbose
+                // di real_main, bukan error parse polos.
+                verbose = true;
+                verbose_nilai = true;
+            }
+            "-vv" => {
+                // -v berulang dalam satu token.
+                verbose = true;
+                verbose_dobel = true;
+            }
+            s if s.starts_with("-v") && s.len() > 2 => {
+                // -v menempel nilai juga tanpa nilai;
+                // dicatat sama seperti --verbose=<apa pun>.
+                verbose = true;
+                verbose_nilai = true;
+            }
             "--quiet" | "-q" => {
                 if quiet { quiet_dobel = true; } else { quiet = true; }
             }
@@ -1002,6 +1059,9 @@ fn parse_args() -> Result<Args, String> {
         quiet,
         quiet_dobel,
         quiet_nilai,
+        verbose,
+        verbose_dobel,
+        verbose_nilai,
         message,
         message_file,
         message_template,
@@ -4438,6 +4498,30 @@ fn kerjakan(
         }
     }
 
+    // --verbose: gabungan benar-benar jadi (commit
+    // gabungan, tag, config, template, description
+    // semua sudah terpasang), baru diagnostik rincian
+    // per sumber + output + commit gabungan dicetak
+    // ke stderr. Stdout manusia/JSON di bawah persis
+    // sama seperti tanpa flag, JSON tanpa field
+    // verbose. Gagal di tengah tidak sampai sini,
+    // jadi tidak ada sukses palsu.
+    if args.verbose {
+        let mut verbose_baris = vec![format!("output: {}", output.display())];
+        for (i, src) in args.sources.iter().enumerate() {
+            verbose_baris.push(verbose_sumber(
+                i,
+                &src.repo,
+                &nama[i],
+                &hasil[i].branch,
+                hasil[i].commit.as_deref().unwrap_or("empty"),
+                &hasil[i].jumlah_commit,
+            ));
+        }
+        verbose_baris.push(format!("merge commit: {commit_gabung}"));
+        cetak_verbose(args, &verbose_baris);
+    }
+
     if args.json {
         let sumber_json: Vec<String> = args
             .sources
@@ -4930,6 +5014,13 @@ fn dry_run_json(
     }
 
     let mut sumber_json: Vec<String> = Vec::new();
+    // Baris --verbose sejajar sumber_json, dicetak ke
+    // stderr sesudah semua sumber teresolusi; stdout
+    // JSON persis sama dan tanpa field verbose.
+    let mut verbose_baris = vec![
+        "dry-run plan: nothing will be written".to_string(),
+        format!("output: {}", output.display()),
+    ];
     for (i, src) in args.sources.iter().enumerate() {
         let repo = normalkan_repo(&src.repo);
         let label = format!("{}", i + 1);
@@ -4952,6 +5043,14 @@ fn dry_run_json(
                 json_str(&nama[i]),
                 json_str(&src.repo),
                 json_str(&branch_kosong(&repo, &src.branch))
+            ));
+            verbose_baris.push(verbose_sumber(
+                i,
+                &src.repo,
+                &nama[i],
+                &branch_kosong(&repo, &src.branch),
+                "empty",
+                "0",
             ));
             continue;
         }
@@ -5010,7 +5109,19 @@ fn dry_run_json(
                 .map(|n| n.to_string())
                 .unwrap_or_else(|| "null".to_string())
         ));
+        verbose_baris.push(verbose_sumber(
+            i,
+            &src.repo,
+            &nama[i],
+            &branch,
+            &commit,
+            &commits
+                .map(|n| n.to_string())
+                .unwrap_or_else(|| "unknown".to_string()),
+        ));
     }
+    verbose_baris.push("merge commit: not created (dry-run, nothing written)".to_string());
+    cetak_verbose(args, &verbose_baris);
 
     Ok(format!(
         "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
@@ -5112,6 +5223,10 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     let mut baris: Vec<String> = Vec::new();
     let mut gagal: Vec<(&'static str, String)> = Vec::new();
     let mut sumber_json: Vec<String> = Vec::new();
+    // Baris --verbose per sumber, dicetak ke stderr
+    // sesudah semua pemeriksaan selesai; stdout
+    // manusia/JSON persis sama, tanpa field verbose.
+    let mut verbose_sumber_baris: Vec<String> = Vec::new();
 
     // Repo shallow riwayatnya kepotong, bukti utuh tidak bisa diberikan.
     if git(&["rev-parse", "--is-shallow-repository"], Some(output))
@@ -5181,6 +5296,14 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     let mut acuan: Vec<String> = Vec::new();
     for (i, src) in args.sources.iter().enumerate() {
         let Some(h) = &sekarang[i] else {
+            verbose_sumber_baris.push(verbose_sumber(
+                i,
+                &src.repo,
+                &nama[i],
+                "unknown",
+                "unknown",
+                "unknown",
+            ));
             sumber_json.push(format!(
                 "{{\"folder\":{},\"repo\":{},\"branch\":null,\"commit\":null,\"commits\":null,\"reachable\":false,\"folder_status\":\"unknown\",\"moved\":false,\"status\":\"failed\"}}",
                 json_str(&nama[i]),
@@ -5241,6 +5364,14 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
                 },
                 bergerak
             ));
+            verbose_sumber_baris.push(verbose_sumber(
+                i,
+                &src.repo,
+                &nama[i],
+                &h.branch,
+                "empty",
+                "0",
+            ));
             sumber_json.push(format!(
                 "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":null,\"commits\":0,\"reachable\":true,\"folder_status\":{},\"moved\":{},\"status\":{}}}",
                 json_str(&nama[i]),
@@ -5269,6 +5400,14 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
                     &sha[..8.min(sha.len())],
                     nama[i]
                 ),
+            ));
+            verbose_sumber_baris.push(verbose_sumber(
+                i,
+                &src.repo,
+                &nama[i],
+                &h.branch,
+                &sha,
+                "unknown",
             ));
             sumber_json.push(format!(
                 "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":{},\"commits\":null,\"reachable\":false,\"folder_status\":\"unknown\",\"moved\":{},\"status\":\"failed\"}}",
@@ -5342,6 +5481,14 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             if terjangkau { "utuh" } else { "TIDAK terjangkau" },
             status_folder,
             bergerak
+        ));
+        verbose_sumber_baris.push(verbose_sumber(
+            i,
+            &src.repo,
+            &nama[i],
+            &h.branch,
+            &sha,
+            &jumlah,
         ));
         sumber_json.push(format!(
             "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":{},\"commits\":{},\"reachable\":{},\"folder_status\":{},\"moved\":{},\"status\":{}}}",
@@ -5440,6 +5587,30 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         }
     }
 
+    // --verbose verify: rincian per sumber + output +
+    // commit gabungan + pemeriksaan yang lolos ke
+    // stderr saja. Verify gagal disebut gagal apa
+    // adanya dengan kodenya, tidak pernah lolos
+    // palsu; stdout dan exit code tidak berubah.
+    if args.verbose {
+        let mut verbose_baris = vec![format!("output: {}", output.display())];
+        verbose_baris.extend(verbose_sumber_baris);
+        verbose_baris.push(format!(
+            "merge commit: {}",
+            merge_sha.as_deref().unwrap_or("unknown")
+        ));
+        if gagal.is_empty() {
+            verbose_baris.push(format!(
+                "verify checks passed: reference={}, history reachable, folders checked, merge commit parents, fsck ok",
+                if pakai_trailer { "trailer" } else { "current_heads" }
+            ));
+        } else {
+            let kode: Vec<&str> = gagal.iter().map(|(k, _)| *k).collect();
+            verbose_baris.push(format!("verify checks failed: {}", kode.join(", ")));
+        }
+        cetak_verbose(args, &verbose_baris);
+    }
+
     if args.json {
         let failures: Vec<String> = gagal
             .iter()
@@ -5502,6 +5673,118 @@ fn bersihkan(output: &Path, dibuat_baru: bool) {
     }
 }
 
+/// Satu baris diagnostik --verbose per sumber:
+/// sumber, folder, branch, commit head, dan jumlah
+/// commit, format tetap supaya gampang dibaca script
+/// dari stderr. Commit/jumlah yang memang tidak
+/// diketahui ditulis unknown, sumber kosong empty/0,
+/// tidak pernah ditebak.
+fn verbose_sumber(
+    i: usize,
+    repo: &str,
+    folder: &str,
+    branch: &str,
+    commit: &str,
+    commits: &str,
+) -> String {
+    format!(
+        "source {}: repo={} folder={} branch={} commit={} commits={}",
+        i + 1,
+        repo,
+        folder,
+        branch,
+        commit,
+        commits
+    )
+}
+
+/// Cetak diagnostik --verbose ke stderr saja, satu
+/// baris berawalan "verbose: " per baris. Stdout
+/// manusia dan JSON tidak disentuh sama sekali, dan
+/// tanpa --verbose tidak ada yang dicetak, jadi
+/// perilaku lama persis. Hanya dipanggil sesudah
+/// pekerjaan yang dilaporkan benar-benar selesai
+/// (gabung jadi, rencana dry-run, verify selesai
+/// diperiksa), tidak pernah buat sukses palsu dan
+/// tidak buat kegagalan flag verbose sendiri.
+fn cetak_verbose(args: &Args, baris: &[String]) {
+    if args.verbose {
+        for b in baris {
+            eprintln!("verbose: {b}");
+        }
+    }
+}
+
+/// Rincian sumber buat --dry-run manusia --verbose:
+/// selesaikan branch/head/jumlah commit tiap sumber
+/// tanpa menulis apa pun, sejajar resolusi dry-run
+/// --json. Rencana manusia sendiri tidak memeriksa
+/// sumber, jadi resolusi di sini sebisa-bisanya:
+/// sumber yang tidak teresolusi dilaporkan apa
+/// adanya (commit=unknown, note=unresolved) dan
+/// rencana di stdout serta exit code tetap persis
+/// seperti tanpa --verbose. Jumlah commit sumber
+/// remote unknown: dry-run tidak fetch.
+fn verbose_dry_run(args: &Args, nama: &[String]) -> Vec<String> {
+    let mut baris = vec![
+        "dry-run plan: nothing will be written".to_string(),
+        format!("output: {}", args.output.display()),
+    ];
+    for (i, src) in args.sources.iter().enumerate() {
+        let repo = normalkan_repo(&src.repo);
+        if args.log.is_some() && repo_kosong(&repo) {
+            baris.push(verbose_sumber(
+                i,
+                &src.repo,
+                &nama[i],
+                &branch_kosong(&repo, &src.branch),
+                "empty",
+                "0",
+            ));
+            continue;
+        }
+        let teresolusi = tentukan_branch(&repo, &src.branch, &format!("{}", i + 1))
+            .ok()
+            .and_then(|branch| {
+                let pola = format!("refs/heads/{branch}");
+                let hasil = git(&["ls-remote", &repo, &pola], None).ok()?;
+                let commit = hasil.lines().find_map(|l| {
+                    let mut bagian = l.split_whitespace();
+                    let sha = bagian.next()?;
+                    (bagian.next() == Some(pola.as_str())).then(|| sha.to_string())
+                })?;
+                let commits = if Path::new(&repo).is_dir() {
+                    git(&["rev-list", "--count", &commit], Some(Path::new(&repo)))
+                        .ok()
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .map(|n| n.to_string())
+                        .unwrap_or_else(|| "unknown".to_string())
+                } else {
+                    "unknown".to_string()
+                };
+                Some((branch, commit, commits))
+            });
+        match teresolusi {
+            Some((branch, commit, commits)) => {
+                baris.push(verbose_sumber(i, &src.repo, &nama[i], &branch, &commit, &commits))
+            }
+            None => baris.push(format!(
+                "{} note=unresolved",
+                verbose_sumber(
+                    i,
+                    &src.repo,
+                    &nama[i],
+                    src.branch.as_deref().unwrap_or("unknown"),
+                    "unknown",
+                    "unknown",
+                )
+            )),
+        }
+    }
+    baris.push("merge commit: not created (dry-run, nothing written)".to_string());
+    baris
+}
+
 /// Ringkasan sukses manusia: dengan --quiet jadi
 /// string kosong (main tidak mencetak apa pun,
 /// stdout benar-benar 0 byte), tanpa flag teksnya
@@ -5512,6 +5795,45 @@ fn senyap(args: &Args, teks: String) -> String {
 
 fn real_main() -> Result<String, String> {
     let mut args = parse_args()?;
+
+    // --verbose/-v: bentuk bernilai dan berulang
+    // ditolak invalid_verbose, bareng --quiet/-q
+    // ditolak invalid_verbose_quiet, semuanya
+    // sebelum memeriksa apa pun, output dan sumber
+    // belum disentuh (kontrak Aegir/Ra/Kratos/Ran/
+    // Vor). Presedensi: bentuk verbose yang salah
+    // dilaporkan lebih dulu, konflik quiet
+    // sesudahnya, jadi blok ini sebelum blok quiet
+    // (gabungan verbose+quiet+json berkode
+    // invalid_verbose_quiet, bukan
+    // invalid_quiet_json). Bareng --json, --verify,
+    // dan --dry-run sah: diagnostiknya ke stderr
+    // saja, stdout dan skema JSON tidak berubah.
+    // Kegagalan flag ini sendiri tidak mengeluarkan
+    // diagnostik verbose apa pun.
+    if args.verbose || args.verbose_dobel || args.verbose_nilai {
+        if args.verbose_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_verbose",
+                "waduh, --verbose/-v cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.verbose_nilai {
+            return Err(gagal_awal(
+                &args,
+                "invalid_verbose",
+                "waduh, --verbose/-v tanpa nilai, pakai --verbose atau -v saja".to_string(),
+            ));
+        }
+        if args.quiet || args.quiet_dobel || args.quiet_nilai {
+            return Err(gagal_awal(
+                &args,
+                "invalid_verbose_quiet",
+                "waduh, --verbose/-v tidak bisa bareng --quiet/-q; pilih rincian di stderr atau senyap".to_string(),
+            ));
+        }
+    }
 
     // --quiet/-q: bentuk bernilai dan berulang
     // ditolak invalid_quiet, bareng --json ditolak
@@ -6863,6 +7185,14 @@ fn real_main() -> Result<String, String> {
             "\n  bare: {}",
             if args.bare { "ya" } else { "tidak" }
         );
+        // --verbose dry-run manusia: rincian sumber
+        // hasil resolusi tanpa menulis ke stderr,
+        // rencana di stdout persis sama seperti tanpa
+        // flag (verbose_dry_run sebisa-bisanya, sumber
+        // tidak teresolusi dilaporkan apa adanya).
+        if args.verbose {
+            cetak_verbose(&args, &verbose_dry_run(&args, &nama));
+        }
         return Ok(senyap(&args, format!(
             "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, merge commit with every history){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
