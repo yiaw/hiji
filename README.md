@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.6](https://img.shields.io/badge/version-0.55.6-blueviolet)
+![Version: 0.55.7](https://img.shields.io/badge/version-0.55.7-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -48,6 +48,29 @@ hiji ./repo-a ./repo-b ./merged --dry-run --json | jq -e '.ok == true and (.sour
 hiji ./repo-a ./repo-b ./merged --json | jq -e '.ok == true and (.merge_commit|length) == 40'
 hiji --verify ./merged ./repo-a ./repo-b --json | jq -e '.ok == true'
 ```
+
+## CI example
+
+The canonical CI example is [examples/ci.sh](examples/ci.sh) —
+that script is the single source of truth, so it is linked here
+instead of copied. Run it as-is:
+
+```bash
+./examples/ci.sh
+```
+
+Prerequisites: `git`, `jq`, and `hiji` on `PATH` (or point
+`HIJI_BIN` at the binary). The script runs three checked stages
+over three repositories — `--dry-run --json`, then the merge
+itself with `--json`, then `--verify --json` — checking each
+stage's JSON with `jq` and stopping at the first failure with a
+non-zero exit code that names the stage. With no arguments it
+creates three small example repositories; pass three repository
+paths to merge your own instead. Everything it writes stays
+inside its work folder (`.hiji-ci-example` by default;
+`HIJI_WORK_DIR` and `HIJI_OUTPUT_DIR` can move it). It is a POSIX
+shell script, tested on Linux and macOS shells; on Windows run it
+from Git Bash or WSL, not from cmd or PowerShell.
 
 ## Custom merge message
 
@@ -2156,6 +2179,8 @@ history (see "Limit remote history depth" above).
 - Remote history can be limited with `--depth <n>` (also `--depth=<n>`, once only, 1 to 2147483647), like `git clone --depth`: `--depth 50` fetches the newest 50 levels of history from each remote source head, for runs such as CI that do not need the full history. Only remote sources are limited; a local source is fetched in full, is not cut or turned shallow, and hiji warns on stderr that the flag does not apply to it. The result is shallow and is not a complete history — older commits are simply absent, and no size or percentage saving is promised — and a remote or protocol that cannot serve a shallow fetch fails clearly instead of silently falling back to a full fetch. When the limit was actually applied to a remote fetch, the merge commit records a `Hiji-Depth: <n>` trailer and `--verify` reports the result honestly as shallow per source and in the headline, while a shallow output without that trailer still fails with `output_shallow`; verification never deepens the result. Merge, dry-run, and verify JSON always carry a top-level `depth` field (the positive integer, or `null` without the flag), and verify JSON marks each source `shallow`. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with `--verify` or `--unshallow` (hiji has no `--unshallow` flag) are refused with `invalid_depth` before anything is written, and a depth result is verified without the flag.
 
 - Sources can be fetched in parallel with `--jobs <n>` (also `--jobs=<n>`, once only, 1 to 16, default 1): at most `n` sources are fetched at once into temporary staging repositories and then imported in input order, so merge-commit parents, `Hiji-Source:` trailers, folders, and message order are identical to `--jobs 1`, never completion order. Parallel fetching mainly helps with several slow remote sources; local sources may not get any faster, no time saving is promised, and temporary disk space for the staging copies is needed on top of the result. One failing source names itself in the error, cleans the half-made output up, and exits non-zero. `--dry-run` records the plan and fetches nothing; dry-run and merge JSON always carry a `jobs` integer (1 without the flag) with stdout staying one pure JSON object, and `--verbose` stays on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with `--verify` are refused with `invalid_jobs` before anything is written, and a parallel result is verified without the flag.
+
+- An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --json`) over three repositories, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
 
 ## If a source is a shallow clone
 

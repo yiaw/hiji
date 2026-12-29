@@ -3,6 +3,7 @@
 set -u
 BIN="${1:-./target/release/hiji}"
 BIN="$(cd "$(dirname "$BIN")" && pwd)/$(basename "$BIN")"
+AKAR="$(cd "$(dirname "$0")" && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 gagal() { echo "GAGAL: $1"; exit 1; }
@@ -383,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4471,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4719,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4904,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5142,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5355,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,7 +5459,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5537,7 +5538,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5623,7 +5624,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5690,7 +5691,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5825,7 +5826,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 
 
 
@@ -5935,7 +5936,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6125,7 +6126,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6290,7 +6291,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
 cd "$TMP"
 
 
@@ -7599,6 +7600,135 @@ grep -q "git_unavailable" "$TMP/help76.txt" \
   || gagal "repo A berubah sesudah tes preflight76"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo B berubah sesudah tes preflight76"
+cd "$TMP"
+
+# 77. contoh CI resmi (run 29 Des 09.01, tim Zeus+Aegir+Ra):
+# examples/ci.sh yang sama persis dengan tautan README dijalankan
+# seperti user atas tiga repo lokal tanpa jaringan dari folder
+# sementara unik; dry-run --json -> gabung --json -> verify --json,
+# JSON tiap tahap diperiksa, gagal di tahap mana pun exit nonzero
+# menyebut tahapnya, HIJI_BIN/HIJI_OUTPUT_DIR bisa diganti, tidak
+# menulis di luar folder kerja, git tidak ada gagal jujur sebelum
+# menulis (Persephone/Loki/Heimdall/Mani/Nanna/Gna/Osiris/Horus/
+# Shu/Buri/Fujin/Izanagi)
+CONTOH77="$AKAR/examples/ci.sh"
+[ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
+grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
+  || gagal "README tidak menautkan examples/ci.sh"
+[ "$("$BIN" --version)" = "hiji 0.55.7" ] || gagal "version bukan hiji 0.55.7"
+buat_repo ci77-a "isi CI A"
+buat_repo ci77-b "isi CI B"
+buat_repo ci77-c "isi CI C"
+mkdir -p "$TMP/ci77-run" && cd "$TMP/ci77-run"
+HIJI_BIN="$BIN" "$CONTOH77" "$TMP/ci77-a" "$TMP/ci77-b" "$TMP/ci77-c" \
+  > "$TMP/ci77-out.txt" 2> "$TMP/ci77-err.txt" \
+  || gagal "contoh CI tiga repo exit bukan nol: $(cat "$TMP/ci77-err.txt")"
+for tahap in dry-run gabung verify; do
+  grep -q "stage ok: $tahap" "$TMP/ci77-out.txt" \
+    || gagal "contoh CI tidak melaporkan tahap $tahap ok"
+done
+KERJA77="$TMP/ci77-run/.hiji-ci-example"
+jq -e '.ok == true and .dry_run == true and (.sources | length) == 3' \
+  "$KERJA77/dry-run.json" > /dev/null || gagal "dry-run.json contoh CI salah"
+jq -e '.ok == true and (.sources | length) == 3' \
+  "$KERJA77/gabung.json" > /dev/null || gagal "gabung.json contoh CI salah"
+jq -e '.ok == true and (.sources | length) == 3 and (.failures | length) == 0' \
+  "$KERJA77/verify.json" > /dev/null || gagal "verify.json contoh CI salah"
+[ "$(cat "$KERJA77/merged/ci77-a/isi.txt")" = "isi CI A" ] \
+  || gagal "isi folder A contoh CI salah"
+[ "$(cat "$KERJA77/merged/ci77-c/isi.txt")" = "isi CI C" ] \
+  || gagal "isi folder C contoh CI salah"
+PARENT77="$(git -C "$KERJA77/merged" cat-file -p HEAD | grep -c '^parent ')"
+[ "$PARENT77" -eq 3 ] || gagal "parent contoh CI $PARENT77, harusnya 3"
+# jalan ulang di folder kerja sama: gagal jujur di tahap dry-run,
+# failures JSON tampil apa adanya, exit nonzero (Loki/Fujin)
+HIJI_BIN="$BIN" "$CONTOH77" "$TMP/ci77-a" "$TMP/ci77-b" "$TMP/ci77-c" \
+  > /dev/null 2> "$TMP/ci77-rerun-err.txt" \
+  && gagal "contoh CI jalan ulang harusnya gagal"
+grep -q "failed at stage: dry-run" "$TMP/ci77-rerun-err.txt" \
+  || gagal "gagal jalan ulang tidak menyebut tahap dry-run"
+grep -q '"code":"output_not_empty"' "$TMP/ci77-rerun-err.txt" \
+  || gagal "failures dry-run tidak ditampilkan apa adanya"
+# tanpa argumen: tiga repo contoh dibuat sendiri di folder kerja
+mkdir -p "$TMP/ci77-otomatis" && cd "$TMP/ci77-otomatis"
+HIJI_BIN="$BIN" "$CONTOH77" > /dev/null 2> "$TMP/ci77-otomatis-err.txt" \
+  || gagal "contoh CI tanpa argumen gagal: $(cat "$TMP/ci77-otomatis-err.txt")"
+for r in repo-a repo-b repo-c; do
+  [ -f "$TMP/ci77-otomatis/.hiji-ci-example/merged/$r/README.txt" ] \
+    || gagal "folder $r contoh CI tanpa argumen tidak ada"
+done
+# HIJI_WORK_DIR + HIJI_OUTPUT_DIR relatif di dalam folder kerja (Mani)
+mkdir -p "$TMP/ci77-env-run" && cd "$TMP/ci77-env-run"
+HIJI_BIN="$BIN" HIJI_WORK_DIR="$TMP/ci77-env" HIJI_OUTPUT_DIR="hasil-custom" \
+  "$CONTOH77" "$TMP/ci77-a" "$TMP/ci77-b" "$TMP/ci77-c" > /dev/null 2>&1 \
+  || gagal "contoh CI dengan env folder gagal"
+[ -f "$TMP/ci77-env/hasil-custom/ci77-b/isi.txt" ] \
+  || gagal "output custom contoh CI tidak ada"
+# output di luar folder kerja ditolak sebelum menulis (Osiris)
+HIJI_BIN="$BIN" HIJI_WORK_DIR="$TMP/ci77-env2" \
+  HIJI_OUTPUT_DIR="$TMP/ci77-luar" \
+  "$CONTOH77" "$TMP/ci77-a" "$TMP/ci77-b" "$TMP/ci77-c" \
+  > /dev/null 2> "$TMP/ci77-luar-err.txt" \
+  && gagal "output di luar folder kerja harusnya ditolak"
+grep -q "must stay inside" "$TMP/ci77-luar-err.txt" \
+  || gagal "penolakan output luar tidak dijelaskan"
+[ ! -e "$TMP/ci77-luar" ] || gagal "output luar tetap dibuat"
+# shim binary: gagal di tahap gabung dan verify disebut tahapnya,
+# failures tampil, tahap sesudahnya tidak jalan (Loki/Fujin)
+mkdir -p "$TMP/ci77-shim"
+cat > "$TMP/ci77-shim/hiji-gagal-gabung" <<'SHIM77'
+#!/bin/sh
+case " $* " in
+  *" --dry-run "*) echo '{"ok":true,"dry_run":true,"sources":[1,2,3],"merge_parent_count":3,"failures":[]}' ;;
+  *" --verify "*) echo '{"ok":true,"sources":[1,2,3],"failures":[]}' ;;
+  *) echo '{"ok":false,"sources":[],"failures":[{"code":"contoh_gagal_gabung","message":"gagal contoh"}]}'; exit 1 ;;
+esac
+SHIM77
+cat > "$TMP/ci77-shim/hiji-gagal-verify" <<'SHIM77'
+#!/bin/sh
+case " $* " in
+  *" --dry-run "*) echo '{"ok":true,"dry_run":true,"sources":[1,2,3],"merge_parent_count":3,"failures":[]}' ;;
+  *" --verify "*) echo '{"ok":false,"sources":[],"failures":[{"code":"contoh_gagal_verify","message":"gagal contoh"}]}'; exit 1 ;;
+  *) echo '{"ok":true,"sources":[1,2,3],"merge_commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","failures":[]}' ;;
+esac
+SHIM77
+chmod +x "$TMP/ci77-shim/hiji-gagal-gabung" "$TMP/ci77-shim/hiji-gagal-verify"
+mkdir -p "$TMP/ci77-gagal-run" && cd "$TMP/ci77-gagal-run"
+HIJI_BIN="$TMP/ci77-shim/hiji-gagal-gabung" HIJI_WORK_DIR="$TMP/ci77-gagal-gabung" \
+  "$CONTOH77" "$TMP/ci77-a" "$TMP/ci77-b" "$TMP/ci77-c" \
+  > /dev/null 2> "$TMP/ci77-gagal-gabung-err.txt" \
+  && gagal "contoh CI shim gagal gabung harusnya exit nonzero"
+grep -q "failed at stage: gabung" "$TMP/ci77-gagal-gabung-err.txt" \
+  || gagal "gagal shim tidak menyebut tahap gabung"
+grep -q "contoh_gagal_gabung" "$TMP/ci77-gagal-gabung-err.txt" \
+  || gagal "failures gabung tidak ditampilkan"
+[ ! -e "$TMP/ci77-gagal-gabung/verify.json" ] \
+  || gagal "verify tetap jalan sesudah gabung gagal"
+HIJI_BIN="$TMP/ci77-shim/hiji-gagal-verify" HIJI_WORK_DIR="$TMP/ci77-gagal-verify" \
+  "$CONTOH77" "$TMP/ci77-a" "$TMP/ci77-b" "$TMP/ci77-c" \
+  > /dev/null 2> "$TMP/ci77-gagal-verify-err.txt" \
+  && gagal "contoh CI shim gagal verify harusnya exit nonzero"
+grep -q "failed at stage: verify" "$TMP/ci77-gagal-verify-err.txt" \
+  || gagal "gagal shim tidak menyebut tahap verify"
+grep -q "contoh_gagal_verify" "$TMP/ci77-gagal-verify-err.txt" \
+  || gagal "failures verify tidak ditampilkan"
+# git tidak tersedia: gagal jujur sebelum menulis apa pun (Horus)
+mkdir -p "$TMP/ci77-nogit"
+for alat in jq mkdir cat; do
+  ln -s "$(command -v "$alat")" "$TMP/ci77-nogit/$alat"
+done
+PATH="$TMP/ci77-nogit" HIJI_BIN="$BIN" HIJI_WORK_DIR="$TMP/ci77-nogit-kerja" \
+  "$CONTOH77" "$TMP/ci77-a" "$TMP/ci77-b" "$TMP/ci77-c" \
+  > /dev/null 2> "$TMP/ci77-nogit-err.txt" \
+  && gagal "contoh CI tanpa git harusnya gagal"
+grep -qi "git" "$TMP/ci77-nogit-err.txt" \
+  || gagal "gagal tanpa git tidak menyebut git"
+[ ! -e "$TMP/ci77-nogit-kerja" ] \
+  || gagal "contoh CI tanpa git tetap menulis folder kerja"
+for r in ci77-a ci77-b ci77-c; do
+  [ "$(cd "$TMP/$r" && git status --porcelain | wc -l)" -eq 0 ] \
+    || gagal "repo $r berubah sesudah tes contoh CI"
+done
 cd "$TMP"
 
 echo "SEMUA TES LULUS"
