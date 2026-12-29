@@ -4,4 +4,4 @@ version = 4
 
 [[package]]
 name = "hiji"
-version = "0.55.4"
+version = "0.55.5"

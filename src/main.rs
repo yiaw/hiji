@@ -499,10 +499,14 @@ struct Args {
     /// semuanya ditolak invalid_ref_format di
     /// real_main sebelum menulis, sama seperti
     /// bareng --verify. Tanpa flag None: git init
-    /// tanpa argumen ini, perilaku lama persis,
-    /// JSON ref_format:null. Verify hasil reftable
-    /// tanpa flag ini tetap jalan selama git yang
-    /// membaca mendukung reftable.
+    /// tanpa argumen ini, format bawaan git di mesin
+    /// itu yang dipakai. JSON dry-run/gabung/verify
+    /// selalu membawa ref_format files/reftable/
+    /// unknown (rencana, hasil yang terbaca dari repo
+    /// output, dan per sumber), tidak pernah null.
+    /// Verify hasil reftable tanpa flag ini tetap
+    /// jalan selama git yang membaca mendukung
+    /// reftable.
     ref_format: Option<String>,
     ref_format_dobel: bool,
     ref_format_spasi: bool,
@@ -784,7 +788,7 @@ fn usage() -> &'static str {
   --separate-git-dir <folder>  Keep the merged repository's git directory in a separate folder, like git init --separate-git-dir; also --separate-git-dir=<folder>, once only. The output folder is the working tree with the merged checkout, and its .git is a small file pointing at the separate git directory, where HEAD, objects, refs, config, description, template files, remotes, and tags live; --template, --description, --config, --origin, --remote, and --tag all apply there, and explicit flags still win over template files. The folder must not exist yet (its parent folder must exist) or must be an existing empty folder, and it must not be the output folder, inside it, contain it, or be the same as or inside a local source folder. Relative paths are taken from the current directory; spaces and unicode are fine. Combining it with --bare or --verify, repeating it, or any of those folder problems is refused with invalid_separate_git_dir before anything is written. Verify a separate result without this flag, as usual (not with --verify)
   --no-checkout          Create the merged repository without checking out the working tree, like git clone --no-checkout: the output folder contains only .git (or the .git pointer file with --separate-git-dir), HEAD points at the output branch (--output-branch, default main), and the index matches HEAD with its entries marked assume-unchanged, so git status is clean instead of listing every file as deleted. Check the files out later with git checkout . or git restore . inside the output folder, then clear the assume-unchanged marks (git ls-files -z | git update-index -z --no-assume-unchanged --stdin) so later edits are seen again. All companion flags still work: --separate-git-dir, --template, --description, --config, --origin/--remote, and --tag apply in the git directory as usual, and explicit flags still win over template files. Once only and without a value; --no-checkout=<anything>, repeating --no-checkout, and combining it with --bare or --verify are refused with invalid_no_checkout before anything is written. Verify a --no-checkout result without this flag, as usual (not with --verify)
   --shared[=<mode>]      Share the merged repository's git directory permissions, like git init --shared. Bare --shared means group; a value only takes the equals form --shared=<mode>, because a separate value word would be ambiguous with a repository argument. Modes: false, true (= group), umask, group, all, world and everybody (= all), or a four-digit octal starting with 0 such as 0660 (the owner must keep read and write, as git requires; 0000 behaves like umask, as in git). The mode is recorded as core.sharedRepository (group as 1, all as 2, octal as given with execute bits folded away by git, nothing for false/umask) and applied to the git directory only, including a separate git directory and the root of a bare repository: group adds group read/write (and setgid on folders), all also adds other read (execute on folders and executable files), an octal mode is exact, and false/umask keep the usual umask behaviour. Working-tree files are not changed, template files are clamped to the requested mode, and explicit flags still win over template files and over a --config core.sharedRepository entry. On Windows the mode is accepted and recorded, but unix permissions are not applied and no ACL is changed; the summary says so. Once only; repeating it, a separate value word, an unknown mode, and combining it with --verify are refused with invalid_shared before anything is written. Verify a shared result without this flag, as usual; --verify does not check permissions (not with --verify)
-  --ref-format=<files|reftable>  Reference storage format of the merged repository, like git init --ref-format: files keeps references as plain files and packed-refs, reftable stores them in git's binary reftable tables (.git/reftable, or reftable/ at the root of a bare repository or in a separate git directory). The value only takes the equals form --ref-format=<files|reftable>, once only; a separate value word would be ambiguous with a repository argument. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --template, --description, --config, --remote, --tag), and the explicit flag wins over template files and --config entries (extensions.* config keys are refused as usual). Reftable needs a recent enough git: when the git on this machine cannot create the requested format, the merge fails with ref_format_failed and the half-made output is cleaned up instead of silently falling back to files, and older git tools may not be able to read a reftable result at all. Repeating it, the bare or separate-word form, any other value (including empty or different capitalization), and combining it with --verify are refused with invalid_ref_format before anything is written. Verify a reftable result without this flag, as usual (not with --verify)
+  --ref-format=<files|reftable>  Reference storage format of the merged repository, like git init --ref-format: files keeps references as plain files and packed-refs, reftable stores them in git's binary reftable tables (.git/reftable, or reftable/ at the root of a bare repository or in a separate git directory). The value only takes the equals form --ref-format=<files|reftable>, once only; a separate value word would be ambiguous with a repository argument. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --template, --description, --config, --remote, --tag), and the explicit flag wins over template files and --config entries (extensions.* config keys are refused as usual). Reftable needs a recent enough git: when the git on this machine cannot create the requested format, the merge fails with ref_format_failed and the half-made output is cleaned up instead of silently falling back to files, and older git tools may not be able to read a reftable result at all. Repeating it, the bare or separate-word form, any other value (including empty or different capitalization), and combining it with --verify are refused with invalid_ref_format before anything is written. JSON reports always carry ref_format as files, reftable, or unknown: the planned output format in a dry run, the format read back from the merged repository after a merge and in --verify, and each source's own ref_format (unknown for remote sources that cannot be checked locally); a local source or verified output whose extensions.refstorage value is empty, duplicated, or unrecognized is refused with invalid_ref_storage before anything is written, never silently treated as files. Verify a reftable result without this flag, as usual (not with --verify)
   --note <text>          Git note attached to the merge commit, repeatable, also --note=<text>; every --note is one line and becomes its own paragraph, in flag order, in a single git note on the merge commit at refs/notes/commits, readable with git notes show in the merged repository, attached after the merge commit and before any tag, without changing the merge commit, its message, or its trailers. Exact duplicate notes collapse to one paragraph, first occurrence kept, and the limits count after that collapse: at most 16 notes, each at most 2000 characters and 8000 characters in total; empty or whitespace-only notes, control characters (including newline and tab, so one --note is always one line), and a note starting with Hiji-Source: are refused. Text starting with a dash uses the --note=<text> form. The note commit follows the merge commit committer identity and date, like --tag. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --ref-format, --template), because the notes ref lives in the resulting git directory. A branch push does not carry the notes ref along: push refs/notes/commits separately when publishing. Refused notes and combining --note with --verify fail with invalid_note before anything is checked or written, and a git notes failure mid-merge fails with note_failed and cleans the half-made output (and separate git directory) up. Verify a result with notes without this flag, as usual; --verify does not check or require notes (not with --verify)
   --reflog-message <text>  Reflog message for the merge commit entry on the output branch and HEAD in the merged repository, the manual-git equivalent of setting GIT_REFLOG_ACTION for the merge; also --reflog-message=<text>, once only. One line, at most 1024 characters after trimming, must not be empty or whitespace only, and no control characters (including newline, carriage return, and tab); leading and trailing whitespace is trimmed and the trimmed text is what is stored and shown. Text starting with a dash uses the --reflog-message=<text> form. Read it back with git reflog show --format=%gs in the merged repository. The explicit flag wins over a GIT_REFLOG_ACTION already set in the environment, and only the merge commit reflog entry gets this message: tag and notes reflogs do not. With --bare the branch and HEAD reflog entries are still created with this message (without the flag a bare result keeps git's default of no reflogs), with --separate-git-dir the reflog lives in the separate git directory, and --tag and --note still work. --dry-run shows the planned message and writes nothing. Without the flag behaviour is exactly as before, except merge and dry-run JSON gain a reflog_message:null field. Repeating it, an empty or over-long or control-character text, a dash-leading text in the separate-word form, and combining it with --verify are refused with invalid_reflog_message before anything is written: hiji --reflog-message \"merge for release\", hiji --reflog-message=-penting, hiji --dry-run --reflog-message \"merge for release\" are all fine. --verify does not check the reflog (not with --verify)\n
   --depth <n>            Limit how much history is fetched from remote sources, like git clone --depth: also --depth=<n>, once only, a positive whole number from 1 to 2147483647, so --depth 50 fetches the newest 50 levels of history from each remote source head. Only remote sources are limited: a local source is fetched in full, is not cut, and is not turned shallow, and hiji warns on stderr that --depth does not apply to it. The result of a depth-limited remote fetch is shallow and is NOT a complete history: older commits that were not fetched are simply not in the merged repository, and no size or percentage saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Depth: <n> trailer, and --verify then reports the result honestly as shallow (dangkal) instead of claiming complete history; a shallow output without that trailer still fails verification as before. If a remote or protocol cannot serve a shallow fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a depth:null field; with it, merge and dry-run JSON carry the positive integer. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with --verify or --unshallow are refused with invalid_depth before anything is written: hiji --depth 50, hiji --depth=50, and hiji --dry-run --depth 50 are all fine. Hiji has no --unshallow flag: deepen a shallow source in the source repository first (git fetch --unshallow there), then merge without --depth for full history. Verify a depth result without this flag, as usual (not with --verify)\n
@@ -2572,14 +2576,166 @@ fn ref_format_sah(nilai: &str) -> bool {
     matches!(nilai, "files" | "reftable")
 }
 
-/// ref_format JSON: nilai persis yang diminta
-/// (files/reftable), null tanpa flag, sama di
-/// dry-run dan gabung (kontrak Aegir).
+/// Klasifikasi nilai extensions.refstorage yang
+/// terbaca dari config repo (run 29 Des 07.01,
+/// kontrak Poseidon/Nanna): kunci tidak ada berarti
+/// format files bawaan git, satu nilai persis
+/// "files"/"reftable" berarti format itu. Nilai
+/// lain apa pun — kosong, kapitalisasi lain, nilai
+/// karangan, atau kunci disebut lebih dari sekali
+/// (termasuk duplikat yang sama) — ambigu dan
+/// ditolak, tidak pernah ditebak jadi files.
+fn klasifikasi_refstorage(nilai: &[String]) -> Result<&'static str, String> {
+    match nilai {
+        [] => Ok("files"),
+        [satu] if satu == "files" => Ok("files"),
+        [satu] if satu == "reftable" => Ok("reftable"),
+        _ => Err(format!(
+            "extensions.refstorage bernilai {} yang tidak dikenal atau ambigu",
+            nilai
+                .iter()
+                .map(|v| format!("'{v}'"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    }
+}
+
+/// Hasil baca format ref satu repo lokal: format
+/// yang pasti, nilai config yang ambigu (wajib
+/// ditolak praflight sebelum menulis), atau repo
+/// yang tidak bisa dibaca sama sekali (bukan repo,
+/// config rusak, git tidak jalan) yang vonisnya
+/// diserahkan ke pemeriksaan lain yang sudah ada.
+enum RefFormatRepo {
+    Pasti(&'static str),
+    Ambigu(String),
+    TidakTerbaca,
+}
+
+/// Baca format penyimpanan ref repo lokal dari
+/// config repo itu sendiri lewat perintah git
+/// (git config --local --get-all
+/// extensions.refstorage), tidak pernah membaca
+/// .git/refs atau packed-refs langsung, jadi repo
+/// reftable terbaca sama jujurnya dengan files.
+/// --null membedakan nilai kosong dari kunci yang
+/// tidak ada; kunci tidak ada (exit 1) berarti
+/// files bawaan. Repo bare dan git-dir terpisah
+/// terbaca lewat path repo-nya seperti biasa.
+fn ref_format_repo(path: &Path) -> RefFormatRepo {
+    let out = Command::new("git")
+        .args([
+            "config",
+            "--local",
+            "--null",
+            "--get-all",
+            "extensions.refstorage",
+        ])
+        .current_dir(path)
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
+        .output();
+    let out = match out {
+        Ok(out) => out,
+        Err(_) => return RefFormatRepo::TidakTerbaca,
+    };
+    match out.status.code() {
+        // Kunci tidak ada: format files bawaan git.
+        Some(1) => RefFormatRepo::Pasti("files"),
+        Some(0) => {
+            let teks = String::from_utf8_lossy(&out.stdout);
+            let mut nilai: Vec<String> =
+                teks.split('\0').map(|v| v.to_string()).collect();
+            // Pemisah NUL terakhir bukan nilai kosong.
+            if nilai.last().is_some_and(|v| v.is_empty()) {
+                nilai.pop();
+            }
+            match klasifikasi_refstorage(&nilai) {
+                Ok(format) => RefFormatRepo::Pasti(format),
+                Err(sebab) => RefFormatRepo::Ambigu(sebab),
+            }
+        }
+        _ => RefFormatRepo::TidakTerbaca,
+    }
+}
+
+/// ref_format satu sumber buat JSON: sumber lokal
+/// yang terbaca dilaporkan format pastinya
+/// (files/reftable), sumber remote dan sumber yang
+/// tidak bisa dicek lokal dilaporkan "unknown"
+/// apa adanya, tidak dikarang. Nilai ambigu sudah
+/// ditolak praflight sebelum JSON sukses dibuat,
+/// jadi di sini ikut unknown saja.
+fn ref_format_sumber_json(repo: &str) -> String {
+    let repo = normalkan_repo(repo);
+    let format = if Path::new(&repo).is_dir() {
+        match ref_format_repo(Path::new(&repo)) {
+            RefFormatRepo::Pasti(format) => format,
+            _ => "unknown",
+        }
+    } else {
+        "unknown"
+    };
+    json_str(format)
+}
+
+/// ref_format output yang sudah ada (hasil gabung
+/// dan verify): dibaca dari repo hasil itu
+/// sendiri, bukan diasumsikan dari permintaan;
+/// yang tidak terbaca dilaporkan "unknown".
+fn ref_format_output_json(output: &Path) -> String {
+    let format = match ref_format_repo(output) {
+        RefFormatRepo::Pasti(format) => format,
+        _ => "unknown",
+    };
+    json_str(format)
+}
+
+/// Format ref rencana output buat dry-run dan JSON
+/// gagal sebelum output dibuat: flag --ref-format
+/// bila disebut, selain itu format bawaan git di
+/// mesin ini (GIT_DEFAULT_REF_FORMAT, lalu config
+/// init.defaultRefFormat global/sistem, lalu files
+/// bawaan git). Nilai bawaan yang tidak dikenal
+/// dilaporkan "unknown", bukan ditebak files.
+fn ref_format_rencana(args: &Args) -> String {
+    if let Some(format) = &args.ref_format {
+        return format.clone();
+    }
+    if let Ok(nilai) = env::var("GIT_DEFAULT_REF_FORMAT") {
+        if !nilai.is_empty() {
+            return if ref_format_sah(&nilai) {
+                nilai
+            } else {
+                "unknown".to_string()
+            };
+        }
+    }
+    for lingkup in ["--global", "--system"] {
+        let out = Command::new("git")
+            .args(["config", lingkup, "--get", "init.defaultRefFormat"])
+            .output();
+        if let Ok(out) = out {
+            if out.status.success() {
+                let nilai = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !nilai.is_empty() {
+                    return if ref_format_sah(&nilai) {
+                        nilai
+                    } else {
+                        "unknown".to_string()
+                    };
+                }
+            }
+        }
+    }
+    "files".to_string()
+}
+
+/// ref_format JSON rencana (dry-run): selalu
+/// string files/reftable/unknown, tidak pernah
+/// null.
 fn ref_format_json(args: &Args) -> String {
-    args.ref_format
-        .as_deref()
-        .map(json_str)
-        .unwrap_or_else(|| "null".to_string())
+    json_str(&ref_format_rencana(args))
 }
 
 /// Nilai core.sharedRepository yang ditulis git buat
@@ -6588,6 +6744,16 @@ fn kerjakan(
         }
     }
 
+    // Format ref hasil dibaca dari repo output di
+    // sini, sebelum template disalin: sesudah hooks
+    // template terpasang tidak boleh ada perintah
+    // git hiji lagi di output, termasuk git config
+    // pembaca extensions.refstorage ini. Template
+    // tidak bisa membawa config dan --config
+    // extensions.* ditolak, jadi nilainya tidak
+    // berubah sesudah titik ini.
+    let ref_format_hasil = ref_format_output_json(output);
+
     // --template disalin sesudah commit gabungan,
     // checkout, origin/remote/tag, dan config jadi,
     // sebelum description: hooks template tidak ikut
@@ -6693,9 +6859,10 @@ fn kerjakan(
             .enumerate()
             .map(|(i, src)| {
                 format!(
-                    "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":{},\"commits\":{}}}",
+                    "{{\"folder\":{},\"repo\":{},\"ref_format\":{},\"branch\":{},\"commit\":{},\"commits\":{}}}",
                     json_str(&nama[i]),
                     json_str(&src.repo),
+                    ref_format_sumber_json(&src.repo),
                     json_str(&hasil[i].branch),
                     hasil[i]
                         .commit
@@ -6729,7 +6896,7 @@ fn kerjakan(
                     separate_git_dir_json(args),
                     args.no_checkout,
                     shared_json(args),
-                    ref_format_json(args),
+                    ref_format_hasil,
             json_str(&commit_gabung),
             args.message
                 .as_deref()
@@ -7129,9 +7296,14 @@ fn trailers_json(trailers: &[(String, String)]) -> String {
 /// supaya stdout tetap JSON murni buat script/CI.
 fn json_gagal_awal_strict(output: &Path, kode: &str, pesan: &str, strict: bool) -> String {
     format!(
-        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":null,\"output\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},{},{},{},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":null,\"output\":{},\"ref_format\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},{},{},{},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
         strict,
         json_str(&output.display().to_string()),
+        if output.is_dir() {
+            ref_format_output_json(output)
+        } else {
+            json_str("unknown")
+        },
         lfs_json(&HasilPindaiLfs::kosong_belum_dipindai()),
         submodules_json(&HasilPindaiSubmodule::kosong_belum_dipindai()),
         symlinks_json(&HasilPindaiSymlink::kosong_belum_dipindai()),
@@ -7148,7 +7320,7 @@ fn json_gagal_awal_strict(output: &Path, kode: &str, pesan: &str, strict: bool) 
 /// output itu apa adanya.
 fn json_gagal_awal_bundle(args: &Args, kode: &str, pesan: &str) -> String {
     format!(
-        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":{},\"output\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},{},{},{},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":{},\"output\":{},\"ref_format\":\"unknown\",\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},{},{},{},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
         args.strict,
         bundle_json(args),
         if args.bundle_verify {
@@ -7165,10 +7337,11 @@ fn json_gagal_awal_bundle(args: &Args, kode: &str, pesan: &str) -> String {
 }
 
 /// Satu objek JSON buat kegagalan --dry-run --json.
-fn json_gagal_dry(output: &Path, kode: &str, pesan: &str) -> String {
+fn json_gagal_dry(output: &Path, kode: &str, pesan: &str, ref_format: &str) -> String {
     format!(
-        "{{\"ok\":false,\"dry_run\":true,\"output\":{},\"sources\":[],\"merge_parent_count\":null,\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"dry_run\":true,\"output\":{},\"ref_format\":{},\"sources\":[],\"merge_parent_count\":null,\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
         json_str(&output.display().to_string()),
+        ref_format,
         json_str(kode),
         json_str(pesan)
     )
@@ -7176,10 +7349,11 @@ fn json_gagal_dry(output: &Path, kode: &str, pesan: &str) -> String {
 
 /// Satu objek JSON buat kegagalan gabung --json, bentuknya sejajar
 /// verify --json: ok, output, merge_commit, sources, failures.
-fn json_gagal_gabung(output: &Path, kode: &str, pesan: &str) -> String {
+fn json_gagal_gabung(output: &Path, kode: &str, pesan: &str, ref_format: &str) -> String {
     format!(
-        "{{\"ok\":false,\"output\":{},\"merge_commit\":null,\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"output\":{},\"ref_format\":{},\"merge_commit\":null,\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
         json_str(&output.display().to_string()),
+        ref_format,
         json_str(kode),
         json_str(pesan)
     )
@@ -7197,9 +7371,9 @@ fn gagal_awal(args: &Args, kode: &str, pesan: String) -> String {
     } else if args.json && args.verify {
         json_gagal_awal_strict(&args.output, kode, &pesan, args.strict)
     } else if args.json && args.dry_run {
-        json_gagal_dry(&args.output, kode, &pesan)
+        json_gagal_dry(&args.output, kode, &pesan, &ref_format_json(args))
     } else if args.json {
-        json_gagal_gabung(&args.output, kode, &pesan)
+        json_gagal_gabung(&args.output, kode, &pesan, &ref_format_json(args))
     } else {
         pesan
     }
@@ -7261,7 +7435,7 @@ fn dry_run_json(
             "waduh, {} sudah ada dan bukan folder, pilih folder output lain",
             args.output.display()
         );
-        return Err(json_gagal_dry(&args.output, "output_not_folder", &pesan));
+        return Err(json_gagal_dry(&args.output, "output_not_folder", &pesan, &ref_format_json(args)));
     }
     if output.is_dir() {
         match fs::read_dir(output) {
@@ -7271,12 +7445,12 @@ fn dry_run_json(
                         "waduh, folder output {} sudah berisi, kosongkan dulu atau pilih folder lain, tidak ada yang kuubah",
                         args.output.display()
                     );
-                    return Err(json_gagal_dry(&args.output, "output_not_empty", &pesan));
+                    return Err(json_gagal_dry(&args.output, "output_not_empty", &pesan, &ref_format_json(args)));
                 }
             }
             Err(e) => {
                 let pesan = format!("waduh, folder output tidak bisa dibaca: {e}");
-                return Err(json_gagal_dry(&args.output, "output_not_folder", &pesan));
+                return Err(json_gagal_dry(&args.output, "output_not_folder", &pesan, &ref_format_json(args)));
             }
         }
     }
@@ -7301,7 +7475,7 @@ fn dry_run_json(
                 "waduh, repo {label} '{}' shallow, riwayatnya kepotong; ambil dulu riwayat penuhnya (git fetch --unshallow) baru gabung",
                 src.repo
             );
-            return Err(json_gagal_dry(&args.output, "shallow_source", &pesan));
+            return Err(json_gagal_dry(&args.output, "shallow_source", &pesan, &ref_format_json(args)));
         }
         // Sumber kosong bareng --log: dicatat empty di
         // rencana, commit null, nol commit, tanpa menulis.
@@ -7314,9 +7488,10 @@ fn dry_run_json(
             )
         {
             sumber_json.push(format!(
-                "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":null,\"commits\":0}}",
+                "{{\"folder\":{},\"repo\":{},\"ref_format\":{},\"branch\":{},\"commit\":null,\"commits\":0}}",
                 json_str(&nama[i]),
                 json_str(&src.repo),
+                ref_format_sumber_json(&src.repo),
                 json_str(&branch_kosong(&repo, &src.branch))
             ));
             verbose_baris.push(verbose_sumber(
@@ -7349,7 +7524,7 @@ fn dry_run_json(
                 } else {
                     "source_unavailable"
                 };
-                return Err(json_gagal_dry(&args.output, kode, &e));
+                return Err(json_gagal_dry(&args.output, kode, &e, &ref_format_json(args)));
             }
         };
         // Sha head branch: sumber remote
@@ -7369,7 +7544,7 @@ fn dry_run_json(
                     "waduh, repo {label} '{}' tidak ditemukan atau tidak bisa diakses: {e}",
                     src.repo
                 );
-                return Err(json_gagal_dry(&args.output, "source_unavailable", &pesan));
+                return Err(json_gagal_dry(&args.output, "source_unavailable", &pesan, &ref_format_json(args)));
             }
         };
         let Some(commit) = commit else {
@@ -7377,7 +7552,7 @@ fn dry_run_json(
                 "waduh, branch '{branch}' tidak ada di repo {label} '{}'",
                 src.repo
             );
-            return Err(json_gagal_dry(&args.output, "branch_not_found", &pesan));
+            return Err(json_gagal_dry(&args.output, "branch_not_found", &pesan, &ref_format_json(args)));
         };
         let commits = if Path::new(&repo).is_dir() {
             git(&["rev-list", "--count", &commit], Some(Path::new(&repo)))
@@ -7387,9 +7562,10 @@ fn dry_run_json(
             None
         };
         sumber_json.push(format!(
-            "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":{},\"commits\":{}}}",
+            "{{\"folder\":{},\"repo\":{},\"ref_format\":{},\"branch\":{},\"commit\":{},\"commits\":{}}}",
             json_str(&nama[i]),
             json_str(&src.repo),
+            ref_format_sumber_json(&src.repo),
             json_str(&branch),
             json_str(&commit),
             commits
@@ -9078,9 +9254,10 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
                 "unknown",
             ));
             sumber_json.push(format!(
-                "{{\"folder\":{},\"repo\":{},\"branch\":null,\"commit\":null,\"commits\":null,\"reachable\":false,\"shallow\":null,\"folder_status\":\"unknown\",\"moved\":false,\"status\":\"failed\"}}",
+                "{{\"folder\":{},\"repo\":{},\"ref_format\":{},\"branch\":null,\"commit\":null,\"commits\":null,\"reachable\":false,\"shallow\":null,\"folder_status\":\"unknown\",\"moved\":false,\"status\":\"failed\"}}",
                 json_str(&nama[i]),
-                json_str(&src.repo)
+                json_str(&src.repo),
+                ref_format_sumber_json(&src.repo)
             ));
             acuan.push(String::new());
             continue;
@@ -9146,9 +9323,10 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
                 "0",
             ));
             sumber_json.push(format!(
-                "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":null,\"commits\":0,\"reachable\":true,\"shallow\":false,\"folder_status\":{},\"moved\":{},\"status\":{}}}",
+                "{{\"folder\":{},\"repo\":{},\"ref_format\":{},\"branch\":{},\"commit\":null,\"commits\":0,\"reachable\":true,\"shallow\":false,\"folder_status\":{},\"moved\":{},\"status\":{}}}",
                 json_str(&nama[i]),
                 json_str(&src.repo),
+                ref_format_sumber_json(&src.repo),
                 json_str(&h.branch),
                 json_str(folder_status),
                 bergerak_sumber,
@@ -9183,9 +9361,10 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
                 "unknown",
             ));
             sumber_json.push(format!(
-                "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":{},\"commits\":null,\"reachable\":false,\"shallow\":null,\"folder_status\":\"unknown\",\"moved\":{},\"status\":\"failed\"}}",
+                "{{\"folder\":{},\"repo\":{},\"ref_format\":{},\"branch\":{},\"commit\":{},\"commits\":null,\"reachable\":false,\"shallow\":null,\"folder_status\":\"unknown\",\"moved\":{},\"status\":\"failed\"}}",
                 json_str(&nama[i]),
                 json_str(&src.repo),
+                ref_format_sumber_json(&src.repo),
                 json_str(&h.branch),
                 json_str(&sha),
                 bergerak_sumber
@@ -9286,9 +9465,10 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             &jumlah,
         ));
         sumber_json.push(format!(
-            "{{\"folder\":{},\"repo\":{},\"branch\":{},\"commit\":{},\"commits\":{},\"reachable\":{},\"shallow\":{},\"folder_status\":{},\"moved\":{},\"status\":{}}}",
+            "{{\"folder\":{},\"repo\":{},\"ref_format\":{},\"branch\":{},\"commit\":{},\"commits\":{},\"reachable\":{},\"shallow\":{},\"folder_status\":{},\"moved\":{},\"status\":{}}}",
             json_str(&nama[i]),
             json_str(&src.repo),
+            ref_format_sumber_json(&src.repo),
             json_str(&h.branch),
             json_str(&sha),
             jumlah.parse::<u64>().map(|n| n.to_string()).unwrap_or_else(|_| "null".to_string()),
@@ -9474,7 +9654,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             })
             .collect();
         let objek = format!(
-            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":null,\"output\":{},\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},{},{},{},\"sources\":[{}],\"failures\":[{}]}}",
+            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":null,\"output\":{},\"ref_format\":{},\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},{},{},{},\"sources\":[{}],\"failures\":[{}]}}",
             gagal.is_empty(),
             args.strict,
             depth_json(depth_trailer),
@@ -9482,6 +9662,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             timeout_json(timeout_trailer),
             timeout_json(retry_trailer),
             json_str(&args.output.display().to_string()),
+            ref_format_output_json(output),
             json_str(if pakai_trailer { "trailer" } else { "current_heads" }),
             merge_sha.as_deref().map(json_str).unwrap_or_else(|| "null".to_string()),
             json_str(if fsck_ok { "ok" } else { "fail" }),
@@ -10110,7 +10291,7 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
                     i, "bundle", folder, branch, "empty", "0",
                 ));
                 sumber_json.push(format!(
-                    "{{\"folder\":{},\"repo\":null,\"branch\":{},\"commit\":null,\"commits\":0,\"reachable\":true,\"shallow\":false,\"folder_status\":{},\"moved\":null,\"status\":{}}}",
+                    "{{\"folder\":{},\"repo\":null,\"ref_format\":\"unknown\",\"branch\":{},\"commit\":null,\"commits\":0,\"reachable\":true,\"shallow\":false,\"folder_status\":{},\"moved\":null,\"status\":{}}}",
                     json_str(folder),
                     json_str(branch),
                     json_str(folder_status),
@@ -10136,7 +10317,7 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
                     i, "bundle", folder, branch, sha, "unknown",
                 ));
                 sumber_json.push(format!(
-                    "{{\"folder\":{},\"repo\":null,\"branch\":{},\"commit\":{},\"commits\":null,\"reachable\":false,\"shallow\":null,\"folder_status\":\"unknown\",\"moved\":null,\"status\":\"failed\"}}",
+                    "{{\"folder\":{},\"repo\":null,\"ref_format\":\"unknown\",\"branch\":{},\"commit\":{},\"commits\":null,\"reachable\":false,\"shallow\":null,\"folder_status\":\"unknown\",\"moved\":null,\"status\":\"failed\"}}",
                     json_str(folder),
                     json_str(branch),
                     json_str(sha)
@@ -10225,7 +10406,7 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
                     .unwrap_or_else(|| "unknown".to_string()),
             ));
             sumber_json.push(format!(
-                "{{\"folder\":{},\"repo\":null,\"branch\":{},\"commit\":{},\"commits\":{},\"reachable\":{},\"shallow\":{},\"folder_status\":{},\"moved\":null,\"status\":{}}}",
+                "{{\"folder\":{},\"repo\":null,\"ref_format\":\"unknown\",\"branch\":{},\"commit\":{},\"commits\":{},\"reachable\":{},\"shallow\":{},\"folder_status\":{},\"moved\":null,\"status\":{}}}",
                 json_str(folder),
                 json_str(branch),
                 json_str(sha),
@@ -10404,7 +10585,7 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
             })
             .collect();
         let objek = format!(
-            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":{},\"output\":null,\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},{},{},{},\"sources\":[{}],\"failures\":[{}]}}",
+            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":{},\"output\":null,\"ref_format\":\"unknown\",\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},{},{},{},\"sources\":[{}],\"failures\":[{}]}}",
             gagal.is_empty(),
             args.strict,
             depth_json(depth_trailer),
@@ -11738,6 +11919,49 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
             .unwrap_or_else(|| "sha1".to_string());
     }
 
+    // Format penyimpanan ref sumber lokal dan output
+    // verify dibaca dari extensions.refstorage config
+    // repo masing-masing sebelum apa pun ditulis
+    // (run 29 Des 07.01): nilai aneh, kosong, atau
+    // duplikat ambigu ditolak invalid_ref_storage di
+    // sini, tidak diam-diam dianggap files. Sumber
+    // remote tidak bisa dicek lokal dan dilaporkan
+    // unknown di JSON, bukan ditolak; sumber lokal
+    // yang bukan repo diserahkan ke pemeriksaan
+    // sumber yang sudah ada. Sumber reftable yang sah
+    // tetap digabung lewat perintah git seperti biasa
+    // (fetch plumbing), tidak pernah dibaca dari
+    // .git/refs langsung; git yang tidak mendukung
+    // reftable gagal jujur di jalur git itu.
+    for (i, src) in args.sources.iter().enumerate() {
+        let repo = normalkan_repo(&src.repo);
+        if Path::new(&repo).is_dir() {
+            if let RefFormatRepo::Ambigu(sebab) = ref_format_repo(Path::new(&repo)) {
+                return Err(gagal_awal(
+                    &args,
+                    "invalid_ref_storage",
+                    format!(
+                        "waduh, repo {} '{}' {sebab}: perbaiki extensions.refstorage di config repo itu jadi files atau reftable, hiji tidak menebak format ref-nya dan tidak ada yang ditulis",
+                        i + 1,
+                        src.repo
+                    ),
+                ));
+            }
+        }
+    }
+    if args.verify && args.bundle.is_none() && args.output_abs.is_dir() {
+        if let RefFormatRepo::Ambigu(sebab) = ref_format_repo(&args.output_abs) {
+            return Err(gagal_awal(
+                &args,
+                "invalid_ref_storage",
+                format!(
+                    "waduh, output {} {sebab}: perbaiki extensions.refstorage di config repo itu jadi files atau reftable, hiji tidak menebak format ref-nya dan tidak ada yang ditulis",
+                    args.output.display()
+                ),
+            ));
+        }
+    }
+
     // --config cuma buat gabung/dry-run; bareng --verify
     // dan semua pelanggaran format/kunci berbahaya
     // ditolak invalid_config sebelum memeriksa apa pun,
@@ -12820,7 +13044,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
                 bersihkan(git_dir_abs, !args.separate_git_dir_sudah_ada);
             }
             Err(if args.json {
-                json_gagal_gabung(&args.output, kode_gagal_gabung(&e), &e)
+                json_gagal_gabung(&args.output, kode_gagal_gabung(&e), &e, &ref_format_json(args))
             } else {
                 e
             })
@@ -12867,7 +13091,7 @@ mod tests {
         subjek_bersih, validasi_log, validasi_config, config_json, config_nilai,
         validasi_description, output_di_dalam_sumber, Source,
         normalisasi_shared, izin_shared, shared_config_git, catatan_shared_windows,
-        ref_format_sah, validasi_note, notes_json, validasi_reflog_message,
+        ref_format_sah, klasifikasi_refstorage, validasi_note, notes_json, validasi_reflog_message,
         validasi_depth, baca_depth_trailer, depth_json, validasi_filter, baca_filter_trailer,
         filter_json, validasi_jobs, validasi_timeout, baca_timeout_trailer,
         validasi_retry, jeda_retry, kegagalan_pasti, baca_retry_trailer,
@@ -14721,6 +14945,34 @@ mod tests {
             );
             assert_eq!(gagal.len(), 1);
             assert_eq!(gagal[0].0, "symlink_unverified");
+        }
+    }
+
+    #[test]
+    fn refstorage_klasifikasi() {
+        // Kunci tidak ada: files bawaan git.
+        assert_eq!(klasifikasi_refstorage(&[]), Ok("files"));
+        assert_eq!(
+            klasifikasi_refstorage(&["files".to_string()]),
+            Ok("files")
+        );
+        assert_eq!(
+            klasifikasi_refstorage(&["reftable".to_string()]),
+            Ok("reftable")
+        );
+        // Kosong, kapitalisasi lain, karangan, dan
+        // duplikat (termasuk yang sama) ambigu: ditolak,
+        // tidak ditebak jadi files.
+        for buruk in [
+            vec!["".to_string()],
+            vec!["Reftable".to_string()],
+            vec!["FILES".to_string()],
+            vec!["banana".to_string()],
+            vec!["files".to_string(), "files".to_string()],
+            vec!["files".to_string(), "reftable".to_string()],
+            vec!["".to_string(), "files".to_string()],
+        ] {
+            assert!(klasifikasi_refstorage(&buruk).is_err(), "{buruk:?}");
         }
     }
 }

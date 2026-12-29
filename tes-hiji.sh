@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -1466,7 +1466,7 @@ mkdir -p "$TMP/gamma" && git -C "$TMP/gamma" init -q -b main
   --log=3 --json > "$TMP/out40f.json" \
   || gagal "gabung --log sumber kosong harusnya lolos"
 grep -q '"log":3' "$TMP/out40f.json" || gagal "gabung sumber kosong log JSON bukan 3"
-grep -q '"folder":"gamma","repo":"[^"]*","branch":"main","commit":null,"commits":0' \
+grep -q '"folder":"gamma","repo":"[^"]*","ref_format":"files","branch":"main","commit":null,"commits":0' \
   "$TMP/out40f.json" || gagal "sumber kosong JSON commit bukan null/0"
 git -C "$TMP/hasil-log-kosong" log -1 --format=%B \
   | grep -qx -- "- gamma (main, empty): tidak ada commit" \
@@ -3057,7 +3057,7 @@ grep -q -- "--shared" "$TMP/help.txt" \
 # 50. --ref-format=<files|reftable>: format penyimpanan ref
 # hasil diteruskan ke git init --ref-format=<nilai> persis,
 # nilai cuma bentuk sama-dengan sekali saja, JSON dry-run dan
-# gabung sama (null tanpa flag), gabungan companion tetap
+# gabung sama (tanpa flag format bawaan git), companion tetap
 # jalan dan flag eksplisit menang lawan template/config.
 # Git lama yang tidak mendukung format yang diminta gagal
 # ref_format_failed dan output dibersihkan, tidak diam-diam
@@ -3085,8 +3085,8 @@ grep -q "ref format: files" "$TMP/out50dry.txt" \
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref-dry" \
   --dry-run --json > "$TMP/out50dry2.json" \
   || gagal "dry-run tanpa ref-format gagal"
-grep -q '"ref_format":null' "$TMP/out50dry2.json" \
-  || gagal "dry-run json tanpa ref-format bukan null"
+grep -q '"ref_format":"files"' "$TMP/out50dry2.json" \
+  || gagal "dry-run json tanpa ref-format bukan format bawaan files"
 # bentuk tidak sah: invalid_ref_format sebelum menulis
 for buruk50 in "--ref-format=ngarang" "--ref-format=Reftable" \
   "--ref-format=FILES" "--ref-format=" "--ref-format reftable" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5354,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,7 +5458,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5537,7 +5537,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5623,7 +5623,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5690,7 +5690,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5825,7 +5825,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 
 
 
@@ -5935,7 +5935,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6125,7 +6125,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6290,7 +6290,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.55.4" ] || gagal "version bukan hiji 0.55.4"
+[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
 cd "$TMP"
 
 
@@ -7269,5 +7269,170 @@ assert b["invalid_lfs_pointers_truncated"] is True, b
 PYEOF74RP
 cd "$TMP"
 
+
+# 75. deteksi + pelaporan ref_format (run 29 Des 07.01):
+# format penyimpanan ref dibaca dari extensions.refstorage
+# config repo sumber/output lewat perintah git, bukan dari
+# .git/refs langsung. JSON dry-run/gabung/verify selalu
+# membawa ref_format files/reftable/unknown (rencana,
+# hasil terbaca dari repo output, per sumber; remote
+# unknown jujur). Nilai extensions.refstorage aneh/kosong/
+# duplikat ambigu ditolak invalid_ref_storage praflight
+# sebelum menulis, tidak diam-diam dianggap files. Sumber
+# reftable asli digabung+verify bila git setempat
+# mendukung --ref-format=reftable; bila tidak, deteksi/
+# pelaporan saja yang dibuktikan di mesin ini.
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref75-dry" \
+  --dry-run --json > "$TMP/out75dry.json" \
+  || gagal "dry-run ref75 gagal"
+python3 - "$TMP/out75dry.json" <<'PYEOF75D' || gagal "json dry-run ref75 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ref_format"] == "files", d
+assert [s["ref_format"] for s in d["sources"]] == ["files", "files"], d
+PYEOF75D
+[ ! -e "$TMP/hasil-ref75-dry" ] || gagal "dry-run ref75 menulis output"
+# rencana mengikuti format bawaan git mesin ini
+GIT_DEFAULT_REF_FORMAT=reftable "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/hasil-ref75-dry" --dry-run --json > "$TMP/out75dry2.json" \
+  || gagal "dry-run ref75 bawaan reftable gagal"
+grep -q '"ref_format":"reftable"' "$TMP/out75dry2.json" \
+  || gagal "dry-run ref75 rencana bukan reftable bawaan"
+GIT_DEFAULT_REF_FORMAT=banana "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/hasil-ref75-dry" --dry-run --json > "$TMP/out75dry3.json" \
+  || gagal "dry-run ref75 bawaan aneh gagal"
+grep -q '"ref_format":"unknown"' "$TMP/out75dry3.json" \
+  || gagal "dry-run ref75 rencana bawaan aneh bukan unknown"
+# sumber remote tidak bisa dicek lokal: unknown, bukan karangan
+"$BIN" "file://$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref75-dry" \
+  --dry-run --json > "$TMP/out75dry4.json" \
+  || gagal "dry-run ref75 sumber file:// gagal"
+python3 - "$TMP/out75dry4.json" <<'PYEOF75R' || gagal "json dry-run ref75 remote salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert [s["ref_format"] for s in d["sources"]] == ["unknown", "files"], d
+PYEOF75R
+# gabung + verify: format terbaca dari repo hasil
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-ref75" --json \
+  > "$TMP/out75.json" || gagal "gabung ref75 gagal"
+"$BIN" --verify "$TMP/hasil-ref75" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out75v.json" || gagal "verify ref75 gagal"
+python3 - "$TMP/out75.json" "$TMP/out75v.json" <<'PYEOF75G' || gagal "json gabung/verify ref75 salah"
+import json, sys
+g = json.load(open(sys.argv[1]))
+v = json.load(open(sys.argv[2]))
+assert g["ref_format"] == "files", g
+assert [s["ref_format"] for s in g["sources"]] == ["files", "files"], g
+assert v["ref_format"] == "files", v
+assert [s["ref_format"] for s in v["sources"]] == ["files", "files"], v
+PYEOF75G
+# extensions.refstorage=files eksplisit tetap files dan jalan
+cp -r "$TMP/repo-a" "$TMP/sumber-files75"
+git -C "$TMP/sumber-files75" config extensions.refstorage files
+"$BIN" "$TMP/sumber-files75" "$TMP/repo-b" "$TMP/hasil-ref75-files" \
+  --json > "$TMP/out75files.json" \
+  || gagal "gabung sumber refstorage=files gagal"
+python3 - "$TMP/out75files.json" <<'PYEOF75F' || gagal "json sumber files75 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["sources"][0]["ref_format"] == "files", d
+PYEOF75F
+# nilai aneh/kosong/duplikat: invalid_ref_storage sebelum menulis
+for kasus75 in banana kosong kapital dobel-sana dobel-beda; do
+  rm -rf "$TMP/sumber-aneh75"
+  cp -r "$TMP/repo-a" "$TMP/sumber-aneh75"
+  case "$kasus75" in
+    banana) git -C "$TMP/sumber-aneh75" config extensions.refstorage banana ;;
+    kosong) git -C "$TMP/sumber-aneh75" config extensions.refstorage "" ;;
+    kapital) git -C "$TMP/sumber-aneh75" config extensions.refstorage Reftable ;;
+    dobel-sana)
+      git -C "$TMP/sumber-aneh75" config --add extensions.refstorage files
+      git -C "$TMP/sumber-aneh75" config --add extensions.refstorage files ;;
+    dobel-beda)
+      git -C "$TMP/sumber-aneh75" config --add extensions.refstorage files
+      git -C "$TMP/sumber-aneh75" config --add extensions.refstorage reftable ;;
+  esac
+  HEAD75="$(git -C "$TMP/sumber-aneh75" rev-parse HEAD)"
+  "$BIN" "$TMP/sumber-aneh75" "$TMP/repo-b" "$TMP/hasil-ref75-aneh" \
+    --json > "$TMP/out75aneh.json" 2>/dev/null \
+    && gagal "refstorage $kasus75 harusnya gagal"
+  grep -q '"code":"invalid_ref_storage"' "$TMP/out75aneh.json" \
+    || gagal "refstorage $kasus75 tidak berkode invalid_ref_storage"
+  grep -q '"ref_format":"files"' "$TMP/out75aneh.json" \
+    || gagal "refstorage $kasus75 json gagal tanpa ref_format rencana"
+  [ ! -e "$TMP/hasil-ref75-aneh" ] \
+    || gagal "refstorage $kasus75 menulis output"
+  [ "$(git -C "$TMP/sumber-aneh75" rev-parse HEAD)" = "$HEAD75" ] \
+    || gagal "refstorage $kasus75 mengubah HEAD sumber"
+done
+# dry-run dan verify sumber aneh juga ditolak praflight
+"$BIN" "$TMP/sumber-aneh75" "$TMP/repo-b" "$TMP/hasil-ref75-aneh" \
+  --dry-run --json > "$TMP/out75anehdry.json" 2>/dev/null \
+  && gagal "dry-run refstorage aneh harusnya gagal"
+grep -q '"code":"invalid_ref_storage"' "$TMP/out75anehdry.json" \
+  || gagal "dry-run refstorage aneh tidak berkode invalid_ref_storage"
+"$BIN" --verify "$TMP/hasil-ref75" "$TMP/sumber-aneh75" "$TMP/repo-b" \
+  --json > "$TMP/out75anehv.json" 2>/dev/null \
+  && gagal "verify sumber refstorage aneh harusnya gagal"
+grep -q '"code":"invalid_ref_storage"' "$TMP/out75anehv.json" \
+  || gagal "verify sumber refstorage aneh tidak berkode invalid_ref_storage"
+# output verify aneh ditolak sebelum verify menulis ref apa pun
+cp -r "$TMP/hasil-ref75" "$TMP/hasil-aneh75"
+git -C "$TMP/hasil-aneh75" config extensions.refstorage banana
+"$BIN" --verify "$TMP/hasil-aneh75" "$TMP/repo-a" "$TMP/repo-b" \
+  --json > "$TMP/out75aneho.json" 2>/dev/null \
+  && gagal "verify output refstorage aneh harusnya gagal"
+grep -q '"code":"invalid_ref_storage"' "$TMP/out75aneho.json" \
+  || gagal "verify output refstorage aneh tidak berkode invalid_ref_storage"
+[ -z "$(git -C "$TMP/hasil-aneh75" for-each-ref 'refs/hiji/verify-*')" ] \
+  || gagal "verify output aneh sempat menulis ref verify"
+if git init -q --ref-format=reftable "$TMP/probe75" 2>/dev/null; then
+  rm -rf "$TMP/probe75"
+  # fixture reftable asli: dua sumber reftable digabung lewat
+  # perintah git, output format bawaan git mesin ini, verify
+  # melaporkan format output yang terbaca
+  for r75 in a b; do
+    git init -q -b main --ref-format=reftable "$TMP/reftable75-$r75"
+    echo "isi reftable $r75" > "$TMP/reftable75-$r75/isi.txt"
+    git -C "$TMP/reftable75-$r75" add .
+    git -C "$TMP/reftable75-$r75" commit -qm "commit reftable $r75"
+  done
+  "$BIN" "$TMP/reftable75-a" "$TMP/reftable75-b" "$TMP/hasil-reftable75" \
+    --json > "$TMP/out75rt.json" \
+    || gagal "gabung sumber reftable asli gagal"
+  "$BIN" --verify "$TMP/hasil-reftable75" \
+    "$TMP/reftable75-a" "$TMP/reftable75-b" --json \
+    > "$TMP/out75rtv.json" || gagal "verify hasil sumber reftable gagal"
+  python3 - "$TMP/out75rt.json" "$TMP/out75rtv.json" <<'PYEOF75T' || gagal "json reftable75 salah"
+import json, sys
+g = json.load(open(sys.argv[1]))
+v = json.load(open(sys.argv[2]))
+assert [s["ref_format"] for s in g["sources"]] == ["reftable", "reftable"], g
+assert g["ref_format"] in ("files", "reftable"), g
+assert v["ref_format"] == g["ref_format"], (g, v)
+assert [s["ref_format"] for s in v["sources"]] == ["reftable", "reftable"], v
+PYEOF75T
+else
+  rm -rf "$TMP/probe75"
+  echo "catatan: git setempat tidak mendukung --ref-format=reftable, fixture reftable asli tidak dibuktikan di mesin ini; deteksi/pelaporan saja"
+  # deteksi saja: config bertanda reftable dilaporkan reftable
+  # di dry-run, output rencana tetap format bawaan
+  cp -r "$TMP/repo-a" "$TMP/sumber-reftable75"
+  git -C "$TMP/sumber-reftable75" config extensions.refstorage reftable
+  "$BIN" "$TMP/sumber-reftable75" "$TMP/repo-b" "$TMP/hasil-ref75-dry" \
+    --dry-run --json > "$TMP/out75rt.json" \
+    || gagal "dry-run deteksi reftable gagal"
+  python3 - "$TMP/out75rt.json" <<'PYEOF75T' || gagal "json deteksi reftable75 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["sources"][0]["ref_format"] == "reftable", d
+assert d["ref_format"] == "files", d
+PYEOF75T
+fi
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes ref_format"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes ref_format"
+cd "$TMP"
 
 echo "SEMUA TES LULUS"

@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.4](https://img.shields.io/badge/version-0.55.4-blueviolet)
+![Version: 0.55.5](https://img.shields.io/badge/version-0.55.5-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1212,10 +1212,44 @@ falls back to `files`. Older git tools may not be able to read
 a reftable result at all, so only choose `reftable` when every
 tool that will open the merged repository understands it.
 
-In `--json` output the dry-run plan and the merge result always
-carry a top-level `ref_format` field: `"files"` or `"reftable"`
-exactly as requested, or `null` without the flag, when the
-usual `git init` behaviour is unchanged. Repeating the flag,
+In `--json` output the dry-run plan, the merge result, and
+`--verify` always carry a top-level `ref_format` field, one of
+`"files"`, `"reftable"`, or `"unknown"` — never `null`. A dry
+run reports the planned output format: the `--ref-format`
+value when given, otherwise the default format of the git on
+that machine (`GIT_DEFAULT_REF_FORMAT`, then the
+`init.defaultRefFormat` config, then git's usual `files`
+default; an unrecognized default is reported as `"unknown"`,
+not guessed). A merge reports the format read back from the
+merged repository itself, and `--verify` reports the format
+read from the repository being verified, so the field states
+what is actually on disk rather than what was requested.
+Each entry in `sources` likewise carries its own `ref_format`:
+for a local source it is read from that repository's
+`extensions.refstorage` config through git (a missing key
+means the `files` default), while a remote source, which
+cannot be checked locally, is reported as `"unknown"` rather
+than guessed. A bundle carries no reference storage of its
+own, so `--verify --bundle` reports `"unknown"` for the
+bundle and its sources. Sources stored as reftable are merged
+through git commands like any other source; hiji never reads
+`.git/refs` or `packed-refs` directly. A local source — or
+the output of a `--verify` — whose `extensions.refstorage`
+value is empty, duplicated, or anything other than `files` or
+`reftable` is refused before anything is written with failure
+code `invalid_ref_storage`, instead of being silently treated
+as `files`; fix that config value and run again. In CI the
+field can be checked directly, for example to require a
+reftable result:
+
+```yaml
+- name: Check the hiji report uses reftable
+  run: |
+    hiji ./repo-a ./repo-b ./merged --ref-format=reftable --json > hiji-report.json
+    jq -e '.ref_format == "reftable"' hiji-report.json
+```
+
+Repeating the flag,
 the bare form (`--ref-format` with no value), a separate value
 word (`--ref-format reftable`), any other value (including
 empty or different capitalization such as `Reftable`), and
@@ -2117,7 +2151,7 @@ history (see "Limit remote history depth" above).
 - The merged result can skip the checkout with `--no-checkout` (once only, no value): the output folder holds only `.git` (or the `.git` pointer file with `--separate-git-dir`), `HEAD` on the output branch, and an index matching `HEAD` with assume-unchanged entries so `git status` is clean; `git checkout .` or `git restore .` fills the working folder later, and companion flags (`--template`, `--description`, `--config`, `--origin`/`--remote`, `--tag`) work as usual. Combining it with `--bare` or `--verify`, repeating it, or giving it a value is refused with `invalid_no_checkout`, and a `--no-checkout` result is verified without the flag.
 - The merged repository can be shared with `--shared[=<mode>]` (bare means `group`; `false`/`true`/`umask`/`group`/`all`/`world`/`everybody` or a four-digit octal such as `0660`, equals form only, once only): `core.sharedRepository` is recorded and the git directory permissions follow the mode exactly as `git init --shared` sets them, including a separate git directory and a bare root, while working-tree files are unchanged and template files are clamped to the mode; on Windows the mode is recorded without applying unix permissions or changing ACLs, and the summary says so. Repeating it, a separate value word, an unknown mode, or combining it with `--verify` is refused with `invalid_shared`, and a shared result is verified without the flag.
 - Notes can be attached to the merge commit with repeatable `--note <text>` (also `--note=<text>`): every note is one line and becomes its own paragraph, in flag order, in a single git note at `refs/notes/commits`, attached after the merge commit and before any tag without changing the commit, message, or trailers, readable with `git notes --ref refs/notes/commits show HEAD`, including with `--bare`, `--separate-git-dir`, `--no-checkout`, `--shared`, `--ref-format`, and `--template`. Exact duplicates collapse to one paragraph (first occurrence kept) and the limits count after that collapse: at most 16 notes, each at most 2000 characters, 8000 in total; empty or whitespace-only notes, control characters including newline and tab, and a note starting with `Hiji-Source:` are refused with `invalid_note`, as is combining `--note` with `--verify`, a mid-merge git notes failure is `note_failed` with the half-made output cleaned up, and a result with notes is verified without the flag.
-- The merged repository's reference storage can be chosen with `--ref-format=<files|reftable>` (equals form only, once only), passed to `git init --ref-format=<value>` exactly as given, including with `--bare`, `--separate-git-dir`, `--no-checkout`, `--shared`, `--template`, `--description`, `--config`, `--remote`, and `--tag`, with the explicit flag winning over template files and `--config` entries. Reftable needs a recent enough git: when the local git cannot create the requested format the merge fails with `ref_format_failed` and the half-made output is cleaned up instead of silently falling back to `files`, and older git tools may not be able to read a reftable result. Repeating it, the bare or separate-word form, any other value, or combining it with `--verify` is refused with `invalid_ref_format`, and a reftable result is verified without the flag.
+- The merged repository's reference storage can be chosen with `--ref-format=<files|reftable>` (equals form only, once only), passed to `git init --ref-format=<value>` exactly as given, including with `--bare`, `--separate-git-dir`, `--no-checkout`, `--shared`, `--template`, `--description`, `--config`, `--remote`, and `--tag`, with the explicit flag winning over template files and `--config` entries. Reftable needs a recent enough git: when the local git cannot create the requested format the merge fails with `ref_format_failed` and the half-made output is cleaned up instead of silently falling back to `files`, and older git tools may not be able to read a reftable result. Repeating it, the bare or separate-word form, any other value, or combining it with `--verify` is refused with `invalid_ref_format`, and a reftable result is verified without the flag. JSON dry-run, merge, and verify reports always carry `ref_format` (`files`, `reftable`, or `unknown` for what cannot be checked locally) for the output and for each source, detected from `extensions.refstorage` through git; an empty, duplicated, or unrecognized `extensions.refstorage` value in a local source or verified output is refused before writing with `invalid_ref_storage`.
 - The merge commit reflog entry on the output branch and `HEAD` can carry a custom message with `--reflog-message <text>` (also `--reflog-message=<text>`, once only), the manual-git equivalent of `GIT_REFLOG_ACTION` for the merge, readable with `git reflog show --format=%gs`; one line, at most 1024 characters after trimming, trimmed text stored and shown, empty or control-character text (including newline, carriage return, and tab) refused with `invalid_reflog_message`, as are repeating it and combining it with `--verify`. The explicit flag wins over an environment `GIT_REFLOG_ACTION`, only the merge commit entry gets the message (tag and notes reflogs do not), `--bare` still creates the branch and `HEAD` entries with it without persisting `core.logAllRefUpdates`, `--separate-git-dir` keeps the reflog in the separate git directory, `--tag` and `--note` still work, and without the flag behaviour is unchanged except merge and dry-run JSON gain `reflog_message:null`; `--verify` does not check the reflog.
 - Remote history can be limited with `--depth <n>` (also `--depth=<n>`, once only, 1 to 2147483647), like `git clone --depth`: `--depth 50` fetches the newest 50 levels of history from each remote source head, for runs such as CI that do not need the full history. Only remote sources are limited; a local source is fetched in full, is not cut or turned shallow, and hiji warns on stderr that the flag does not apply to it. The result is shallow and is not a complete history — older commits are simply absent, and no size or percentage saving is promised — and a remote or protocol that cannot serve a shallow fetch fails clearly instead of silently falling back to a full fetch. When the limit was actually applied to a remote fetch, the merge commit records a `Hiji-Depth: <n>` trailer and `--verify` reports the result honestly as shallow per source and in the headline, while a shallow output without that trailer still fails with `output_shallow`; verification never deepens the result. Merge, dry-run, and verify JSON always carry a top-level `depth` field (the positive integer, or `null` without the flag), and verify JSON marks each source `shallow`. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with `--verify` or `--unshallow` (hiji has no `--unshallow` flag) are refused with `invalid_depth` before anything is written, and a depth result is verified without the flag.
 
@@ -2277,6 +2311,19 @@ The tests check the contents of the folders, that every history is carried over,
   hand before the merged result is relied on. Detection
   covers symlinks in the merged tree only, not symlinks
   elsewhere in history.
+- Reftable: repositories created with the reftable reference
+  format require a git version and tools that support
+  reftable; older git versions and some third-party tools may
+  not be able to read them at all. Hiji reports the reference
+  format it detects (`ref_format` in `--json` output) but does
+  not convert a repository between formats: a merge creates
+  its output in the format requested with `--ref-format`, or
+  the local git's default format without it, whatever format
+  the sources use. If a reftable result must be opened by
+  tools without reftable support, make a fresh clone or merge
+  with a supported format instead. Bundle and clone recipients
+  should likewise check their git version before relying on a
+  reftable repository.
 - Option names are in Indonesian (`--nama-a`, `--nama-b`), matching the tool's own messages.
 
 ## License
