@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.57.1](https://img.shields.io/badge/version-0.57.1-blueviolet)
+![Version: 0.58.0](https://img.shields.io/badge/version-0.58.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1309,9 +1309,23 @@ means the `files` default), while a remote source, which
 cannot be checked locally, is reported as `"unknown"` rather
 than guessed. A bundle carries no reference storage of its
 own, so `--verify --bundle` reports `"unknown"` for the
-bundle and its sources. Sources stored as reftable are merged
-through git commands like any other source; hiji never reads
-`.git/refs` or `packed-refs` directly. A local source — or
+bundle and its sources. Sources stored as reftable are read
+through the local git and merged through git commands like any
+other source, and may be mixed with `files` sources in one
+merge; hiji never reads `.git/refs` or `packed-refs` directly.
+The merged output keeps the local git default format unless
+`--ref-format` is given, whatever format the sources use.
+Reftable needs git 2.45 or newer: with an older git, which
+cannot read reftable at all, a reftable source — or a reftable
+repository given to `--verify` — is refused with failure code
+`ref_format_unsupported` in merge, `--dry-run`, and `--verify`,
+in text and JSON, before anything is written; update Git and
+run again. [examples/ci-reftable.sh](examples/ci-reftable.sh)
+proves the supported path end to end: it creates a real
+reftable source with `git init --ref-format=reftable`, checks
+the fixture really is reftable, then runs dry-run, merge, and
+verify over a mixed reftable + `files` pair, checking each
+stage's JSON with `jq`. A local source — or
 the output of a `--verify` — whose `extensions.refstorage`
 value is empty, duplicated, or anything other than `files` or
 `reftable` is refused before anything is written with failure
@@ -2833,7 +2847,11 @@ The tests check the contents of the folders, that every history is carried over,
 - Reftable: repositories created with the reftable reference
   format require a git version and tools that support
   reftable; older git versions and some third-party tools may
-  not be able to read them at all. Hiji reports the reference
+  not be able to read them at all. Hiji reads a reftable
+  source through the local git, so it needs git 2.45 or newer
+  for such a source and refuses it with
+  `ref_format_unsupported` on an older git instead of failing
+  partway. Hiji reports the reference
   format it detects (`ref_format` in `--json` output) but does
   not convert a repository between formats: a merge creates
   its output in the format requested with `--ref-format`, or

@@ -384,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4537,7 +4537,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4785,7 +4785,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4970,7 +4970,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5208,7 +5208,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5421,7 +5421,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5525,7 +5525,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5604,7 +5604,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5690,7 +5690,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5757,7 +5757,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5892,7 +5892,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 
 
 
@@ -6002,7 +6002,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6192,7 +6192,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6357,7 +6357,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 cd "$TMP"
 
 
@@ -7681,7 +7681,7 @@ CONTOH77="$AKAR/examples/ci.sh"
 [ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
 grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
   || gagal "README tidak menautkan examples/ci.sh"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 buat_repo ci77-a "isi CI A"
 buat_repo ci77-b "isi CI B"
 buat_repo ci77-c "isi CI C"
@@ -7910,7 +7910,7 @@ grep -qF "hiji --completion zsh > _hiji" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion zsh"
 grep -qF "hiji --completion fish >" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion fish"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 cd "$TMP"
 
 # halaman manual --man (0.56.0, tim Zeus+Aegir+Ra,
@@ -7942,7 +7942,7 @@ cmp -s "$TMP/man79.txt" "$TMP/man79-nogit.txt" \
 # struktur roff: .TH versi crate + tanggal tetap,
 # section wajib, murni ASCII tanpa ANSI/NUL,
 # newline akhir, tidak ada baris makro asing
-head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-29" "hiji 0.57.1" "User Commands"' \
+head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-29" "hiji 0.58.0" "User Commands"' \
   || gagal "--man baris .TH salah: $(head -1 "$TMP/man79.txt")"
 for bagian79 in ".SH NAME" ".SH SYNOPSIS" ".SH DESCRIPTION" ".SH OPTIONS" \
     ".SH EXAMPLES" ".EX" ".EE" '.SH "EXIT STATUS"' '.SH "SEE ALSO"'; do
@@ -8048,7 +8048,7 @@ grep -qF "hiji --man > hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh hiji --man > hiji.1"
 grep -qF "hiji --man > ~/.local/share/man/man1/hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang man page"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 cd "$TMP"
 
 
@@ -8119,7 +8119,7 @@ grep -q 'invalid_message_template' "$TMP/out80j.json" \
   || gagal "template stdin tidak berkode invalid_message_template"
 grep -qF -- "--message-file - --json" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pipe stdin"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 cd "$TMP"
 
 
@@ -8365,7 +8365,7 @@ grep -qF -- '\-\-archive\-prefix' "$TMP/man81.txt" \
   || gagal "man tidak memuat --archive-prefix"
 grep -qF "hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 cd "$TMP"
 
 
@@ -8626,7 +8626,7 @@ grep -qF "not proof of source origin or authenticity" "$AKAR/README.md" \
   || gagal "README tidak menyebut arsip bukan bukti asal"
 grep -qF "gzip bytes are not promised identical" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte gzip tidak dijanjikan identik"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 cd "$TMP"
 
 
@@ -8923,7 +8923,7 @@ grep -qF "zip bytes are likewise not" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte zip tidak dijanjikan identik"
 grep -qF 'merged.Tar.Gz' "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut merged.Tar.Gz"
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 cd "$TMP"
 
 # 84. --archive <berkas.tgz>: alias pendek tar+gzip
@@ -10104,7 +10104,7 @@ grep -qF ".tar.xz, or .tar.zst" "$AKAR/examples/ci.sh" \
 
 
 # 89. akhiran --archive tidak peka huruf besar/kecil
-# (0.57.1, run 29 Des 22.01, tim Zeus+Aegir+Ra:
+# (0.58.0, run 29 Des 22.01, tim Zeus+Aegir+Ra:
 # Kratos/Thoth/Ares/Wukong/Nanna/Gna/Set/Bestla/
 # Tefnut/Chandra/Varuna/Osiris): keenam akhiran
 # dalam kapitalisasi apa pun setara bentuk huruf
@@ -10311,7 +10311,179 @@ grep -qF 'merged.Tar.Gz' "$AKAR/examples/ci.sh" \
 grep -qF 'case-insensitive' "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut akhiran tidak peka huruf"
 
-[ "$("$BIN" --version)" = "hiji 0.57.1" ] || gagal "version bukan hiji 0.57.1"
+# 90. sumber reftable asli (run 29 Des 23.01, tim
+# Zeus+Aegir+Ra): fixture git init --ref-format=reftable
+# (git >= 2.45) dibuktikan benar-benar reftable
+# (extensions.refstorage + folder .git/reftable, bukan
+# lolos palsu), digabung campur sumber files seperti
+# sumber biasa, riwayat + trailer Hiji-Source utuh,
+# hasil format bawaan git setempat, dan --verify atas
+# gabungan yang sama lolos; satu tes integrasi ini
+# dipakai ulang gabung + verify. Git lebih tua dari
+# 2.45 tidak bisa membaca repo reftable sama sekali,
+# jadi sumber/output reftable ditolak berkode
+# ref_format_unsupported di gabung, dry-run, dan
+# verify (teks dan JSON) sebelum menulis; di mesin
+# begitu fixture sukses memang tidak bisa dibuat,
+# jadi yang dibuktikan jalur penolakannya dengan repo
+# bertanda reftable di config-nya.
+if [ -z "${DUKUNG50:-}" ]; then
+  if git init -q --ref-format=reftable "$TMP/probe90" 2>/dev/null; then
+    DUKUNG50=1
+  else
+    DUKUNG50=0
+  fi
+  rm -rf "$TMP/probe90"
+fi
+cd "$TMP"
+buat_repo repo-files90 "isi files 90"
+cd "$TMP"
+if [ "$DUKUNG50" = "1" ]; then
+  git init -q -b main --ref-format=reftable "$TMP/repo-rt90" \
+    || gagal "fixture reftable tidak bisa dibuat"
+  [ "$(git -C "$TMP/repo-rt90" config --get extensions.refstorage)" = "reftable" ] \
+    || gagal "fixture 90 extensions.refstorage bukan reftable"
+  [ -d "$TMP/repo-rt90/.git/reftable" ] \
+    || gagal "fixture 90 tidak punya .git/reftable"
+  if FORMAT90="$(git -C "$TMP/repo-rt90" rev-parse --show-ref-format 2>/dev/null)"; then
+    [ "$FORMAT90" = "reftable" ] \
+      || gagal "show-ref-format fixture 90: $FORMAT90"
+  fi
+  echo "isi reftable 90" > "$TMP/repo-rt90/isi.txt"
+  git -C "$TMP/repo-rt90" add isi.txt
+  git -C "$TMP/repo-rt90" commit -qm "commit repo-rt90"
+  echo "kedua reftable 90" > "$TMP/repo-rt90/kedua.txt"
+  git -C "$TMP/repo-rt90" add kedua.txt
+  git -C "$TMP/repo-rt90" commit -qm "commit kedua repo-rt90"
+  # dry-run campuran: ref_format per sumber jujur
+  "$BIN" "$TMP/repo-rt90" "$TMP/repo-files90" "$TMP/hasil90" \
+    --dry-run --json > "$TMP/out90dry.json" \
+    || gagal "dry-run sumber reftable gagal"
+  grep -q '"ref_format":"reftable"' "$TMP/out90dry.json" \
+    || gagal "dry-run 90 sumber reftable tidak dilaporkan reftable"
+  grep -q '"ref_format":"files"' "$TMP/out90dry.json" \
+    || gagal "dry-run 90 sumber files tidak dilaporkan files"
+  [ ! -e "$TMP/hasil90" ] || gagal "dry-run 90 menulis output"
+  # gabung campuran tanpa --ref-format: hasil format
+  # bawaan git setempat, riwayat kedua sumber utuh
+  "$BIN" "$TMP/repo-rt90" "$TMP/repo-files90" "$TMP/hasil90" \
+    --json > "$TMP/out90.json" \
+    || gagal "gabung sumber reftable + files gagal"
+  grep -q '"ok":true' "$TMP/out90.json" \
+    || gagal "gabung 90 json tidak ok"
+  [ "$(cat "$TMP/hasil90/repo-rt90/isi.txt")" = "isi reftable 90" ] \
+    || gagal "isi folder sumber reftable salah"
+  [ "$(cat "$TMP/hasil90/repo-files90/isi.txt")" = "isi files 90" ] \
+    || gagal "isi folder sumber files salah"
+  [ "$(git -C "$TMP/hasil90" rev-list --count HEAD)" = "5" ] \
+    || gagal "riwayat gabungan 90 tidak utuh (2+2+merge)"
+  [ "$(git -C "$TMP/hasil90" cat-file -p HEAD | grep -c '^parent ')" = "2" ] \
+    || gagal "commit gabungan 90 parent bukan 2"
+  [ "$(git -C "$TMP/hasil90" log -1 --format=%B | grep -c '^Hiji-Source: ')" = "2" ] \
+    || gagal "trailer Hiji-Source gabungan 90 bukan 2"
+  git -C "$TMP/hasil90" log --format=%s | grep -qx "commit repo-rt90" \
+    || gagal "riwayat sumber reftable tidak terbawa"
+  # verify atas gabungan yang sama, sumber reftable
+  # dibaca lagi lewat git setempat
+  "$BIN" --verify "$TMP/hasil90" "$TMP/repo-rt90" "$TMP/repo-files90" \
+    --json > "$TMP/out90v.json" \
+    || gagal "verify gabungan sumber reftable gagal"
+  grep -q '"ok":true' "$TMP/out90v.json" \
+    || gagal "verify 90 json tidak ok"
+  grep -q '"ref_format":"reftable"' "$TMP/out90v.json" \
+    || gagal "verify 90 sumber reftable tidak dilaporkan reftable"
+  # contoh CI terpisah membuktikan jalur yang sama
+  HIJI_BIN="$BIN" HIJI_WORK_DIR="$TMP/ci-rt90" HIJI_REFTABLE_REQUIRED=1 \
+    "$AKAR/examples/ci-reftable.sh" > "$TMP/out90ci.txt" \
+    || gagal "contoh CI reftable gagal di git pendukung"
+  grep -q "ci reftable example ok" "$TMP/out90ci.txt" \
+    || gagal "contoh CI reftable tidak melaporkan ok"
+else
+  echo "catatan: git setempat lebih tua dari 2.45, fixture reftable asli tidak bisa dibuat; yang dibuktikan penolakan ref_format_unsupported"
+  buat_repo repo-rt90 "isi bertanda reftable 90"
+  cd "$TMP"
+  git -C "$TMP/repo-rt90" config extensions.refstorage reftable
+  git -C "$TMP/repo-rt90" config core.repositoryformatversion 1
+  mkdir -p "$TMP/repo-rt90/.git/reftable"
+  # gabung, dry-run, verify sumber, verify output:
+  # semua berkode ref_format_unsupported, JSON dan
+  # teks, tidak ada output yang ditulis
+  "$BIN" "$TMP/repo-rt90" "$TMP/repo-files90" "$TMP/hasil90" \
+    --json > "$TMP/out90.json" 2>/dev/null \
+    && gagal "gabung sumber reftable di git lama harusnya gagal"
+  grep -q '"code":"ref_format_unsupported"' "$TMP/out90.json" \
+    || gagal "gabung 90 git lama tidak berkode ref_format_unsupported"
+  [ ! -e "$TMP/hasil90" ] || gagal "gabung 90 git lama menulis output"
+  "$BIN" "$TMP/repo-rt90" "$TMP/repo-files90" "$TMP/hasil90" \
+    --dry-run --json > "$TMP/out90dry.json" 2>/dev/null \
+    && gagal "dry-run sumber reftable di git lama harusnya gagal"
+  grep -q '"code":"ref_format_unsupported"' "$TMP/out90dry.json" \
+    || gagal "dry-run 90 git lama tidak berkode ref_format_unsupported"
+  [ ! -e "$TMP/hasil90" ] || gagal "dry-run 90 git lama menulis output"
+  "$BIN" "$TMP/repo-rt90" "$TMP/repo-files90" "$TMP/hasil90" \
+    > /dev/null 2> "$TMP/out90teks.txt" \
+    && gagal "gabung teks sumber reftable di git lama harusnya gagal"
+  grep -q "2.45" "$TMP/out90teks.txt" \
+    || gagal "penolakan teks 90 tidak menyebut git 2.45"
+  [ ! -e "$TMP/hasil90" ] || gagal "gabung teks 90 git lama menulis output"
+  "$BIN" --verify "$TMP/repo-files90" "$TMP/repo-rt90" "$TMP/repo-files90" \
+    --json > "$TMP/out90v.json" 2>/dev/null \
+    && gagal "verify sumber reftable di git lama harusnya gagal"
+  grep -q '"code":"ref_format_unsupported"' "$TMP/out90v.json" \
+    || gagal "verify sumber 90 git lama tidak berkode ref_format_unsupported"
+  "$BIN" --verify "$TMP/repo-rt90" "$TMP/repo-files90" "$TMP/repo-files90" \
+    --json > "$TMP/out90vo.json" 2>/dev/null \
+    && gagal "verify output reftable di git lama harusnya gagal"
+  grep -q '"code":"ref_format_unsupported"' "$TMP/out90vo.json" \
+    || gagal "verify output 90 git lama tidak berkode ref_format_unsupported"
+  grep -q '"ref_format":"reftable"' "$TMP/out90vo.json" \
+    || gagal "verify output 90 json ref_format bukan reftable"
+  # sumber bare bertanda reftable sama ditolaknya
+  git clone -q --bare "$TMP/repo-files90" "$TMP/repo-rt90.git" \
+    || gagal "clone bare 90 gagal"
+  printf '[extensions]\n\trefstorage = reftable\n' >> "$TMP/repo-rt90.git/config"
+  "$BIN" "$TMP/repo-rt90.git" "$TMP/repo-files90" "$TMP/hasil90" \
+    --json > "$TMP/out90bare.json" 2>/dev/null \
+    && gagal "gabung sumber bare reftable di git lama harusnya gagal"
+  grep -q '"code":"ref_format_unsupported"' "$TMP/out90bare.json" \
+    || gagal "gabung bare 90 git lama tidak berkode ref_format_unsupported"
+  [ ! -e "$TMP/hasil90" ] || gagal "gabung bare 90 git lama menulis output"
+  # nilai refstorage ambigu tetap invalid_ref_storage,
+  # terbaca dari berkas config walau git menolak repo
+  printf '[extensions]\n\trefstorage = files\n' >> "$TMP/repo-rt90/.git/config"
+  "$BIN" "$TMP/repo-rt90" "$TMP/repo-files90" "$TMP/hasil90" \
+    --json > "$TMP/out90amb.json" 2>/dev/null \
+    && gagal "refstorage ambigu di git lama harusnya gagal"
+  grep -q '"code":"invalid_ref_storage"' "$TMP/out90amb.json" \
+    || gagal "refstorage ambigu 90 tidak berkode invalid_ref_storage"
+  [ ! -e "$TMP/hasil90" ] || gagal "refstorage ambigu 90 menulis output"
+  # contoh CI terpisah melewati dengan jelas, dan
+  # gagal bila diwajibkan membuktikan
+  HIJI_BIN="$BIN" HIJI_WORK_DIR="$TMP/ci-rt90" \
+    "$AKAR/examples/ci-reftable.sh" > "$TMP/out90ci.txt" \
+    || gagal "contoh CI reftable di git lama harusnya skip exit 0"
+  grep -q "ci reftable example skipped" "$TMP/out90ci.txt" \
+    || gagal "contoh CI reftable tidak melaporkan skip di git lama"
+  HIJI_BIN="$BIN" HIJI_WORK_DIR="$TMP/ci-rt90b" HIJI_REFTABLE_REQUIRED=1 \
+    "$AKAR/examples/ci-reftable.sh" > /dev/null 2>&1 \
+    && gagal "contoh CI reftable required di git lama harusnya gagal"
+fi
+# paritas permukaan: kode dan batas yang sama di
+# help, man, README, contoh CI
+"$BIN" --help > "$TMP/help90.txt" || gagal "help 90 gagal"
+grep -q "ref_format_unsupported" "$TMP/help90.txt" \
+  || gagal "help tidak menyebut ref_format_unsupported"
+"$BIN" --man > "$TMP/man90.txt" || gagal "man 90 gagal"
+grep -q "ref_format_unsupported" "$TMP/man90.txt" \
+  || gagal "man tidak menyebut ref_format_unsupported"
+grep -q "ref_format_unsupported" "$AKAR/README.md" \
+  || gagal "README tidak menyebut ref_format_unsupported"
+grep -q "ci-reftable.sh" "$AKAR/README.md" \
+  || gagal "README tidak menaut contoh CI reftable"
+grep -q "ref_format_unsupported" "$AKAR/examples/ci-reftable.sh" \
+  || gagal "contoh CI reftable tidak menyebut ref_format_unsupported"
+
+[ "$("$BIN" --version)" = "hiji 0.58.0" ] || gagal "version bukan hiji 0.58.0"
 cd "$TMP"
 
 

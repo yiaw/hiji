@@ -957,7 +957,7 @@ const FLAG_RESIMI: &[FlagResmi] = &[
     fr("--separate-git-dir", None, Wajib, false, "folder", "", true, "Keep the git directory in a separate folder"),
     fr("--no-checkout", None, Tanpa, false, "", "", false, "Create the merged repository without checking out the working tree"),
     fr("--shared", None, Opsional, false, "mode", "false true umask group all world everybody", false, "Share the merged repository git directory permissions"),
-    fr("--ref-format", None, Wajib, false, "format", "files reftable", false, "Reference storage format of the merged repository"),
+    fr("--ref-format", None, Wajib, false, "format", "files reftable", false, "Reference storage format of the merged repository; a reftable source is read through the local git and needs git 2.45 or newer, an older git is refused with ref_format_unsupported"),
     fr("--note", None, Wajib, true, "text", "", false, "Git note attached to the merge commit (repeatable)"),
     fr("--reflog-message", None, Wajib, false, "text", "", false, "Reflog message for the merge commit entry"),
     fr("--depth", None, Wajib, false, "n", "", false, "Limit how much history is fetched from remote sources"),
@@ -1544,7 +1544,7 @@ fn usage() -> &'static str {
   --separate-git-dir <folder>  Keep the merged repository's git directory in a separate folder, like git init --separate-git-dir; also --separate-git-dir=<folder>, once only. The output folder is the working tree with the merged checkout, and its .git is a small file pointing at the separate git directory, where HEAD, objects, refs, config, description, template files, remotes, and tags live; --template, --description, --config, --origin, --remote, and --tag all apply there, and explicit flags still win over template files. The folder must not exist yet (its parent folder must exist) or must be an existing empty folder, and it must not be the output folder, inside it, contain it, or be the same as or inside a local source folder. Relative paths are taken from the current directory; spaces and unicode are fine. Combining it with --bare or --verify, repeating it, or any of those folder problems is refused with invalid_separate_git_dir before anything is written. Verify a separate result without this flag, as usual (not with --verify)
   --no-checkout          Create the merged repository without checking out the working tree, like git clone --no-checkout: the output folder contains only .git (or the .git pointer file with --separate-git-dir), HEAD points at the output branch (--output-branch, default main), and the index matches HEAD with its entries marked assume-unchanged, so git status is clean instead of listing every file as deleted. Check the files out later with git checkout . or git restore . inside the output folder, then clear the assume-unchanged marks (git ls-files -z | git update-index -z --no-assume-unchanged --stdin) so later edits are seen again. All companion flags still work: --separate-git-dir, --template, --description, --config, --origin/--remote, and --tag apply in the git directory as usual, and explicit flags still win over template files. Once only and without a value; --no-checkout=<anything>, repeating --no-checkout, and combining it with --bare or --verify are refused with invalid_no_checkout before anything is written. Verify a --no-checkout result without this flag, as usual (not with --verify)
   --shared[=<mode>]      Share the merged repository's git directory permissions, like git init --shared. Bare --shared means group; a value only takes the equals form --shared=<mode>, because a separate value word would be ambiguous with a repository argument. Modes: false, true (= group), umask, group, all, world and everybody (= all), or a four-digit octal starting with 0 such as 0660 (the owner must keep read and write, as git requires; 0000 behaves like umask, as in git). The mode is recorded as core.sharedRepository (group as 1, all as 2, octal as given with execute bits folded away by git, nothing for false/umask) and applied to the git directory only, including a separate git directory and the root of a bare repository: group adds group read/write (and setgid on folders), all also adds other read (execute on folders and executable files), an octal mode is exact, and false/umask keep the usual umask behaviour. Working-tree files are not changed, template files are clamped to the requested mode, and explicit flags still win over template files and over a --config core.sharedRepository entry. On Windows the mode is accepted and recorded, but unix permissions are not applied and no ACL is changed; the summary says so. Once only; repeating it, a separate value word, an unknown mode, and combining it with --verify are refused with invalid_shared before anything is written. Verify a shared result without this flag, as usual; --verify does not check permissions (not with --verify)
-  --ref-format=<files|reftable>  Reference storage format of the merged repository, like git init --ref-format: files keeps references as plain files and packed-refs, reftable stores them in git's binary reftable tables (.git/reftable, or reftable/ at the root of a bare repository or in a separate git directory). The value only takes the equals form --ref-format=<files|reftable>, once only; a separate value word would be ambiguous with a repository argument. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --template, --description, --config, --remote, --tag), and the explicit flag wins over template files and --config entries (extensions.* config keys are refused as usual). Reftable needs a recent enough git: when the git on this machine cannot create the requested format, the merge fails with ref_format_failed and the half-made output is cleaned up instead of silently falling back to files, and older git tools may not be able to read a reftable result at all. Repeating it, the bare or separate-word form, any other value (including empty or different capitalization), and combining it with --verify are refused with invalid_ref_format before anything is written. JSON reports always carry ref_format as files, reftable, or unknown: the planned output format in a dry run, the format read back from the merged repository after a merge and in --verify, and each source's own ref_format (unknown for remote sources that cannot be checked locally); a local source or verified output whose extensions.refstorage value is empty, duplicated, or unrecognized is refused with invalid_ref_storage before anything is written, never silently treated as files. Verify a reftable result without this flag, as usual (not with --verify)
+  --ref-format=<files|reftable>  Reference storage format of the merged repository, like git init --ref-format: files keeps references as plain files and packed-refs, reftable stores them in git's binary reftable tables (.git/reftable, or reftable/ at the root of a bare repository or in a separate git directory). The value only takes the equals form --ref-format=<files|reftable>, once only; a separate value word would be ambiguous with a repository argument. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --template, --description, --config, --remote, --tag), and the explicit flag wins over template files and --config entries (extensions.* config keys are refused as usual). Reftable needs a recent enough git: when the git on this machine cannot create the requested format, the merge fails with ref_format_failed and the half-made output is cleaned up instead of silently falling back to files, and older git tools may not be able to read a reftable result at all. Repeating it, the bare or separate-word form, any other value (including empty or different capitalization), and combining it with --verify are refused with invalid_ref_format before anything is written. JSON reports always carry ref_format as files, reftable, or unknown: the planned output format in a dry run, the format read back from the merged repository after a merge and in --verify, and each source's own ref_format (unknown for remote sources that cannot be checked locally); a local source or verified output whose extensions.refstorage value is empty, duplicated, or unrecognized is refused with invalid_ref_storage before anything is written, never silently treated as files. A reftable source is read through the local git like any other source and may be mixed with files sources; the merged output keeps the local git default format unless this flag is given. With a git older than 2.45, which cannot read reftable at all, a reftable source (or a reftable repository given to --verify) is refused with ref_format_unsupported in merge, --dry-run, and --verify, in text and JSON, before anything is written; update Git and run again. Verify a reftable result without this flag, as usual (not with --verify)
   --note <text>          Git note attached to the merge commit, repeatable, also --note=<text>; every --note is one line and becomes its own paragraph, in flag order, in a single git note on the merge commit at refs/notes/commits, readable with git notes show in the merged repository, attached after the merge commit and before any tag, without changing the merge commit, its message, or its trailers. Exact duplicate notes collapse to one paragraph, first occurrence kept, and the limits count after that collapse: at most 16 notes, each at most 2000 characters and 8000 characters in total; empty or whitespace-only notes, control characters (including newline and tab, so one --note is always one line), and a note starting with Hiji-Source: are refused. Text starting with a dash uses the --note=<text> form. The note commit follows the merge commit committer identity and date, like --tag. Every companion flag still works (--bare, --separate-git-dir, --no-checkout, --shared, --ref-format, --template), because the notes ref lives in the resulting git directory. A branch push does not carry the notes ref along: push refs/notes/commits separately when publishing. Refused notes and combining --note with --verify fail with invalid_note before anything is checked or written, and a git notes failure mid-merge fails with note_failed and cleans the half-made output (and separate git directory) up. Verify a result with notes without this flag, as usual; --verify does not check or require notes (not with --verify)
   --reflog-message <text>  Reflog message for the merge commit entry on the output branch and HEAD in the merged repository, the manual-git equivalent of setting GIT_REFLOG_ACTION for the merge; also --reflog-message=<text>, once only. One line, at most 1024 characters after trimming, must not be empty or whitespace only, and no control characters (including newline, carriage return, and tab); leading and trailing whitespace is trimmed and the trimmed text is what is stored and shown. Text starting with a dash uses the --reflog-message=<text> form. Read it back with git reflog show --format=%gs in the merged repository. The explicit flag wins over a GIT_REFLOG_ACTION already set in the environment, and only the merge commit reflog entry gets this message: tag and notes reflogs do not. With --bare the branch and HEAD reflog entries are still created with this message (without the flag a bare result keeps git's default of no reflogs), with --separate-git-dir the reflog lives in the separate git directory, and --tag and --note still work. --dry-run shows the planned message and writes nothing. Without the flag behaviour is exactly as before, except merge and dry-run JSON gain a reflog_message:null field. Repeating it, an empty or over-long or control-character text, a dash-leading text in the separate-word form, and combining it with --verify are refused with invalid_reflog_message before anything is written: hiji --reflog-message \"merge for release\", hiji --reflog-message=-penting, hiji --dry-run --reflog-message \"merge for release\" are all fine. --verify does not check the reflog (not with --verify)\n
   --depth <n>            Limit how much history is fetched from remote sources, like git clone --depth: also --depth=<n>, once only, a positive whole number from 1 to 2147483647, so --depth 50 fetches the newest 50 levels of history from each remote source head. Only remote sources are limited: a local source is fetched in full, is not cut, and is not turned shallow, and hiji warns on stderr that --depth does not apply to it. The result of a depth-limited remote fetch is shallow and is NOT a complete history: older commits that were not fetched are simply not in the merged repository, and no size or percentage saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Depth: <n> trailer, and --verify then reports the result honestly as shallow (dangkal) instead of claiming complete history; a shallow output without that trailer still fails verification as before. If a remote or protocol cannot serve a shallow fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a depth:null field; with it, merge and dry-run JSON carry the positive integer. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with --verify or --unshallow are refused with invalid_depth before anything is written: hiji --depth 50, hiji --depth=50, and hiji --dry-run --depth 50 are all fine. Hiji has no --unshallow flag: deepen a shallow source in the source repository first (git fetch --unshallow there), then merge without --depth for full history. Verify a depth result without this flag, as usual (not with --verify)\n
@@ -3577,8 +3577,172 @@ fn ref_format_repo(path: &Path) -> RefFormatRepo {
                 Err(sebab) => RefFormatRepo::Ambigu(sebab),
             }
         }
-        _ => RefFormatRepo::TidakTerbaca,
+        // Git menolak membuka repo ini sama sekali.
+        // Sebab yang menentukan di sini: repo
+        // reftable di git yang lebih tua dari 2.45
+        // ditolak git sebagai ekstensi tidak dikenal,
+        // jadi `git config` pun gagal dan formatnya
+        // tidak terbaca lewat git. Cadangannya
+        // membaca extensions.refstorage langsung dari
+        // berkas config git-dir repo itu (bukan dari
+        // .git/refs), hanya untuk memvonis format
+        // atau keambiguan; repo yang bukan repo dan
+        // config rusak tanpa kunci itu tetap
+        // TidakTerbaca dan diserahkan ke pemeriksaan
+        // lain seperti sebelumnya.
+        _ => ref_format_dari_berkas_config(path),
     }
+}
+
+/// Git-dir repo di path ini atau leluhurnya, meniru
+/// penemuan repo git seperlunya buat cadangan baca
+/// config: `.git` folder, `.git` berkas berisi
+/// `gitdir: <path>` (worktree/submodule), atau path
+/// itu sendiri repo bare (config + HEAD di akar).
+/// None bila tidak ketemu; tidak pernah menebak.
+fn git_dir_dari(path: &Path) -> Option<PathBuf> {
+    let mut kini = Some(path);
+    while let Some(dir) = kini {
+        let titik_git = dir.join(".git");
+        if titik_git.is_dir() {
+            return Some(titik_git);
+        }
+        if titik_git.is_file() {
+            let isi = fs::read_to_string(&titik_git).ok()?;
+            let tujuan = isi.trim().strip_prefix("gitdir:")?.trim();
+            if tujuan.is_empty() {
+                return None;
+            }
+            let tujuan = Path::new(tujuan);
+            return Some(if tujuan.is_absolute() {
+                tujuan.to_path_buf()
+            } else {
+                dir.join(tujuan)
+            });
+        }
+        kini = dir.parent();
+    }
+    if path.join("config").is_file() && path.join("HEAD").is_file() {
+        return Some(path.to_path_buf());
+    }
+    None
+}
+
+/// Nilai extensions.refstorage dari teks config git,
+/// urutan kemunculan dipertahankan. Parser sengaja
+/// sempit: hanya bagian [extensions] tanpa
+/// sub-bagian, kunci refstorage (keduanya tidak peka
+/// huruf seperti git), nilai sesudah `=` dipangkas
+/// spasi dan komentar ;/# di luar kutip, kutip
+/// ganda sederhana dibuka. Kunci tanpa `=` bernilai
+/// "true" seperti git. Bentuk yang lebih rumit
+/// (escape, sambungan baris) terbaca apa adanya dan
+/// akan divonis ambigu oleh klasifikasi, tidak
+/// pernah ditebak jadi files/reftable.
+fn nilai_refstorage_dari_config(teks: &str) -> Vec<String> {
+    let mut nilai = Vec::new();
+    let mut di_extensions = false;
+    for baris in teks.lines() {
+        let baris = baris.trim();
+        if baris.is_empty() || baris.starts_with(';') || baris.starts_with('#') {
+            continue;
+        }
+        if baris.starts_with('[') {
+            let dalam = baris
+                .trim_start_matches('[')
+                .split(']')
+                .next()
+                .unwrap_or("")
+                .trim();
+            di_extensions = dalam.eq_ignore_ascii_case("extensions");
+            continue;
+        }
+        if !di_extensions {
+            continue;
+        }
+        let (kunci, sisa) = match baris.split_once('=') {
+            Some((k, v)) => (k.trim(), Some(v)),
+            None => (baris, None),
+        };
+        if !kunci.eq_ignore_ascii_case("refstorage") {
+            continue;
+        }
+        let Some(sisa) = sisa else {
+            nilai.push("true".to_string());
+            continue;
+        };
+        // Buang komentar di luar kutip, lalu buka
+        // kutip ganda pembungkus sederhana.
+        let mut bersih = String::new();
+        let mut dalam_kutip = false;
+        for c in sisa.chars() {
+            match c {
+                '"' => dalam_kutip = !dalam_kutip,
+                ';' | '#' if !dalam_kutip => break,
+                _ => bersih.push(c),
+            }
+        }
+        nilai.push(bersih.trim().to_string());
+    }
+    nilai
+}
+
+/// Cadangan baca format ref dari berkas config
+/// git-dir, hanya dipakai saat git setempat menolak
+/// membuka repo itu (lihat ref_format_repo). Kunci
+/// tidak ada di sini bukan bukti files — git gagal
+/// karena sebab lain — jadi tetap TidakTerbaca.
+fn ref_format_dari_berkas_config(path: &Path) -> RefFormatRepo {
+    let Some(git_dir) = git_dir_dari(path) else {
+        return RefFormatRepo::TidakTerbaca;
+    };
+    let Ok(teks) = fs::read_to_string(git_dir.join("config")) else {
+        return RefFormatRepo::TidakTerbaca;
+    };
+    let nilai = nilai_refstorage_dari_config(&teks);
+    if nilai.is_empty() {
+        return RefFormatRepo::TidakTerbaca;
+    }
+    match klasifikasi_refstorage(&nilai) {
+        Ok(format) => RefFormatRepo::Pasti(format),
+        Err(sebab) => RefFormatRepo::Ambigu(sebab),
+    }
+}
+
+/// Pasangan (mayor, minor) dari keluaran
+/// `git --version`, None bila bentuknya tidak
+/// masuk akal (pola sama dengan versi_git_sah).
+fn versi_git_mayor_minor(teks: &str) -> Option<(u32, u32)> {
+    let sisa = teks.trim().strip_prefix("git version ")?;
+    let token = sisa.split_whitespace().next()?;
+    let mut bagian = token.split('.');
+    let mayor: u32 = bagian.next()?.parse().ok()?;
+    let minor: u32 = bagian.next()?.parse().ok()?;
+    Some((mayor, minor))
+}
+
+/// Reftable sebagai format penyimpanan ref masuk
+/// git 2.45; git lebih tua menolak repo reftable
+/// sebagai ekstensi tidak dikenal dan tidak bisa
+/// membacanya sama sekali.
+fn versi_git_mendukung_reftable(teks: &str) -> Option<bool> {
+    versi_git_mayor_minor(teks).map(|versi| versi >= (2, 45))
+}
+
+/// Apakah git setempat bisa membaca repo reftable:
+/// Some(true/false) dari `git --version`, None bila
+/// git tidak bisa dijalankan atau versinya tidak
+/// terbaca — vonis itu milik preflight
+/// git_unavailable, bukan penolakan format.
+fn git_setempat_mendukung_reftable() -> Option<bool> {
+    if preflight_git().is_err() {
+        return None;
+    }
+    let out = Command::new("git").arg("--version").output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    versi_git_mendukung_reftable(&String::from_utf8_lossy(&out.stdout))
 }
 
 /// ref_format satu sumber buat JSON: sumber lokal
@@ -14164,36 +14328,71 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
     // unknown di JSON, bukan ditolak; sumber lokal
     // yang bukan repo diserahkan ke pemeriksaan
     // sumber yang sudah ada. Sumber reftable yang sah
-    // tetap digabung lewat perintah git seperti biasa
+    // digabung lewat perintah git seperti biasa
     // (fetch plumbing), tidak pernah dibaca dari
-    // .git/refs langsung; git yang tidak mendukung
-    // reftable gagal jujur di jalur git itu.
+    // .git/refs langsung, dan campuran sumber files
+    // + reftable diterima; hasil memakai format
+    // bawaan git setempat kecuali --ref-format
+    // disebut. Repo reftable hanya bisa dibaca lewat
+    // git setempat, jadi git lebih tua dari 2.45
+    // ditolak berkode ref_format_unsupported di sini
+    // untuk gabung, dry-run, dan verify (teks dan
+    // JSON sama), sebelum apa pun ditulis, bukan
+    // gagal generik di tengah fetch.
+    let git_bisa_reftable = git_setempat_mendukung_reftable();
     for (i, src) in args.sources.iter().enumerate() {
         let repo = normalkan_repo(&src.repo);
         if Path::new(&repo).is_dir() {
-            if let RefFormatRepo::Ambigu(sebab) = ref_format_repo(Path::new(&repo)) {
-                return Err(gagal_awal(
-                    &args,
-                    "invalid_ref_storage",
-                    format!(
-                        "waduh, repo {} '{}' {sebab}: perbaiki extensions.refstorage di config repo itu jadi files atau reftable, hiji tidak menebak format ref-nya dan tidak ada yang ditulis",
-                        i + 1,
-                        src.repo
-                    ),
-                ));
+            match ref_format_repo(Path::new(&repo)) {
+                RefFormatRepo::Ambigu(sebab) => {
+                    return Err(gagal_awal(
+                        &args,
+                        "invalid_ref_storage",
+                        format!(
+                            "waduh, repo {} '{}' {sebab}: perbaiki extensions.refstorage di config repo itu jadi files atau reftable, hiji tidak menebak format ref-nya dan tidak ada yang ditulis",
+                            i + 1,
+                            src.repo
+                        ),
+                    ));
+                }
+                RefFormatRepo::Pasti("reftable") if git_bisa_reftable == Some(false) => {
+                    return Err(gagal_awal(
+                        &args,
+                        "ref_format_unsupported",
+                        format!(
+                            "waduh, repo {} '{}' memakai format ref reftable, tapi git di mesin ini lebih tua dari 2.45 dan tidak bisa membacanya: hiji membaca repo sumber lewat git setempat, jadi perbarui Git ke 2.45 atau lebih baru lalu coba lagi; tidak ada yang ditulis",
+                            i + 1,
+                            src.repo
+                        ),
+                    ));
+                }
+                _ => {}
             }
         }
     }
     if args.verify && args.bundle.is_none() && args.output_abs.is_dir() {
-        if let RefFormatRepo::Ambigu(sebab) = ref_format_repo(&args.output_abs) {
-            return Err(gagal_awal(
-                &args,
-                "invalid_ref_storage",
-                format!(
-                    "waduh, output {} {sebab}: perbaiki extensions.refstorage di config repo itu jadi files atau reftable, hiji tidak menebak format ref-nya dan tidak ada yang ditulis",
-                    args.output.display()
-                ),
-            ));
+        match ref_format_repo(&args.output_abs) {
+            RefFormatRepo::Ambigu(sebab) => {
+                return Err(gagal_awal(
+                    &args,
+                    "invalid_ref_storage",
+                    format!(
+                        "waduh, output {} {sebab}: perbaiki extensions.refstorage di config repo itu jadi files atau reftable, hiji tidak menebak format ref-nya dan tidak ada yang ditulis",
+                        args.output.display()
+                    ),
+                ));
+            }
+            RefFormatRepo::Pasti("reftable") if git_bisa_reftable == Some(false) => {
+                return Err(gagal_awal(
+                    &args,
+                    "ref_format_unsupported",
+                    format!(
+                        "waduh, output {} memakai format ref reftable, tapi git di mesin ini lebih tua dari 2.45 dan tidak bisa membacanya: hiji membaca repo lewat git setempat, jadi perbarui Git ke 2.45 atau lebih baru lalu coba lagi; tidak ada yang ditulis",
+                        args.output.display()
+                    ),
+                ));
+            }
+            _ => {}
         }
     }
 
@@ -15426,7 +15625,7 @@ mod tests {
         submodules_json, urai_symlink, symlinks_json, sha256_hex,
         klasifikasi_target_symlink, pindai_symlink, terapkan_symlink,
         lfs_json, terapkan_lfs, terapkan_submodule, PointerLfs,
-        versi_git_sah,
+        versi_git_sah, versi_git_mendukung_reftable, nilai_refstorage_dari_config,
         usage, skrip_completion, FLAG_RESIMI,
         halaman_man, escape_roff, sintaks_flag_man, CONTOH_MAN, TANGGAL_MAN,
         validasi_archive_prefix, format_archive, label_archive, urai_numstat_stat,
@@ -17381,6 +17580,39 @@ mod tests {
         ] {
             assert!(klasifikasi_refstorage(&buruk).is_err(), "{buruk:?}");
         }
+    }
+    #[test]
+    fn reftable_versi_dan_config_cadangan() {
+        // Gerbang versi: reftable masuk git 2.45.
+        for (teks, harap) in [
+            ("git version 2.43.0", Some(false)),
+            ("git version 2.44.1", Some(false)),
+            ("git version 2.45.0", Some(true)),
+            ("git version 2.50.1", Some(true)),
+            ("git version 3.0.0", Some(true)),
+            ("git version 2.47.1.windows.2", Some(true)),
+            ("git version 2.39.3 (Apple Git-146)", Some(false)),
+            ("sampah", None),
+            ("git version banana", None),
+        ] {
+            assert_eq!(versi_git_mendukung_reftable(teks), harap, "{teks}");
+        }
+        // Cadangan baca config: hanya [extensions]
+        // refstorage, urutan dan duplikat dipertahankan
+        // buat klasifikasi, bagian lain diabaikan.
+        let config = "[core]\n\trepositoryformatversion = 1\n[extensions]\n\trefstorage = reftable\n[remote \"x\"]\n\trefstorage = files\n";
+        assert_eq!(nilai_refstorage_dari_config(config), vec!["reftable"]);
+        let config = "[Extensions]\n RefStorage = \"files\" ; komentar\n[extensions]\nrefstorage=reftable # lain\n";
+        assert_eq!(
+            nilai_refstorage_dari_config(config),
+            vec!["files", "reftable"]
+        );
+        assert_eq!(
+            nilai_refstorage_dari_config("[extensions]\nrefstorage\n"),
+            vec!["true"]
+        );
+        assert!(nilai_refstorage_dari_config("[core]\nbare = true\n").is_empty());
+        assert!(nilai_refstorage_dari_config("").is_empty());
     }
     #[test]
     fn completion_memuat_semua_flag_help_dan_tabel() {

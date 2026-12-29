@@ -1,0 +1,50 @@
+name: Reftable source
+
+# Proves examples/ci-reftable.sh on runners whose git can
+# create a reftable repository (git 2.45 or newer). The
+# Windows runner is required to prove it: HIJI_REFTABLE_REQUIRED
+# makes the example fail instead of skipping there. The other
+# runners run the same example and report a clear skip while
+# their git is older, so a runner image gaining a newer git
+# starts proving it without a workflow change.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci-reftable:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            required: "1"
+          - os: macos-latest
+            required: "0"
+          - os: ubuntu-latest
+            required: "0"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build hiji
+        shell: bash
+        run: cargo build --release
+      - name: Merge a reftable source
+        shell: bash
+        env:
+          HIJI_REFTABLE_REQUIRED: ${{ matrix.required }}
+          HIJI_WORK_DIR: ${{ runner.temp }}/hiji-ci-reftable
+        run: |
+          git --version
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            export HIJI_BIN="$PWD/target/release/hiji.exe"
+          else
+            export HIJI_BIN="$PWD/target/release/hiji"
+          fi
+          ./examples/ci-reftable.sh
