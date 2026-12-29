@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.10](https://img.shields.io/badge/version-0.55.10-blueviolet)
+![Version: 0.55.11](https://img.shields.io/badge/version-0.55.11-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1769,6 +1769,90 @@ the bundle contents are consistent; it does not prove who
 made the bundle, because the trailers are claims inside the
 commit.
 
+## Write a .tar archive of the merged tree
+
+Pass `--archive <file.tar>` to also write a plain `.tar`
+archive of the merged file tree after the merge commit is
+created, for sharing the final files without the `.git`
+folder. The equals form works too, and the flag may be
+given once only:
+
+```bash
+hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b
+```
+
+That command merges the repositories into `hasil-gabungan`,
+then archives the file tree of the merge commit for sharing
+without the `.git` folder. The archive holds no commit
+history and is not encrypted, so anyone who receives the
+file can read its contents. Unlike `--bundle`, which carries
+the Git objects and the merged history for cloning or
+checking with `--verify`, an archive is only a snapshot of
+the final file tree and proves nothing about the history or
+where the source repositories came from.
+
+Only a file name ending in `.tar` exactly, in lower case,
+with something before that ending, is accepted. `.tar.gz`,
+`.tgz`, `.zip`, any other ending, no ending, `.TAR`, a
+trailing dot after `.tar`, and a file named exactly `.tar`
+are refused with `invalid_archive` before anything is
+written; there is no format flag. The archive is made with
+`git archive` from the merge commit itself, so extracting it
+gives the merged tree as of that commit, with entries under
+a folder prefix by default: the output folder name plus
+`/`, so `hasil-gabungan/repo-a/...` above. Pass
+`--archive-prefix <prefix>` to choose a different prefix
+such as `rilis/v1` (one trailing `/` is added when missing),
+or `--archive-prefix=` for no prefix at all, with entries at
+the top of the archive. An absolute prefix, a `..` or `.`
+segment, an empty segment such as `a//b`, a backslash,
+control characters, and a prefix that is `.git` or starts
+with `.git/` are refused with `invalid_archive` before
+anything is written, as are giving `--archive-prefix`
+without `--archive`, repeating either flag, a missing
+value, and combining either flag with `--verify`.
+
+The `.gitattributes` rules in the merged tree are honoured
+exactly as `git archive` honours them. A path marked
+`export-ignore` is left out of the archive even though it
+stays in the merged repository, and a file marked
+`export-subst` has its format placeholders (such as
+`$Format:%H$`) replaced with data from the merge commit, so
+an archive is not always identical to the merged tree.
+Submodule contents do not travel: a submodule entry is only
+a gitlink pointing at a commit in another repository, and
+the archive holds no files under that path. A symlink is
+stored as a link with its target string and the target is
+never followed, so whatever it points at is not included. A
+Git LFS pointer file is stored as the small pointer text
+itself, not the large file behind it.
+
+The destination must not exist yet, must not be a folder or
+symlink, its parent folder must exist, and it must not be
+inside the output folder, inside the separate git
+directory, inside a local source, or inside the
+`--template` folder, and it must not be the same file as
+the `--bundle` destination; anything else is refused with
+`invalid_archive` before anything is written. A relative
+path is resolved once from the folder hiji is started in,
+and summaries and JSON show it exactly as given. The
+archive path is not recorded in the merge commit message or
+trailers, so a local path never leaks into the history.
+
+In `--json` output the dry-run plan and the merge result
+always carry a top-level `archive` field: the path exactly
+as given, as a plain string, when `--archive` was given,
+and `null` without the flag. Verify JSON reports
+`archive:null`, because the archive is not recorded in the
+history and the flag itself is refused with `--verify`.
+`--dry-run` shows the planned path and final prefix and
+never creates the file. If writing the archive fails
+partway, the partial archive file is removed and the
+half-made output is cleaned up like other late failures,
+with failure code `archive_failed`, so the merge can simply
+be repeated. Verify a merged result without this flag, as
+usual.
+
 ## Fetch sources in parallel
 
 Pass `--jobs <n>` to fetch or copy the sources in parallel, at
@@ -1828,7 +1912,7 @@ field exactly as given, not rewritten to an absolute path.
 
 The same rule covers the file and folder arguments: relative
 paths supplied to `--message-file`, `--message-template`,
-`--template`, `--bundle`, and `--separate-git-dir` are resolved
+`--template`, `--bundle`, `--archive`, and `--separate-git-dir` are resolved
 from the current working directory where `hiji` is invoked, not
 from a source repository or the output directory, including
 when `--jobs` is greater than 1. JSON output and the human
@@ -1839,7 +1923,8 @@ reads `notes/message.txt` under the invocation folder and
 reports it as `notes/message.txt`. A symlink given to
 `--message-file` or `--message-template` is followed and the
 file is read once before anything is written; `--template`
-and the `--bundle` destination keep refusing symlinks, as
+and the `--bundle` and `--archive` destinations keep refusing
+symlinks, as
 described in their sections.
 
 ## Quiet output
@@ -2289,6 +2374,7 @@ history (see "Limit remote history depth" above).
 
 - Sources can be fetched in parallel with `--jobs <n>` (also `--jobs=<n>`, once only, 1 to 16, default 1): at most `n` sources are fetched at once into temporary staging repositories and then imported in input order, so merge-commit parents, `Hiji-Source:` trailers, folders, and message order are identical to `--jobs 1`, never completion order. Parallel fetching mainly helps with several slow remote sources; local sources may not get any faster, no time saving is promised, and temporary disk space for the staging copies is needed on top of the result. One failing source names itself in the error, cleans the half-made output up, and exits non-zero. `--dry-run` records the plan and fetches nothing; dry-run and merge JSON always carry a `jobs` integer (1 without the flag) with stdout staying one pure JSON object, and `--verbose` stays on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with `--verify` are refused with `invalid_jobs` before anything is written, and a parallel result is verified without the flag.
 
+- A plain `.tar` archive of the merged tree can be written with `--archive <file.tar>` (also `--archive=<file.tar>`, once only; only a lower-case `.tar` ending with a name before it is accepted), made with `git archive` from the merge commit itself under a folder prefix that defaults to the output folder name plus `/` and can be changed with `--archive-prefix <prefix>` or removed with `--archive-prefix=`. It is a snapshot of the final files only: no `.git`, no history, and no proof of origin, unlike `--bundle`. `export-ignore` and `export-subst` from `.gitattributes` are honoured, submodule contents, symlink targets, and Git LFS objects do not travel (only the gitlink, the link, and the pointer file), and the archive is not encrypted. Merge and dry-run JSON carry `archive` as the path exactly as given or `null`, verify JSON reports `archive:null`, `--dry-run` never creates the file, a partway failure is `archive_failed` with the partial file and half-made output cleaned up, and a repeated, missing, misplaced, or `--verify` combination is refused with `invalid_archive` before anything is written. See "Write a .tar archive of the merged tree" above.
 - An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --json`) over three repositories, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
 - Shell completion scripts for bash, zsh, and fish print to stdout with `hiji --completion <bash|zsh|fish>` (exactly, lower case; equals form too), covering every official flag including repeatable and value-taking ones with their fixed choices, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument or naming another shell is refused with `invalid_completion`. See "Shell completion" above.
 - The manual page (roff, `hiji.1`) prints to stdout with `hiji --man`, generated from the same official flag table as `--help` and the completion scripts, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument, repeating it, or giving it a value is refused with `invalid_man`. See "Manual page" above.
