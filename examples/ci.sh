@@ -9,7 +9,8 @@
 #                (also writes merged.zip, a .zip archive of
 #                the merged tree, next to the output folder;
 #                the archive ending may be .tar, .tar.gz,
-#                .tgz, or .zip)
+#                .tgz, or .zip; --stat summarizes the
+#                merged tree against the empty tree)
 #   3. verify    hiji --verify <merged> <a> <b> <c> --json
 #
 # Three sources, not two: three is the smallest example that proves
@@ -120,14 +121,14 @@ run_stage() {
 }
 
 run_stage dry-run "$WORK/dry-run.json" \
-  '.ok == true and .dry_run == true and (.sources | length) == 3 and .merge_parent_count == 3 and .signoff == null and (.failures | length) == 0' \
+  '.ok == true and .dry_run == true and (.sources | length) == 3 and .merge_parent_count == 3 and .signoff == null and .stat == null and (.failures | length) == 0' \
   "$HIJI_BIN" --output "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" --dry-run --json
 
 run_stage gabung "$WORK/gabung.json" \
-  '.ok == true and (.sources | length) == 3 and (.merge_commit | length) >= 40 and .signoff == "Signed-off-by: Hiji CI Example <ci-example@hiji.invalid>" and (.archive | endswith("merged.zip")) and (.failures | length) == 0' \
+  '.ok == true and (.sources | length) == 3 and (.merge_commit | length) >= 40 and .signoff == "Signed-off-by: Hiji CI Example <ci-example@hiji.invalid>" and (.archive | endswith("merged.zip")) and .stat.basis == "empty_tree" and .stat.total.files == 3 and .stat.total.deletions == 0 and (.stat.per_source | length) == 3 and (.failures | length) == 0' \
   "$HIJI_BIN" --output "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" \
   --signoff "Hiji CI Example <ci-example@hiji.invalid>" \
-  --archive "$WORK/merged.zip" --json
+  --archive "$WORK/merged.zip" --stat --json
 [ -f "$WORK/merged.zip" ] || fail_setup "merged.zip archive was not written"
 
 run_stage verify "$WORK/verify.json" \

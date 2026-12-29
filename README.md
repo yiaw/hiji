@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.15](https://img.shields.io/badge/version-0.55.15-blueviolet)
+![Version: 0.55.16](https://img.shields.io/badge/version-0.55.16-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1934,6 +1934,63 @@ half-made output is cleaned up like other late failures,
 with failure code `archive_failed`, so the merge can simply
 be repeated. Verify a merged result without this flag, as
 usual.
+
+## Summarize the merged tree with --stat
+
+Pass `--stat` to print a summary of the merged tree after a
+successful merge: total files, inserted and deleted lines,
+and binary files, plus the same numbers per source folder,
+in input order:
+
+```bash
+hiji repo-a repo-b merged --stat --json
+```
+
+The `--stat` numbers count the contents of the merge
+commit's tree against the empty tree, not the change
+against `repo-a` or `repo-b`; a binary file counts as one
+file with 0 lines. Because the basis is the empty tree,
+deletions are always 0 and insertions are the text lines
+present in the merged tree, and no source is favoured as
+the baseline. An empty source folder reports 0 files.
+
+The count is taken from the merge commit object itself
+with pinned git settings (`core.autocrlf=false`,
+`core.eol=lf`, `diff.algorithm=myers`,
+`diff.indentHeuristic=false`, and
+`git diff --numstat -z --no-renames --no-ext-diff
+--no-textconv`), without any external diff driver or
+textconv and ignoring system/global git config and
+attributes, so the same merged tree gives the same numbers
+on any machine.
+
+In `--json` output the merge result carries a `stat`
+object: `{"basis":"empty_tree","total":{"files":N,
+"insertions":N,"deletions":0,"binary_files":N},
+"per_source":[{"folder":name,"files":N,"insertions":N,
+"deletions":0,"binary_files":N}],"warnings":[]}`. Without
+the flag every JSON form (merge, dry-run, verify, and
+failures) carries `stat:null` instead, and behaviour is
+exactly as before. With `--dry-run` nothing is written and
+no numbers are invented: the text plan shows a planned
+stat line and the JSON carries `stat:null` with
+`dry_run:true`, because the merged tree does not exist
+yet. `--quiet` still prints the stat lines; only the rest
+of the human summary is suppressed. `--stat` combines
+freely with `--json`, `--verbose`, `--bundle`, and
+`--archive`.
+
+`--stat` is given once only and without a value;
+`--stat=<anything>`, repeating it, and combining it with
+`--verify` are refused with `invalid_stat` before anything
+is written. Verify a merged result without this flag, as
+usual: verification checks the result itself and never
+trusts a stored stat. If counting fails after the merge
+commit is already created, the merge still succeeds with
+exit 0, the commit hash is reported as usual, and `stat`
+carries `total:null` with a `stat_failed_after_merge`
+warning instead of rolling anything back, so repeating the
+merge is never needed just for the numbers.
 
 ## Fetch sources in parallel
 
