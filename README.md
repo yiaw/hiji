@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.8](https://img.shields.io/badge/version-0.55.8-blueviolet)
+![Version: 0.55.9](https://img.shields.io/badge/version-0.55.9-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -2032,6 +2032,44 @@ These examples are the common locations, not a promise for every
 platform or configuration; if completion does not appear, check
 where your shell actually loads completion scripts from.
 
+## Manual page
+
+Print the manual page (roff source, `hiji.1`) to stdout:
+
+```bash
+hiji --man
+hiji --man > hiji.1
+```
+
+The flag stands alone: combining it with any other flag or
+argument — including `--json`, `--verify`, `--dry-run`, or
+`--completion` — repeating it, or giving it a value
+(`--man=<anything>`) is refused with `invalid_man`, a non-zero
+exit code, and nothing on stdout. It needs no repository and no
+`git`, reads no config, and writes no file; the page is
+deterministic (the same bytes every run for the same version)
+and its OPTIONS list is generated from the same official flag
+table as `--help` and the completion scripts, so it cannot drift
+from them.
+
+To install it, save the page into a `man1` directory yourself.
+For example, on Linux or macOS, if `~/.local/share/man` is on
+your `MANPATH` (check with `manpath` or `echo $MANPATH`):
+
+```bash
+mkdir -p ~/.local/share/man/man1
+hiji --man > ~/.local/share/man/man1/hiji.1
+man hiji
+```
+
+Placement, directory permissions, and `MANPATH` are up to your
+system: hiji does not install the page for you, and redirecting
+over an existing `hiji.1` replaces that file. Windows has no
+built-in `man` command, so there the saved `hiji.1` is only
+useful inside an environment that provides one, such as WSL,
+Git Bash, or MSYS2; you can also read the roff source as plain
+text, or use `hiji --help` instead.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -2233,6 +2271,7 @@ history (see "Limit remote history depth" above).
 
 - An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --json`) over three repositories, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
 - Shell completion scripts for bash, zsh, and fish print to stdout with `hiji --completion <bash|zsh|fish>` (exactly, lower case; equals form too), covering every official flag including repeatable and value-taking ones with their fixed choices, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument or naming another shell is refused with `invalid_completion`. See "Shell completion" above.
+- The manual page (roff, `hiji.1`) prints to stdout with `hiji --man`, generated from the same official flag table as `--help` and the completion scripts, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument, repeating it, or giving it a value is refused with `invalid_man`. See "Manual page" above.
 
 ## If a source is a shallow clone
 

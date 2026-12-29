@@ -384,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4471,7 +4471,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4719,7 +4719,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4904,7 +4904,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5142,7 +5142,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5355,7 +5355,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5459,7 +5459,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5538,7 +5538,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5624,7 +5624,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5691,7 +5691,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5826,7 +5826,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 
 
 
@@ -5936,7 +5936,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6126,7 +6126,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6291,7 +6291,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 cd "$TMP"
 
 
@@ -7615,7 +7615,7 @@ CONTOH77="$AKAR/examples/ci.sh"
 [ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
 grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
   || gagal "README tidak menautkan examples/ci.sh"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 buat_repo ci77-a "isi CI A"
 buat_repo ci77-b "isi CI B"
 buat_repo ci77-c "isi CI C"
@@ -7778,7 +7778,7 @@ for shell78 in bash zsh fish; do
   for flag78 in --output --nama-a --nama --branch --message --message-file \
       --trailer --signoff --co-author --gpg-sign --config --remote --note \
       --bundle --quiet --verbose --color --dry-run --verify --strict \
-      --json --completion --version --help; do
+      --json --completion --man --version --help; do
     grep -qF -- "$flag78" "$TMP/comp78-$shell78.txt" \
       || gagal "completion $shell78 tidak memuat flag $flag78"
   done
@@ -7843,7 +7843,145 @@ grep -qF "hiji --completion zsh > _hiji" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion zsh"
 grep -qF "hiji --completion fish >" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion fish"
-[ "$("$BIN" --version)" = "hiji 0.55.8" ] || gagal "version bukan hiji 0.55.8"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
+cd "$TMP"
+
+# halaman manual --man (0.55.9, tim Zeus+Aegir+Ra,
+# kontrak Hephaestus/Loki/Heimdall/Thoth/Bestla/Set/
+# Nanna/Gna/Fuxi/Shu/Vor/Izanagi): mode tunggal,
+# roff hiji.1 ke stdout saja, tanpa repo/git, tidak
+# menulis berkas, deterministik, OPTIONS dari tabel
+# flag resmi yang sama dengan --help/--completion.
+mkdir -p "$TMP/man79-kerja" "$TMP/man79-nopath"
+cd "$TMP/man79-kerja"
+"$BIN" --man > "$TMP/man79.txt" 2> "$TMP/man79-err.txt" \
+  || gagal "--man exit bukan nol di folder bukan repo"
+[ -s "$TMP/man79.txt" ] || gagal "--man stdout kosong"
+[ ! -s "$TMP/man79-err.txt" ] || gagal "--man stderr tidak kosong"
+"$BIN" --man > "$TMP/man79-2.txt" 2> /dev/null \
+  || gagal "--man kedua exit bukan nol"
+cmp -s "$TMP/man79.txt" "$TMP/man79-2.txt" \
+  || gagal "--man tidak deterministik"
+TERM=dumb "$BIN" --man > "$TMP/man79-dumb.txt" 2> /dev/null \
+  || gagal "--man TERM=dumb exit bukan nol"
+cmp -s "$TMP/man79.txt" "$TMP/man79-dumb.txt" \
+  || gagal "--man TERM=dumb hasilnya beda"
+PATH="$TMP/man79-nopath" "$BIN" --man > "$TMP/man79-nogit.txt" 2> "$TMP/man79-nogit-err.txt" \
+  || gagal "--man tanpa git harusnya sukses"
+cmp -s "$TMP/man79.txt" "$TMP/man79-nogit.txt" \
+  || gagal "--man tanpa git hasilnya beda"
+[ -z "$(ls -A "$TMP/man79-kerja")" ] \
+  || gagal "--man menulis berkas di folder kerja"
+# struktur roff: .TH versi crate + tanggal tetap,
+# section wajib, murni ASCII tanpa ANSI/NUL,
+# newline akhir, tidak ada baris makro asing
+head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-29" "hiji 0.55.9" "User Commands"' \
+  || gagal "--man baris .TH salah: $(head -1 "$TMP/man79.txt")"
+for bagian79 in ".SH NAME" ".SH SYNOPSIS" ".SH DESCRIPTION" ".SH OPTIONS" \
+    ".SH EXAMPLES" ".EX" ".EE" '.SH "EXIT STATUS"' '.SH "SEE ALSO"'; do
+  grep -qxF "$bagian79" "$TMP/man79.txt" \
+    || gagal "--man tidak memuat section $bagian79"
+done
+python3 - "$TMP/man79.txt" <<'PY79' || gagal "--man struktur/escape roff tidak bersih"
+import sys
+data = open(sys.argv[1], "rb").read()
+assert data.endswith(b"\n"), "tanpa newline akhir"
+assert b"\x00" not in data and b"\x1b" not in data, "NUL/ANSI di stdout"
+data.decode("ascii")
+makro = {".TH", ".SH", ".TP", ".PP", ".br", ".EX", ".EE", ".BR"}
+for baris in data.decode("ascii").splitlines():
+    assert not baris.startswith("'"), f"baris apostrof: {baris}"
+    if baris.startswith("."):
+        assert baris.split()[0] in makro, f"makro asing: {baris}"
+PY79
+# render roff bila alatnya tersedia, kalau tidak
+# dinyatakan dilewati terang-terangan
+if command -v groff > /dev/null 2>&1; then
+  groff -man -Tascii "$TMP/man79.txt" > "$TMP/man79-render.txt" 2> "$TMP/man79-groff-err.txt" \
+    || gagal "groff -man gagal merender --man"
+  [ ! -s "$TMP/man79-groff-err.txt" ] \
+    || gagal "groff -man memberi warning: $(cat "$TMP/man79-groff-err.txt")"
+  grep -q -- "--man" "$TMP/man79-render.txt" \
+    || gagal "hasil render groff tidak memuat --man"
+elif command -v man > /dev/null 2>&1; then
+  MANPAGER=cat man -l "$TMP/man79.txt" > "$TMP/man79-render.txt" 2> "$TMP/man79-man-err.txt" \
+    || gagal "man -l gagal merender --man"
+  grep -q -- "--man" "$TMP/man79-render.txt" \
+    || gagal "hasil render man -l tidak memuat --man"
+else
+  echo "catatan: groff/man tidak tersedia, render roff dilewati"
+fi
+# semua flag --help ada di man (bentuk roff \-\-nama),
+# dan --man ada di help + ketiga completion
+"$BIN" --help > "$TMP/man79-help.txt" 2> /dev/null \
+  || gagal "--help exit bukan nol (man79)"
+grep -qF -- "--man" "$TMP/man79-help.txt" \
+  || gagal "--help tidak menyebut --man"
+python3 - "$TMP/man79-help.txt" "$TMP/man79.txt" <<'PY79' || gagal "flag --help tidak lengkap di --man"
+import re, sys
+help_teks = open(sys.argv[1]).read()
+man = open(sys.argv[2]).read()
+flags = []
+for baris in help_teks.splitlines():
+    if not baris.startswith("  -"):
+        continue
+    kepala = baris.strip().split("  ")[0]
+    for token in re.split(r"[\s/]+", kepala):
+        token = token.rstrip(",")
+        if token.startswith("--"):
+            flags.append("--" + re.split(r"[\[=]", token[2:])[0])
+assert len(flags) >= 60, f"ekstraksi flag help cuma {len(flags)}"
+assert "--man" in flags
+for flag in flags:
+    assert flag.replace("-", "\\-") in man, f"flag {flag} tidak ada di --man"
+PY79
+for shell79 in bash zsh fish; do
+  "$BIN" --completion "$shell79" > "$TMP/man79-comp-$shell79.txt" 2> /dev/null \
+    || gagal "--completion $shell79 exit bukan nol (man79)"
+  grep -qF -- "--man" "$TMP/man79-comp-$shell79.txt" \
+    || gagal "completion $shell79 tidak memuat --man"
+done
+# gabungan mode/argumen apa pun ditolak invalid_man,
+# stdout kosong, tanpa roff parsial, tanpa berkas
+for gabung79 in "--man --json" "--json --man" "--man --verify" \
+    "--man --dry-run" "--man repo-a" "--man --man" "--man=isi" \
+    "--man=" "--man --completion bash" "--man --help" \
+    "--man --tidak-kenal"; do
+  # shellcheck disable=SC2086
+  "$BIN" $gabung79 > "$TMP/man79-tolak-out.txt" 2> "$TMP/man79-tolak-err.txt" \
+    && gagal "--man gabungan '$gabung79' harusnya ditolak"
+  [ ! -s "$TMP/man79-tolak-out.txt" ] \
+    || gagal "--man gabungan '$gabung79' stdout tidak kosong"
+  grep -q "invalid_man" "$TMP/man79-tolak-err.txt" \
+    || gagal "--man gabungan '$gabung79' tidak berkode invalid_man"
+done
+[ -z "$(ls -A "$TMP/man79-kerja")" ] \
+  || gagal "--man yang ditolak tetap menulis berkas"
+# token --man sebagai nilai --message bukan mode ini
+cd "$TMP"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/man79-out" --dry-run \
+  --message --man > "$TMP/man79-pesan.txt" 2> "$TMP/man79-pesan-err.txt" \
+  || gagal "--message --man harusnya pesan biasa, bukan mode manual"
+grep -q "^\.TH HIJI" "$TMP/man79-pesan.txt" \
+  && gagal "--message --man malah mencetak halaman manual"
+[ ! -e "$TMP/man79-out" ] || gagal "dry-run pesan man tetap membuat output"
+# pipa stdout ditutup lebih awal: gagal bersih,
+# bukan panic
+python3 - "$BIN" <<'PY79' || gagal "--man pipa tertutup tidak gagal bersih"
+import os, subprocess, sys
+r, w = os.pipe()
+os.close(r)
+p = subprocess.run([sys.argv[1], "--man"], stdout=w,
+                   stderr=subprocess.PIPE, text=True)
+assert p.returncode != 0, "pipa tertutup exit nol"
+assert "panic" not in p.stderr, f"panic di stderr: {p.stderr}"
+PY79
+# README contoh pasang man page, versi naik
+grep -qF "hiji --man > hiji.1" "$AKAR/README.md" \
+  || gagal "README tidak memuat contoh hiji --man > hiji.1"
+grep -qF "hiji --man > ~/.local/share/man/man1/hiji.1" "$AKAR/README.md" \
+  || gagal "README tidak memuat contoh pasang man page"
+[ "$("$BIN" --version)" = "hiji 0.55.9" ] || gagal "version bukan hiji 0.55.9"
 cd "$TMP"
 
 
