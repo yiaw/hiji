@@ -384,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4537,7 +4537,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4785,7 +4785,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4970,7 +4970,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5208,7 +5208,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5421,7 +5421,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5525,7 +5525,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5604,7 +5604,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5690,7 +5690,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5757,7 +5757,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5892,7 +5892,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 
 
 
@@ -6002,7 +6002,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6192,7 +6192,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6357,7 +6357,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 cd "$TMP"
 
 
@@ -7681,7 +7681,7 @@ CONTOH77="$AKAR/examples/ci.sh"
 [ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
 grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
   || gagal "README tidak menautkan examples/ci.sh"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 buat_repo ci77-a "isi CI A"
 buat_repo ci77-b "isi CI B"
 buat_repo ci77-c "isi CI C"
@@ -7910,10 +7910,10 @@ grep -qF "hiji --completion zsh > _hiji" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion zsh"
 grep -qF "hiji --completion fish >" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion fish"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 cd "$TMP"
 
-# halaman manual --man (0.55.17, tim Zeus+Aegir+Ra,
+# halaman manual --man (0.56.0, tim Zeus+Aegir+Ra,
 # kontrak Hephaestus/Loki/Heimdall/Thoth/Bestla/Set/
 # Nanna/Gna/Fuxi/Shu/Vor/Izanagi): mode tunggal,
 # roff hiji.1 ke stdout saja, tanpa repo/git, tidak
@@ -7942,7 +7942,7 @@ cmp -s "$TMP/man79.txt" "$TMP/man79-nogit.txt" \
 # struktur roff: .TH versi crate + tanggal tetap,
 # section wajib, murni ASCII tanpa ANSI/NUL,
 # newline akhir, tidak ada baris makro asing
-head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-29" "hiji 0.55.17" "User Commands"' \
+head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-29" "hiji 0.56.0" "User Commands"' \
   || gagal "--man baris .TH salah: $(head -1 "$TMP/man79.txt")"
 for bagian79 in ".SH NAME" ".SH SYNOPSIS" ".SH DESCRIPTION" ".SH OPTIONS" \
     ".SH EXAMPLES" ".EX" ".EE" '.SH "EXIT STATUS"' '.SH "SEE ALSO"'; do
@@ -8048,7 +8048,7 @@ grep -qF "hiji --man > hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh hiji --man > hiji.1"
 grep -qF "hiji --man > ~/.local/share/man/man1/hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang man page"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 cd "$TMP"
 
 
@@ -8119,7 +8119,7 @@ grep -q 'invalid_message_template' "$TMP/out80j.json" \
   || gagal "template stdin tidak berkode invalid_message_template"
 grep -qF -- "--message-file - --json" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pipe stdin"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 cd "$TMP"
 
 
@@ -8366,7 +8366,7 @@ grep -qF -- '\-\-archive\-prefix' "$TMP/man81.txt" \
   || gagal "man tidak memuat --archive-prefix"
 grep -qF "hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 cd "$TMP"
 
 
@@ -8629,7 +8629,7 @@ grep -qF "not proof of source origin or authenticity" "$AKAR/README.md" \
   || gagal "README tidak menyebut arsip bukan bukti asal"
 grep -qF "gzip bytes are not promised identical" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte gzip tidak dijanjikan identik"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 cd "$TMP"
 
 
@@ -8928,7 +8928,7 @@ grep -qF "zip bytes are likewise not" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte zip tidak dijanjikan identik"
 grep -qF 'merged.zip' "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut merged.zip"
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 cd "$TMP"
 
 # 84. --archive <berkas.tgz>: alias pendek tar+gzip
@@ -9292,8 +9292,9 @@ grep -qF -- "--stat" "$AKAR/examples/ci.sh" \
 # folder urutan sumber, angka sama mode gabung), vonis teks
 # paling atas stat paling bawah, tanpa flag stat null,
 # verify gagal stat tetap tampil exit tetap gagal, pohon
-# tak terbaca stat null, gagal hitung peringatan tanpa
-# mengubah vonis, hasil lama tanpa trailer disebut
+# tak terbaca stat null, gagal hitung kegagalan berkode
+# exit 1 vonis dipertahankan (kontrak 0.56.0, rincian
+# bagian 87), hasil lama tanpa trailer disebut
 # head_unproven, pohon kosong nol sah, berulang/bernilai
 # invalid_stat, dry-run/archive/bundle ditolak kodenya,
 # paritas help/man/completion/README/contoh CI.
@@ -9394,7 +9395,8 @@ assert d["ok"] is True
 assert d["stat"]["total"]=={"files":0,"insertions":0,"deletions":0,"binary_files":0}
 assert [s["files"] for s in d["stat"]["per_source"]]==[0,0]
 PYEOF
-# gagal hitung stat: vonis lolos tetap, peringatan, tanpa angka sebagian
+# gagal hitung stat: vonis lolos tetap terbaca, tapi
+# kegagalan berkode stat_failed exit 1, tanpa angka sebagian
 mkdir -p "$TMP/bin86-stat-gagal"
 GIT_ASLI86="$(command -v git)"
 cat > "$TMP/bin86-stat-gagal/git" <<SHIM86
@@ -9407,11 +9409,14 @@ SHIM86
 chmod +x "$TMP/bin86-stat-gagal/git"
 PATH="$TMP/bin86-stat-gagal:$PATH" "$BIN" --verify "$TMP/hasil-stat" \
   "$TMP/stat-a" "$TMP/stat-b" --stat --json \
-  > "$TMP/out86hitung.json" || gagal "gagal hitung stat mengubah vonis verify"
-python3 - "$TMP/out86hitung.json" <<'PYEOF' || gagal "peringatan stat_failed salah"
+  > "$TMP/out86hitung.json"
+[ $? -eq 1 ] || gagal "gagal hitung stat verify exit bukan 1"
+python3 - "$TMP/out86hitung.json" <<'PYEOF' || gagal "kegagalan stat_failed salah"
 import json,sys
 d=json.load(open(sys.argv[1]))
-assert d["ok"] is True and d["failures"]==[]
+assert d["ok"] is False
+assert [f["code"] for f in d["failures"]]==["stat_failed"], d["failures"]
+assert d["merge_commit"], d
 assert d["stat"]["total"] is None and d["stat"]["per_source"]==[]
 assert d["stat"]["warnings"]==["stat_failed"], d["stat"]
 PYEOF
@@ -9467,7 +9472,191 @@ grep -qF "not prove which sources were used" "$AKAR/README.md" \
 grep -qF -- "--verify --stat" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak memakai --verify --stat"
 
-[ "$("$BIN" --version)" = "hiji 0.55.17" ] || gagal "version bukan hiji 0.55.17"
+
+# 87. Kontrak gagal hitung --stat eksplisit (0.56.0):
+# kegagalan berkode exit 1 di kedua mode, bukan
+# peringatan exit nol. Hasil gabungan + pendamping
+# bundle/archive dipertahankan utuh, vonis verify
+# dipertahankan, verify+stat dua-duanya gagal vonis
+# verify dulu exit verify yang menang, JSON ok:false
+# failures berkode bentuk stat total:null warnings
+# dipertahankan tanpa angka sebagian, tanpa flag dan
+# dry-run perilaku lama, --quiet kegagalan tetap di
+# stderr, pohon kosong nol sah. Pemicu shim git diff
+# --numstat gagal dari bagian 86.
+SHIM87="$TMP/bin86-stat-gagal"
+# gabung JSON: exit 1, hasil utuh, jangan ulangi gabungan
+PATH="$SHIM87:$PATH" "$BIN" "$TMP/stat-a" "$TMP/stat-b" \
+  "$TMP/hasil87" --stat --json > "$TMP/out87.json" 2> "$TMP/err87.txt"
+[ $? -eq 1 ] || gagal "gabung stat gagal exit bukan 1"
+[ ! -s "$TMP/err87.txt" ] || gagal "gabung stat gagal JSON stderr tidak kosong"
+python3 - "$TMP/out87.json" <<'PYEOF' || gagal "JSON gabung stat gagal salah"
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d["ok"] is False
+assert [f["code"] for f in d["failures"]]==["stat_failed_after_merge"], d["failures"]
+assert "jangan ulangi gabungan" in d["failures"][0]["message"]
+assert d["merge_commit"] and len(d["sources"])==2
+assert d["stat"]["basis"]=="empty_tree" and d["stat"]["tree_source"]=="merge_commit"
+assert d["stat"]["tree_commit"]==d["merge_commit"]
+assert d["stat"]["total"] is None and d["stat"]["per_source"]==[]
+assert d["stat"]["warnings"]==["stat_failed_after_merge"], d["stat"]
+PYEOF
+[ -f "$TMP/hasil87/stat-a/a.txt" ] || gagal "hasil gabung stat gagal dibersihkan"
+git -C "$TMP/hasil87" log --oneline | grep -q . \
+  || gagal "riwayat hasil87 hilang"
+# jalan ulang tanpa --stat di hasil yang sama: verify lolos
+"$BIN" --verify "$TMP/hasil87" "$TMP/stat-a" "$TMP/stat-b" --json \
+  > "$TMP/out87ulang.json" || gagal "verify hasil stat gagal tanpa --stat gagal"
+python3 - "$TMP/out87ulang.json" <<'PYEOF' || gagal "verify ulang stat bukan null"
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["stat"] is None and d["failures"]==[]
+PYEOF
+# gabung teks: vonis gabungan dulu, kegagalan stat sesudahnya, stderr
+PATH="$SHIM87:$PATH" "$BIN" "$TMP/stat-a" "$TMP/stat-b" \
+  "$TMP/hasil87teks" --stat > "$TMP/out87teks.txt" 2> "$TMP/err87teks.txt"
+[ $? -eq 1 ] || gagal "gabung teks stat gagal exit bukan 1"
+[ ! -s "$TMP/out87teks.txt" ] || gagal "gabung teks stat gagal stdout tidak kosong"
+head -1 "$TMP/err87teks.txt" | grep -q "^gabungan berhasil, repo gabungan jadi di" \
+  || gagal "vonis gabungan stat gagal bukan baris pertama"
+grep -qF "gagal [stat_failed_after_merge]" "$TMP/err87teks.txt" \
+  || gagal "teks gabung tidak menyebut stat_failed_after_merge"
+grep -qF "jangan ulangi gabungan hanya buat stat" "$TMP/err87teks.txt" \
+  || gagal "teks gabung tidak menyebut jangan ulangi"
+[ -d "$TMP/hasil87teks/.git" ] || gagal "hasil teks stat gagal dibersihkan"
+# pendamping bundle+archive tetap dipertahankan
+PATH="$SHIM87:$PATH" "$BIN" "$TMP/stat-a" "$TMP/stat-b" \
+  "$TMP/hasil87pendamping" --bundle "$TMP/hasil87.bundle" \
+  --archive "$TMP/hasil87.zip" --stat --json > "$TMP/out87pendamping.json"
+[ $? -eq 1 ] || gagal "gabung pendamping stat gagal exit bukan 1"
+[ -s "$TMP/hasil87.bundle" ] || gagal "bundle stat gagal ikut dibuang"
+[ -s "$TMP/hasil87.zip" ] || gagal "archive stat gagal ikut dibuang"
+python3 - "$TMP/out87pendamping.json" <<'PYEOF' || gagal "JSON pendamping stat gagal salah"
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d["ok"] is False
+assert [f["code"] for f in d["failures"]]==["stat_failed_after_merge"]
+assert d["bundle"].endswith("hasil87.bundle"), d["bundle"]
+assert d["archive"].endswith("hasil87.zip"), d["archive"]
+PYEOF
+"$BIN" --verify --bundle "$TMP/hasil87.bundle" --json > /dev/null \
+  || gagal "bundle hasil stat gagal tidak lolos verify bundle"
+# --quiet gabung: stdout kosong, satu baris kegagalan stderr
+PATH="$SHIM87:$PATH" "$BIN" "$TMP/stat-a" "$TMP/stat-b" \
+  "$TMP/hasil87quiet" --stat --quiet > "$TMP/out87q.txt" 2> "$TMP/err87q.txt"
+[ $? -eq 1 ] || gagal "gabung quiet stat gagal exit bukan 1"
+[ ! -s "$TMP/out87q.txt" ] || gagal "gabung quiet stat gagal stdout tidak kosong"
+[ "$(wc -l < "$TMP/err87q.txt")" -eq 1 ] \
+  || gagal "gabung quiet stat gagal stderr bukan satu baris"
+grep -qF "error[stat_failed_after_merge]" "$TMP/err87q.txt" \
+  || gagal "gabung quiet tidak menyebut kode stat"
+[ -d "$TMP/hasil87quiet/.git" ] || gagal "hasil quiet stat gagal dibersihkan"
+# verify teks lolos + stat gagal: vonis dulu, stat sesudahnya, stderr
+PATH="$SHIM87:$PATH" "$BIN" --verify "$TMP/hasil-stat" \
+  "$TMP/stat-a" "$TMP/stat-b" --stat > "$TMP/out87v.txt" 2> "$TMP/err87v.txt"
+[ $? -eq 1 ] || gagal "verify teks stat gagal exit bukan 1"
+[ ! -s "$TMP/out87v.txt" ] || gagal "verify teks stat gagal stdout tidak kosong"
+head -1 "$TMP/err87v.txt" | grep -q "^verify lolos" \
+  || gagal "vonis verify stat gagal bukan baris pertama"
+tail -1 "$TMP/err87v.txt" | grep -qF "gagal [stat_failed]" \
+  || gagal "kegagalan stat verify bukan sesudah vonis"
+# verify --quiet + stat gagal: satu baris stderr
+PATH="$SHIM87:$PATH" "$BIN" --verify "$TMP/hasil-stat" \
+  "$TMP/stat-a" "$TMP/stat-b" --stat --quiet \
+  > "$TMP/out87vq.txt" 2> "$TMP/err87vq.txt"
+[ $? -eq 1 ] || gagal "verify quiet stat gagal exit bukan 1"
+[ ! -s "$TMP/out87vq.txt" ] || gagal "verify quiet stat gagal stdout tidak kosong"
+[ "$(wc -l < "$TMP/err87vq.txt")" -eq 1 ] \
+  || gagal "verify quiet stat gagal stderr bukan satu baris"
+grep -qF "error[stat_failed]" "$TMP/err87vq.txt" \
+  || gagal "verify quiet tidak menyebut kode stat"
+grep -qF "verify lolos" "$TMP/err87vq.txt" \
+  || gagal "verify quiet tidak menyebut vonis lolos"
+# verify gagal + stat gagal: dua-duanya, verify dulu, stat terakhir
+PATH="$SHIM87:$PATH" "$BIN" --verify "$TMP/hasil-stat-rusak" \
+  "$TMP/stat-a" "$TMP/stat-b" --stat --json > "$TMP/out87dua.json"
+[ $? -eq 1 ] || gagal "verify+stat gagal exit bukan 1"
+python3 - "$TMP/out87dua.json" <<'PYEOF' || gagal "JSON verify+stat gagal salah"
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d["ok"] is False
+codes=[f["code"] for f in d["failures"]]
+assert "folder_missing" in codes, codes
+assert codes[-1]=="stat_failed" and codes.index("folder_missing")<len(codes)-1, codes
+assert d["stat"]["total"] is None and d["stat"]["per_source"]==[]
+assert d["stat"]["warnings"]==["stat_failed"], d["stat"]
+PYEOF
+PATH="$SHIM87:$PATH" "$BIN" --verify "$TMP/hasil-stat-rusak" \
+  "$TMP/stat-a" "$TMP/stat-b" --stat > "$TMP/out87dua.txt" 2>&1
+[ $? -eq 1 ] || gagal "teks verify+stat gagal exit bukan 1"
+head -1 "$TMP/out87dua.txt" | grep -q "GAGAL" \
+  || gagal "vonis gagal verify+stat bukan baris pertama"
+grep -qF "stat_failed" "$TMP/out87dua.txt" \
+  || gagal "teks verify+stat gagal tidak menyebut stat_failed"
+tail -1 "$TMP/out87dua.txt" | grep -qF "gagal [stat_failed]" \
+  || gagal "kegagalan stat verify+stat bukan paling bawah"
+# tanpa --stat fixture pemicu tidak mengubah apa pun
+PATH="$SHIM87:$PATH" "$BIN" "$TMP/stat-a" "$TMP/stat-b" \
+  "$TMP/hasil87tanpa" --json > "$TMP/out87tanpa.json" \
+  || gagal "gabung tanpa --stat fixture shim gagal"
+python3 - "$TMP/out87tanpa.json" <<'PYEOF' || gagal "gabung tanpa --stat bukan perilaku lama"
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["stat"] is None and d["failures"]==[]
+PYEOF
+PATH="$SHIM87:$PATH" "$BIN" --verify "$TMP/hasil-stat" \
+  "$TMP/stat-a" "$TMP/stat-b" --json > "$TMP/out87vtanpa.json" \
+  || gagal "verify tanpa --stat fixture shim gagal"
+python3 - "$TMP/out87vtanpa.json" <<'PYEOF' || gagal "verify tanpa --stat bukan perilaku lama"
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["stat"] is None and d["failures"]==[]
+PYEOF
+# dry-run --stat fixture pemicu: rencana saja, exit nol, stat null
+PATH="$SHIM87:$PATH" "$BIN" "$TMP/stat-a" "$TMP/stat-b" \
+  "$TMP/hasil87dry" --dry-run --stat --json > "$TMP/out87dry.json" \
+  || gagal "dry-run --stat fixture shim gagal"
+[ ! -e "$TMP/hasil87dry" ] || gagal "dry-run --stat menulis output"
+python3 - "$TMP/out87dry.json" <<'PYEOF' || gagal "dry-run --stat bukan perilaku lama"
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True and d["stat"] is None
+assert d["failures"]==[]
+PYEOF
+# pohon kosong gabung --stat: nol sah exit nol, bukan gagal
+"$BIN" "$TMP/kosong86-a" "$TMP/kosong86-b" "$TMP/hasil87kosong" \
+  --log --stat --json > "$TMP/out87kosong.json" \
+  || gagal "gabung kosong --stat gagal"
+python3 - "$TMP/out87kosong.json" <<'PYEOF' || gagal "stat pohon kosong gabung bukan nol sah"
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["failures"]==[]
+assert d["stat"]["total"]=={"files":0,"insertions":0,"deletions":0,"binary_files":0}
+assert d["stat"]["warnings"]==[]
+PYEOF
+# paritas permukaan kontrak baru
+"$BIN" --help > "$TMP/help87.txt" || gagal "help87 gagal"
+grep -qF "stat_failed_after_merge" "$TMP/help87.txt" \
+  || gagal "help tidak menyebut stat_failed_after_merge"
+grep -qF "exits 1" "$TMP/help87.txt" \
+  || gagal "help tidak menyebut exit 1 stat gagal"
+"$BIN" --man > "$TMP/man87.txt" || gagal "man87 gagal"
+grep -qF "stat_failed_after_merge" "$TMP/man87.txt" \
+  || gagal "man tidak menyebut stat_failed_after_merge"
+# zsh/fish memuat keterangan flag, bash cuma nama flag
+for shell in zsh fish; do
+  "$BIN" --completion $shell > "$TMP/completion87.$shell" \
+    || gagal "completion $shell87 gagal"
+  grep -qF "stat_failed" "$TMP/completion87.$shell" \
+    || gagal "completion $shell tidak menyebut stat_failed"
+done
+grep -qF "stat_failed_after_merge" "$AKAR/README.md" \
+  || gagal "README tidak menyebut stat_failed_after_merge"
+grep -qF "stat_failed_after_merge" "$AKAR/examples/ci.sh" \
+  || gagal "contoh CI tidak menyebut stat_failed_after_merge"
+
+[ "$("$BIN" --version)" = "hiji 0.56.0" ] || gagal "version bukan hiji 0.56.0"
 cd "$TMP"
 
 

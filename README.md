@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.17](https://img.shields.io/badge/version-0.55.17-blueviolet)
+![Version: 0.56.0](https://img.shields.io/badge/version-0.56.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -2008,11 +2008,12 @@ JSON form (merge, dry-run, verify, and failures) carries
 With `--dry-run` nothing is written and no numbers are
 invented: the text plan shows a planned stat line and the
 JSON carries `stat:null` with `dry_run:true`, because the
-merged tree does not exist yet. `--quiet` still prints the
-stat lines; only the rest of the human summary is
-suppressed. `--stat` combines freely with `--json` and
-`--verbose`, and with `--bundle` and `--archive` in merge
-mode.
+merged tree does not exist yet, and no counting failure can
+arise there. `--quiet` still prints the stat lines; only
+the rest of the human summary is suppressed, and a counting
+failure still reaches stderr (see below). `--stat`
+combines freely with `--json` and `--verbose`, and with
+`--bundle` and `--archive` in merge mode.
 
 If verify fails but the tree can still be read — a missing
 folder, unreachable history, a failed `git fsck` — the
@@ -2020,14 +2021,32 @@ summary is still shown in text and JSON, and the exit code
 stays the verify failure; a good summary never covers a
 failed verdict. When no tree can be read at all (missing
 output, not a repository, no commits), `stat` stays `null`
-rather than a fake zero. If counting itself fails, the
-verdict does not change: `stat` carries `total:null` with
-a `stat_failed` warning in verify mode
-(`stat_failed_after_merge` after a merge, where the merge
-still succeeds with exit 0 and the commit hash is reported
-as usual), and no partial numbers are presented as the
-tree size, so repeating the merge or the verify is never
-needed just for the numbers.
+rather than a fake zero.
+
+If counting itself fails, the summary that was explicitly
+requested has failed, so the command exits 1 even when the
+merge or the verify itself succeeded. This is a behaviour
+change in 0.56.0: a counting failure used to be a warning
+with exit 0, which let CI pass without the numbers it had
+asked for. Now JSON reports `ok:false` with a `failures`
+entry coded `stat_failed` in verify mode
+(`stat_failed_after_merge` after a merge), while the `stat`
+object keeps its shape with `total:null`, an empty
+`per_source`, and that code in `warnings`; no partial
+numbers are presented as the tree size. The merged result
+is left exactly as committed — companions written with
+`--bundle` and `--archive` are kept too — and the merge
+commit hash is reported as usual, so repeating the merge
+is never needed just for the numbers; use the failure code
+to tell a counting failure apart from a merge or verify
+failure. Text prints the merge or verify verdict first and
+the stat failure after it, on stderr, and `--quiet` still
+shows that failure on stderr. When verify itself also
+fails, both failures are reported, the verify failure
+first, and the exit code stays the verify failure. Without
+`--stat`, and in `--dry-run`, nothing changes: `stat` is
+`null` and no counting failure can arise. An empty merged
+tree still reports a valid zero summary, not a failure.
 
 `--stat` is given once only and without a value;
 `--stat=<anything>` and repeating it are refused with
@@ -2497,7 +2516,9 @@ commit whose tree was counted), and text prints the
 verdict first, the evidence, then the summary. Without
 `--stat`, verify JSON carries `stat:null` as before. A
 failed verify still shows the summary when the tree can be
-read and keeps its failure exit code; see "Summarize the
+read and keeps its failure exit code, and a counting
+failure on its own exits 1 with code `stat_failed` while
+the verdict is kept; see "Summarize the
 merged tree with --stat" above for the full contract,
 including why the numbers alone prove neither origin nor
 completeness.
@@ -2579,7 +2600,7 @@ history (see "Limit remote history depth" above).
 - Sources can be fetched in parallel with `--jobs <n>` (also `--jobs=<n>`, once only, 1 to 16, default 1): at most `n` sources are fetched at once into temporary staging repositories and then imported in input order, so merge-commit parents, `Hiji-Source:` trailers, folders, and message order are identical to `--jobs 1`, never completion order. Parallel fetching mainly helps with several slow remote sources; local sources may not get any faster, no time saving is promised, and temporary disk space for the staging copies is needed on top of the result. One failing source names itself in the error, cleans the half-made output up, and exits non-zero. `--dry-run` records the plan and fetches nothing; dry-run and merge JSON always carry a `jobs` integer (1 without the flag) with stdout staying one pure JSON object, and `--verbose` stays on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with `--verify` are refused with `invalid_jobs` before anything is written, and a parallel result is verified without the flag.
 
 - A `.tar`, gzip-compressed `.tar.gz`, `.tgz` (the same gzip-compressed tar under a shorter alias, not a different format), or `.zip` archive of the merged tree can be written with `--archive <file.tar>`, `--archive <file.tar.gz>`, `--archive <file.tgz>`, or `--archive <file.zip>` (also the equals form, once only; only a lower-case `.tar`, `.tar.gz`, `.tgz`, or `.zip` ending with a name before it is accepted, and the ending picks the format with no format flag), made with `git archive` from the merge commit itself under a folder prefix that defaults to the output folder name plus `/` and can be changed with `--archive-prefix <prefix>` or removed with `--archive-prefix=`. It is a snapshot of the final files only: no `.git`, no history, and no proof of origin or authenticity, unlike `--bundle`. `export-ignore` and `export-subst` from `.gitattributes` are honoured, submodule contents, symlink targets, and Git LFS objects do not travel (only the gitlink, the link, and the pointer file; a symlink in a `.zip` opened on Windows is not guaranteed to be recreated as a symlink), and the archive is not encrypted. The gzip, tgz, and zip bytes are not promised identical between runs, an empty tree still produces a valid archive, and a git without `tar.gz`, `tgz`, or `zip` archive support fails with `archive_format_unsupported` instead of silently writing another format. Merge and dry-run JSON carry `archive` as the path exactly as given or `null` with no format field, verify JSON reports `archive:null`, `--dry-run` never creates the file, a partway failure is `archive_failed` with the partial file and half-made output cleaned up, and a repeated, missing, misplaced, or `--verify` combination is refused with `invalid_archive` before anything is written. See "Write a .tar, .tar.gz, .tgz, or .zip archive of the merged tree" above.
-- The merged tree can be summarized with `--stat` (once only, no value) after a merge or in the same run as `--verify` (`hiji --verify --stat --json merged repo-a repo-b`, one CI step for proof plus size): total and per-source-folder files, insertions, deletions, and binary files counted from the merge commit's tree against the empty tree (`basis: empty_tree`, never against one source, so deletions are 0), in text below the verdict or as the same top-level `stat` JSON object in both modes, naming `tree_commit` and `tree_source` (`merge_commit`, `verified_merge`, `head_unproven`, or `trailer_unproven`); without the flag JSON carries `stat:null`, a failed verify still shows the summary when the tree can be read and keeps its failure exit code, counting failure is a `stat_failed`/`stat_failed_after_merge` warning with `total:null` that never changes the verdict, and repeating it or giving it a value is refused with `invalid_stat`, `--verify --stat --dry-run` with `invalid_verify_dry_run`, `--verify --stat --archive` with `invalid_archive`, and `--verify --bundle --stat` with `invalid_bundle`. The numbers describe the whole resulting tree and by themselves prove neither origin nor completeness. See "Summarize the merged tree with --stat" above.
+- The merged tree can be summarized with `--stat` (once only, no value) after a merge or in the same run as `--verify` (`hiji --verify --stat --json merged repo-a repo-b`, one CI step for proof plus size): total and per-source-folder files, insertions, deletions, and binary files counted from the merge commit's tree against the empty tree (`basis: empty_tree`, never against one source, so deletions are 0), in text below the verdict or as the same top-level `stat` JSON object in both modes, naming `tree_commit` and `tree_source` (`merge_commit`, `verified_merge`, `head_unproven`, or `trailer_unproven`); without the flag JSON carries `stat:null`, a failed verify still shows the summary when the tree can be read and keeps its failure exit code, a counting failure exits 1 with a `stat_failed`/`stat_failed_after_merge` failure entry and `total:null` in the stat object while the merged result, any bundle/archive companions, and the verify verdict are kept (both failures reported, verify first, when verify also fails), and repeating it or giving it a value is refused with `invalid_stat`, `--verify --stat --dry-run` with `invalid_verify_dry_run`, `--verify --stat --archive` with `invalid_archive`, and `--verify --bundle --stat` with `invalid_bundle`. The numbers describe the whole resulting tree and by themselves prove neither origin nor completeness. See "Summarize the merged tree with --stat" above.
 - An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --stat --json`) over three repositories, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
 - Shell completion scripts for bash, zsh, and fish print to stdout with `hiji --completion <bash|zsh|fish>` (exactly, lower case; equals form too), covering every official flag including repeatable and value-taking ones with their fixed choices, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument or naming another shell is refused with `invalid_completion`. See "Shell completion" above.
 - The manual page (roff, `hiji.1`) prints to stdout with `hiji --man`, generated from the same official flag table as `--help` and the completion scripts, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument, repeating it, or giving it a value is refused with `invalid_man`. See "Manual page" above.

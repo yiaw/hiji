@@ -37,6 +37,11 @@
 # The script stops at the first failing stage, exits non-zero, and
 # names the stage (dry-run, gabung, or verify) on stderr together
 # with that stage's JSON, including its failures list verbatim.
+# That includes a failed --stat count: the summary is requested
+# explicitly, so hiji exits 1 with stat_failed_after_merge (merge
+# stage) or stat_failed (verify stage) and ok:false, even though
+# the merged result itself is kept; this script treats it as the
+# stage failure it is instead of passing without the numbers.
 # Nothing is written outside HIJI_WORK_DIR.
 set -u
 

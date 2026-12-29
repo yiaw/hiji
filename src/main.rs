@@ -846,8 +846,14 @@ struct Args {
     /// sebelum gabungan jadi). --verify
     /// menerimanya (run 29 Des 19.01): stat
     /// dihitung dari pohon commit yang
-    /// diverifikasi, vonis verify tetap
-    /// penentu exit code. Tanpa flag
+    /// diverifikasi. Gagal hitung yang diminta
+    /// eksplisit = kegagalan berkode exit 1 di
+    /// kedua mode (run 29 Des 20.01, kratos):
+    /// stat_failed di verify,
+    /// stat_failed_after_merge sesudah gabung,
+    /// hasil dan vonis dipertahankan; verify
+    /// yang juga gagal tetap utama dan exit
+    /// code-nya yang menang (wukong). Tanpa flag
     /// perilaku lama persis kecuali field
     /// JSON stat:null.
     stat: bool,
@@ -966,14 +972,14 @@ const FLAG_RESIMI: &[FlagResmi] = &[
     fr("--bundle", None, Wajib, false, "file", "", true, "Also write a git bundle of the merged repository"),
     fr("--archive", None, Wajib, false, "file", "", true, "Also write a .tar, .tar.gz, .tgz, or .zip archive of the merged tree without .git"),
     fr("--archive-prefix", None, Wajib, false, "prefix", "", false, "Folder prefix inside the archive, empty for none"),
-    fr("--stat", None, Tanpa, false, "", "", false, "Print a summary of the merged tree against the empty tree (basis empty_tree), after a merge or while verifying in one run; repeated or valued use is refused with invalid_stat"),
-    fr("--quiet", Some("-q"), Tanpa, false, "", "", false, "Suppress the human success summary"),
+    fr("--stat", None, Tanpa, false, "", "", false, "Print a summary of the merged tree against the empty tree (basis empty_tree), after a merge or while verifying in one run; if counting fails the command exits 1 with stat_failed (stat_failed_after_merge after a merge) while the merged result and the verify verdict are kept; repeated or valued use is refused with invalid_stat"),
+    fr("--quiet", Some("-q"), Tanpa, false, "", "", false, "Suppress the human success summary; failures, including a failed --stat count, still go to stderr"),
     fr("--verbose", Some("-v"), Tanpa, false, "", "", false, "Print extra diagnostics to stderr only"),
     fr("--color", None, Opsional, false, "mode", "always auto never", false, "Colour the human output labels"),
     fr("--progress", None, Tanpa, false, "", "", false, "Show plain stage progress lines on stderr"),
     fr("--no-progress", None, Tanpa, false, "", "", false, "Never show stage progress lines"),
     fr("--dry-run", None, Tanpa, false, "", "", false, "Print the merge plan and exit without writing anything"),
-    fr("--verify", None, Tanpa, false, "", "", false, "Check a merged output against its sources and exit; add --stat for the merged-tree summary in the same run"),
+    fr("--verify", None, Tanpa, false, "", "", false, "Check a merged output against its sources and exit; add --stat for the merged-tree summary in the same run, where a failed count exits 1 with stat_failed"),
     fr("--strict", None, Tanpa, false, "", "", false, "With --verify, fail on changed folders or moved sources"),
     fr("--json", None, Tanpa, false, "", "", false, "Print one JSON object instead of text"),
     fr("--completion", None, Wajib, false, "shell", "bash zsh fish", false, "Print a shell completion script to stdout and exit"),
@@ -1512,13 +1518,13 @@ fn usage() -> &'static str {
   --filter <spec>        Fetch remote sources as a partial clone, like git clone --filter: also --filter=<spec>, once only. Supported specs are exactly blob:none (no blobs up front), tree:0 (no trees or blobs up front), and blob:limit=<size> (skip blobs larger than <size>, a positive whole number with an optional k, m, or g suffix, for example blob:limit=1m); anything else is refused with invalid_filter before anything is written, and the spec is never passed to git unchecked. The same spec applies to every remote source; a local source is fetched in full and hiji warns on stderr that --filter does not apply to it. A filtered result is partial and is NOT complete: objects that were filtered out are missing until something needs them, and then git fetches them lazily from the promisor remote hiji records for each filtered source, so checkout and history browsing can need network access to that source and can fail offline. No size or time saving is promised. When the filter was actually applied to a remote fetch, the merge commit records a Hiji-Filter: <spec> trailer and --verify reports the result honestly as partial instead of claiming completeness. If a remote or protocol cannot serve a filtered fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a filter:null field; with it, merge and dry-run JSON carry the spec string. A missing, empty, unknown, or repeated value, and combining it with --verify, are refused with invalid_filter before anything is written: hiji --filter=blob:none, hiji --filter blob:none, and hiji --dry-run --filter=blob:none are all fine. Verify a filtered result without this flag, as usual (not with --verify)\n  --jobs <n>             Fetch or copy the sources in parallel, at most <n> at a time; also --jobs=<n>, once only, a whole number from 1 to 16, so --jobs 4 fetches up to four sources at once. The default is 1, which fetches one source at a time exactly as before. The merged result is identical whatever <n> is: merge-commit parents, Hiji-Source trailers, folders, and message order all follow the order the sources were given, never the order they finished in. Each source is fetched into its own temporary staging repository inside the output git directory and then imported into the output in input order, and the staging copies are removed before the merge finishes, so a parallel merge needs temporary disk space for those copies on top of the result itself. Parallel fetching mainly helps when several remote sources are slow to reach; local sources may not get any faster, and no time saving is promised. If one source fails, the error names that source, the half-made output is cleaned up, and the exit code is non-zero, with no fake success. --dry-run only records the planned number and fetches nothing. In --json output the dry-run plan and the merge result always carry a jobs integer (1 without the flag), and stdout stays one pure JSON object; --verbose diagnostics stay on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with --verify are refused with invalid_jobs before anything is written: hiji --jobs 4, hiji --jobs=4, and hiji --dry-run --jobs 4 are all fine. Relative source and output paths are resolved from the folder hiji is started in, whatever the --jobs value, and so are relative --message-file, --message-template, --template, --bundle, --archive, and --separate-git-dir paths: they are resolved once from that starting folder, never from a source repository or the output folder. Every one of those paths is shown in summaries and JSON exactly as given, not rewritten to an absolute path. A symlink given to --message-file or --message-template is followed and the file is read once before anything is written; --template and the --bundle and --archive destinations keep refusing symlinks. Verify a parallel merge result without this flag, as usual (not with --verify)\n  --timeout <seconds>    Limit how long fetching each remote source may take: also --timeout=<seconds>, once only, a whole number of seconds from 1 to 86400, so --timeout 30 gives each remote source at most 30 seconds, counted from when that source's fetch starts, not a total across sources, so it stays deterministic with --jobs. A fetch that runs past the limit is aborted, the error names the source and the limit, the half-made output is cleaned up, and hiji never silently retries without the limit. Local sources are not limited and hiji warns on stderr that --timeout does not apply to them. The timeout only aborts a fetch that takes too long; it does not make fetching faster and no time saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Timeout: <seconds> trailer. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a timeout:null field; with it, merge and dry-run JSON carry the integer. A missing, non-numeric, zero, negative, fractional, or over-86400 value, repeating the flag, and combining it with --verify are refused with invalid_timeout before anything is written: hiji --timeout 30, hiji --timeout=30, and hiji --dry-run --timeout 30 are all fine. Verify a timeout result without this flag, as usual (not with --verify)\n  --retry <n>            Retry fetching a remote source that fails temporarily: also --retry=<n>, once only, a whole number from 0 to 5, meaning n extra attempts after the first, so --retry 2 tries at most three times in total and --retry 0 is one attempt exactly as without the flag. Only temporary remote failures are retried (connection dropped, temporary DNS failure, fetch timeout, server error), with a rising wait of 1, 3, 7, 15, then 31 seconds between attempts, logged one line per retry on stderr so stdout JSON stays pure; --timeout still limits each attempt on its own. Failures that cannot succeed on a retry (authentication refused, repository or branch not found, shallow source) are never retried, and local sources are never retried either: hiji warns on stderr that --retry does not apply to them. Retrying does not make fetching faster and no time saving is promised; if every attempt fails, hiji fails naming the source and the number of attempts, the half-made output is cleaned up, and there is no fake success. The merged result is identical to a merge that succeeded first time: same parents, trailers, folders, and source order. When the flag was applied to a remote source, the merge commit records a Hiji-Retry: <n> trailer (including an explicit 0). Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a retry:null field; with it, merge and dry-run JSON carry the integer and verify JSON reads it back from the trailer. A missing, non-numeric, negative, fractional, over-5, or repeated value, and combining it with --verify, are refused with invalid_retry before anything is written: hiji --retry 2, hiji --retry=2, and hiji --dry-run --retry 2 are all fine. Verify a retry result without this flag, as usual (not with --verify)\n  -4, --ipv4 / -6, --ipv6  Fetch remote sources over IPv4 only (-4, --ipv4) or IPv6 only (-6, --ipv6), like git fetch -4/-6: exactly one of the four forms, once only, without a value, so hiji --ipv4 <remote-a> <remote-b> <output> and hiji -6 --json <remote-a> <remote-b> <output> are fine, while repeating it (including the alias, such as -4 --ipv4), combining both families, a value form such as --ipv4=true or -4=1, a combined short form such as -46, and combining it with --verify are refused with invalid_ip_version before anything is written. The limit applies to every fetch of a remote source and to resolving a remote source's branch and head before fetching: git ls-remote does not accept -4/-6, so hiji resolves those with a restricted fetch probe into a temporary repository instead of an unrestricted ls-remote, and --timeout, --retry, and --jobs keep applying to each attempt and source as usual. Local sources are not affected and are fetched as usual; when every source is local hiji warns once on stderr that the limit does not apply and carries on, and no Hiji-IP-Version trailer is recorded. When at least one remote source was actually fetched under the limit, the merge commit records a Hiji-IP-Version: 4 or Hiji-IP-Version: 6 trailer. Be honest about the limit: it only restricts how hiji itself fetches remote sources; it does not filter repository contents, history, or addresses written inside a repository, and a proxy, an external transport, a redirect, an SSH or credential helper, or lazy promisor fetching after a --filter merge can still resolve or connect outside this limit. If a remote has no address in the chosen family the fetch fails and hiji never silently falls back to the other family. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an ip_version:null field; with it, merge and dry-run JSON carry the integer 4 or 6, and verify JSON always reports ip_version:null because verify does not fetch under this flag. Verify an --ipv4/--ipv6 result without this flag, as usual (not with --verify)\n  --bundle <file>        Also write a git bundle of the merged repository to <file> after the merge commit is created, so the result can be moved or cloned without a server: also --bundle=<file>, once only. The bundle contains HEAD, the output branch, and the --tag tag when one is made, with the full history behind them, so git clone <file> gives a repository whose history reaches every source head. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside a local source, or inside the --template folder; anything else is refused with invalid_bundle before anything is written. The bundle path is not recorded in the merge commit message or trailers, so a local path never leaks into the history. Warning: a bundle is a copy of the repository history and is not encrypted; anyone who gets the file gets that history, so treat it like the repository itself. Without the flag behaviour is exactly as before, except merge, dry-run, and folder-verify JSON gain a bundle:null field; with it, merge and dry-run JSON carry the path exactly as given, bundle-verify JSON carries it too with output null, and --dry-run never creates the file. If writing the bundle fails, the partial bundle file is removed and the half-made output is cleaned up like other late failures, so the merge can simply be repeated. Repeating the flag and a missing value are refused with invalid_bundle before anything is written. With --verify and no positional arguments or --output, --bundle instead checks an existing bundle file directly, without a manual clone: hiji --verify --bundle <file> imports the bundle into a temporary bare repository (no checkout, no network, no hooks; the temporary repository is removed afterwards), proves the merge commit in the result ref history (HEAD when present, otherwise the single branch, otherwise the single tag), that its parents match the Hiji-Source trailers per source in order, that every source history is reachable, whether each source folder matches or changed, and that git fsck --full passes. The bundle file is only read and never changed, a symlink to it is followed like other explicit input files, and a relative path is resolved once from the starting folder while summaries and JSON show it exactly as given. Verify JSON keeps the usual verify shape with bundle set to that path and output null; each source entry carries folder, branch, and commit from the trailer with repo and moved null, because the bundle does not record where the sources live now. A missing file fails with bundle_not_found, a file that is not a git bundle (including a folder) with bundle_invalid, a damaged or truncated bundle with bundle_corrupt, a bundle that needs prerequisite commits outside the file with bundle_prerequisite_missing, and a sound bundle without Hiji-Source trailers (for example one made before trailers existed) with trailer_missing; none of them passes partially, and the exit code is the same non-zero as a failed folder verify. Positional arguments, --output, --dry-run, and --nama/--branch with this form are refused with invalid_bundle, and merge-only flags keep their usual verify refusals. Passing proves the bundle contents are consistent; it does not prove who made it, because trailers are claims inside the commit, and it does not cover submodule contents, the Git LFS objects behind any pointer files, or symlink targets: Git LFS pointer files, submodule entries (gitlinks), and symlinks (mode 120000) in the bundle tree are detected and reported exactly like folder verify (text warning with aggregate symlink counts per target kind, JSON lfs_pointers, submodules, and symlinks objects with path, target_kind, and target_sha256, raw targets never shown), but the objects and contents they reference are not downloaded or checked for existence or integrity and symlink targets are not followed, so a passing bundle is not proof its LFS objects, submodule contents, or symlink targets are available (see the README Limitations). The same 100-entry display limit, <name>_total/<name>_truncated JSON fields, and text summary lines apply here as in folder verify, with strict failures still from the full scan\n
   --archive <file>       Also write a .tar, .tar.gz, .tgz, or .zip archive of the merged tree to <file> after the merge commit is created, for sharing the final files without the .git folder: also --archive=<file>, once only. The ending picks the format and there is no format flag: a name ending in .tar writes a plain tar, a name ending in .tar.gz writes the same tar gzip-compressed (usually smaller to share, with no size or ratio promised, and the gzip bytes are not promised identical between runs or git versions even for the same tree), a name ending in .tgz writes that same gzip-compressed tar under the shorter .tgz alias (not a different format; the .tgz bytes are likewise not promised identical between runs or git versions even for the same tree), and a name ending in .zip writes a zip archive of the same tree (the zip bytes are likewise not promised identical between runs, git versions, or time zones even for the same tree; only the entry paths, contents, and prefix are the same). The file name must end in .tar, .tar.gz, .tgz, or .zip exactly, in lower case, with something before that ending; .TGZ, .tar.tgz, .tgz.zip, .zip.gz, .gz alone, any other ending, no ending, .TAR, .TAR.GZ, .ZIP, a trailing dot or space after the ending, and a file named exactly .tar, .tar.gz, .tgz, or .zip are all refused with invalid_archive before anything is written. If the git on this machine does not support the tar.gz, tgz, or zip archive format, the merge fails with archive_format_unsupported and never silently falls back to another format under that name; use a .tar name there instead. An empty merged tree, or one where export-ignore removes every file, still produces a valid archive holding only the prefix folder entry in a .zip. The archive is made with git archive from the merge commit itself, so it holds a snapshot of that commit's file tree: no .git folder, no commit history, and no proof of where the sources came from. Unlike --bundle, which carries the Git objects and history for cloning or --verify, an archive only carries the final files. Entries sit under a folder prefix by default (the output folder name plus /, see --archive-prefix), so extracting it does not scatter files into the destination folder. The .gitattributes rules in the merged tree are honoured exactly as git archive honours them: a path marked export-ignore is left out of the archive even though it stays in the merged repository, and a file marked export-subst has its format placeholders (such as $Format:%H$) replaced with data from the merge commit, so the archive is not always byte-identical to the merged tree. Submodule contents do not travel: a submodule entry is only a gitlink pointing at a commit in another repository, and the archive holds no files under that path. A symlink is stored as a link with its target string and the target is never followed, so the file or folder it points at is not included; in a .zip opened on Windows a symlink is not guaranteed to be recreated as a symlink and may become a plain text file holding the target, so use .tar when symlinks must be preserved. A Git LFS pointer file is stored as the small pointer text itself, not the large file behind it. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside the separate git directory, inside a local source, or inside the --template folder, and it must not be the same file as the --bundle destination; anything else is refused with invalid_archive before anything is written. A relative path is resolved once from the folder hiji is started in, and summaries and JSON show it exactly as given. The archive path is not recorded in the merge commit message or trailers. Warning: an archive is a plain copy of the final files and is not encrypted; anyone who gets the file can read its contents, so treat it like the files themselves. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an archive:null field; with it, merge and dry-run JSON carry the path exactly as given as a plain string, and --dry-run shows the planned path and prefix and never creates the file. If writing the archive fails partway, the partial archive file is removed and the half-made output is cleaned up like other late failures (archive_failed), so the merge can simply be repeated. Repeating the flag, a missing value, and combining it with --verify are refused with invalid_archive before anything is written; verify a merged result without this flag, as usual (not with --verify)
   --archive-prefix <prefix>  Folder prefix for the entries inside the --archive file (.tar, .tar.gz, .tgz, or .zip): also --archive-prefix=<prefix>, once only, and only together with --archive. Without this flag the prefix is the output folder name plus /, so every entry sits under that folder. A custom prefix such as --archive-prefix rilis/v1 puts every entry under rilis/v1/ instead (one trailing / is added when missing), and --archive-prefix= (an empty value) means no prefix at all, so entries sit at the top of the archive for machine consumption. An absolute prefix, a .. or . segment, an empty segment such as a//b, a backslash, control characters including newline, and a prefix that is .git or starts with .git/ are refused with invalid_archive before anything is written; a dangerous prefix is never silently cleaned into a different one. Giving this flag without --archive, repeating it, a missing value, and combining it with --verify are also refused with invalid_archive before anything is written, and --dry-run shows the final prefix without creating anything (not with --verify)
-  --stat                 Print a summary of the merged tree: total files, inserted and deleted lines, and binary files, plus the same numbers per source folder, in input order. After a merge it summarizes the new merge commit; with --verify it summarizes, in the same run, the tree of the merge commit being verified, so one CI step proves the merge and reports its size: hiji --verify --stat --json merged repo-a repo-b. The numbers count the contents of that tree against the empty tree (basis empty_tree), not the change against any one source, so deletions are 0 and insertions are the text lines present in the tree; a binary file counts as one file with no lines, an empty source folder reports 0 files, and an empty merged tree reports a valid zero summary. Identical statistics can come from different contents, and --stat by itself does not prove which sources were used, that the merge is complete, or where the contents originated; that proof is the verify verdict printed above the summary. The count is taken from the commit object with pinned git settings (core.autocrlf=false, core.eol=lf, diff.algorithm=myers, diff.indentHeuristic=false, --numstat -z --no-renames --no-ext-diff --no-textconv, no external diff driver or textconv, system/global git config and attributes ignored), so the same tree gives the same numbers on any machine. Once only and without a value; --stat=<anything> and repeating it are refused with invalid_stat before anything is checked or written. With --json the result carries a top-level stat object of the same shape in merge and verify modes {\"basis\":\"empty_tree\",\"tree_commit\":sha,\"tree_source\":\"merge_commit\"|\"verified_merge\"|\"head_unproven\"|\"trailer_unproven\",\"total\":{\"files\":N,\"insertions\":N,\"deletions\":0,\"binary_files\":N},\"per_source\":[{\"folder\":name,\"files\":N,\"insertions\":N,\"deletions\":0,\"binary_files\":N}],\"warnings\":[]} naming the commit whose tree was counted: verified_merge when the Hiji-Source trailers and parents prove it, head_unproven for an older result without trailers, trailer_unproven when trailers exist but the parents do not match. Without the flag every JSON form carries stat:null instead. Text verify prints the verdict first, then the evidence, then the labelled stat summary last. If verify fails but the tree can still be read, the summary is still shown and the exit code stays the verify failure; if no tree can be read (missing output, not a repository, no commits) stat stays null. If counting itself fails, the verdict does not change: stat carries total:null with a stat_failed warning in verify mode (stat_failed_after_merge after a merge) and no partial numbers. With --dry-run nothing is written and no numbers are invented: text shows a planned stat line and JSON carries stat:null with dry_run:true, because the merged tree does not exist yet; --verify --stat --dry-run is refused with invalid_verify_dry_run, --verify --stat --archive with invalid_archive, and --verify --bundle with --stat with invalid_bundle. --quiet still prints the stat lines (only the rest of the summary is suppressed), and --stat combines freely with --json and --verbose, and with --bundle and --archive in merge mode: hiji repo-a repo-b merged --stat --json, hiji --verify merged repo-a repo-b --stat\n  -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
+  --stat                 Print a summary of the merged tree: total files, inserted and deleted lines, and binary files, plus the same numbers per source folder, in input order. After a merge it summarizes the new merge commit; with --verify it summarizes, in the same run, the tree of the merge commit being verified, so one CI step proves the merge and reports its size: hiji --verify --stat --json merged repo-a repo-b. The numbers count the contents of that tree against the empty tree (basis empty_tree), not the change against any one source, so deletions are 0 and insertions are the text lines present in the tree; a binary file counts as one file with no lines, an empty source folder reports 0 files, and an empty merged tree reports a valid zero summary. Identical statistics can come from different contents, and --stat by itself does not prove which sources were used, that the merge is complete, or where the contents originated; that proof is the verify verdict printed above the summary. The count is taken from the commit object with pinned git settings (core.autocrlf=false, core.eol=lf, diff.algorithm=myers, diff.indentHeuristic=false, --numstat -z --no-renames --no-ext-diff --no-textconv, no external diff driver or textconv, system/global git config and attributes ignored), so the same tree gives the same numbers on any machine. Once only and without a value; --stat=<anything> and repeating it are refused with invalid_stat before anything is checked or written. With --json the result carries a top-level stat object of the same shape in merge and verify modes {\"basis\":\"empty_tree\",\"tree_commit\":sha,\"tree_source\":\"merge_commit\"|\"verified_merge\"|\"head_unproven\"|\"trailer_unproven\",\"total\":{\"files\":N,\"insertions\":N,\"deletions\":0,\"binary_files\":N},\"per_source\":[{\"folder\":name,\"files\":N,\"insertions\":N,\"deletions\":0,\"binary_files\":N}],\"warnings\":[]} naming the commit whose tree was counted: verified_merge when the Hiji-Source trailers and parents prove it, head_unproven for an older result without trailers, trailer_unproven when trailers exist but the parents do not match. Without the flag every JSON form carries stat:null instead. Text verify prints the verdict first, then the evidence, then the labelled stat summary last. If verify fails but the tree can still be read, the summary is still shown and the exit code stays the verify failure; if no tree can be read (missing output, not a repository, no commits) stat stays null. If counting itself fails, the explicitly requested summary has failed, so the command exits 1 even when the merge or the verify itself succeeded: JSON ok is false with a failures entry coded stat_failed in verify mode (stat_failed_after_merge after a merge), stat still carries total:null with that code in warnings and no partial numbers, and the merged result, any --bundle/--archive companions, and the verify verdict are kept and reported as they are, so the merge never needs repeating just for the summary; when verify itself also fails, both failures are reported, the verify failure first, and the exit code stays the verify failure. Text prints the merge or verify verdict first and the stat failure after it. With --dry-run nothing is written and no numbers are invented: text shows a planned stat line and JSON carries stat:null with dry_run:true, because the merged tree does not exist yet; --verify --stat --dry-run is refused with invalid_verify_dry_run, --verify --stat --archive with invalid_archive, and --verify --bundle with --stat with invalid_bundle. --quiet still prints the stat lines (only the rest of the summary is suppressed), and when counting fails --quiet still shows the stat failure on stderr with exit 1, and --stat combines freely with --json and --verbose, and with --bundle and --archive in merge mode: hiji repo-a repo-b merged --stat --json, hiji --verify merged repo-a repo-b --stat\n  -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
   -v, --verbose          Print extra diagnostics to stderr only: per source the repository, folder, branch, head commit, and commit count, plus the output folder and the merge commit (for --dry-run, the plan and a clear note that nothing will be written; for --verify, the checks that passed). Stdout is exactly the same as without the flag, human text and JSON alike, and the JSON schema is unchanged with no verbose field, so hiji --verbose, hiji -v, hiji --verbose --json, hiji --verify --verbose, and hiji --dry-run --verbose are all fine. Once only and without a value; --verbose=<anything>, -v<anything> (other than the combined -vq/-qv below), and repeating it are refused with invalid_verbose before anything is written, and combining it with --quiet/-q, including -vq and -qv, is refused with invalid_verbose_quiet (a wrongly shaped verbose is reported first). Errors still go to stderr with the same exit code, and a refused verbose flag prints no diagnostics of its own
   --color[=<always|auto|never>]  Colour the human output labels, like git --color: bare --color means --color=always, --color=never never colours, and the default --color=auto colours only when the destination is a terminal (stdout for the summary, stderr for verbose diagnostics and errors, judged separately), unless NO_COLOR is set (any value, including empty) or TERM=dumb, both of which switch auto off; --color=always wins over NO_COLOR and TERM=dumb. Only mode/status/error labels are coloured (the success word, Dry run, verify pass/fail, the verbose: prefix, and the error prefix); paths, names, hashes, and values stay plain and every colour is closed with a reset. With --json, stdout stays one pure JSON object with no ANSI codes and no color field, while verbose diagnostics on stderr follow the stderr colour decision. Combining it with --quiet, --verbose, --verify, or --dry-run is fine: hiji --color, hiji --color=always, hiji --color=never, hiji --verify --color=always, hiji --dry-run --color=never. A separate value word is not taken (write --color=always, not --color always). Once only; any other value (including empty or different capitalization) and repeating it are refused with invalid_color before anything is written
   --progress             Show plain stage progress lines on stderr, like git --progress: one \"hiji: progress <stage>/<total> <label>\" line per stage (merge: validating inputs, initializing output repository, fetching sources, creating merge commit, finishing output, done; --verify: validating inputs, checking output repository, resolving sources, checking folders and merge commit, checking object integrity, done; --dry-run: validating inputs (dry-run), planning merge (dry-run), done (dry-run, nothing written)). Without the flag progress shows only when stderr is a terminal and --quiet is not given; --progress forces it even when stderr is a file or pipe. Lines are plain text with no ANSI codes and no carriage returns, even with --color=always, and the final done line appears only on success: a failure leaves the error as the last line, with no fake done. Stdout is unchanged, human text and JSON alike, and the JSON schema is unchanged with no progress field, so hiji --progress, hiji --progress --json, hiji --verify --progress, and hiji --dry-run --progress are all fine. Once only and without a value; --progress=<anything>, repeating it, and combining it with --no-progress are refused with invalid_progress before anything is written, and combining it with --quiet/-q is refused with invalid_progress_quiet (a wrongly shaped flag is reported first). An early failure prints no progress at all, and with --json its stdout stays one pure JSON object with the usual failures code and stderr stays empty
   --no-progress          Never show stage progress lines, like git --no-progress, neither on a terminal nor to a file; stdout, JSON, and exit codes are unchanged and there is no progress field in JSON. Combining it with --quiet/-q, --verbose, --color, --verify, --dry-run, or --json is fine: hiji --no-progress, hiji --no-progress --quiet, hiji --verify --no-progress, hiji --dry-run --no-progress --json. Once only and without a value; --no-progress=<anything>, repeating it, and combining it with --progress are refused with invalid_progress before anything is written
   --dry-run              Print the merge plan and exit without writing anything. Every mode (merge, --dry-run, --verify, and --verify --bundle) first checks that git can be run: hiji requires an executable `git` on PATH, and if git is missing or cannot be run the command fails before writing anything with code git_unavailable in JSON and text, exit non-zero, no output created and any existing output left unchanged; argument errors are still reported first, and there is no overall minimum git version, features that need a newer git are gated per feature
-  --verify               Check a merged output against its sources and exit; with --bundle <file> and no positional arguments, check that bundle file directly instead (see --bundle). Git LFS pointer files in the merged tree are detected and reported (text warning, JSON lfs_pointers with path, oid, and size) because the LFS objects behind them are not downloaded or verified; without --strict that is a warning only, and a file with the exact LFS pointer header but a broken oid or size fails as invalid_lfs_pointer either way. Submodule entries (gitlinks, mode 160000) in the merged tree are likewise detected and reported (text warning, JSON submodules array with path and commit, always present and empty when there are none) because the submodule contents live in another repository and are not fetched or verified, with or without a .gitmodules file; without --strict that is a warning only. Symlinks (mode 120000) in the merged tree are likewise detected and reported (text warning with aggregate counts per target kind only, JSON symlinks array of objects with path, target_kind, and target_sha256, always present and empty when there are none, raw targets never shown) because their targets are not followed or verified, whether they point at a file, a folder, nowhere, an absolute path, or outside the repository; target_kind is one of relative_inside, relative_outside, absolute, broken_or_missing, or unreadable, classified lexically from the target string stored in the tree without following it or touching the filesystem outside the tree, and target_sha256 is the SHA-256 of that exact target string (null when the target blob cannot be read), only a marker for comparing reports, not proof the target exists, can be read, or is safe; a broken symlink is not object corruption and without --strict that is a warning only. Each of the lfs_pointers, invalid_lfs_pointers, submodules, and symlinks lists shows at most 100 entries sorted by path, with <name>_total and <name>_truncated fields always present in JSON and a total/shown/truncated summary line in text; --strict and invalid-pointer failures still come from the full scan, even when the entry that causes them is beyond the 100 shown, and an incomplete scan is reported separately from truncation. Add --stat to also print the merged-tree summary (basis empty_tree) in the same run, below the verdict in text and as the top-level stat object in JSON; a failed verify still shows the summary when the tree can be read and keeps its failure exit code\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers), fail with lfs_pointer_unverified if the merged tree contains Git LFS pointer files, because their objects are not verified here, and fail with submodule_gitlink_unverified if the merged tree contains submodule entries (gitlinks), because their contents are not verified here, and fail with symlink_unverified if the merged tree contains symlinks, because their targets are not followed or verified here; a healthy repository that uses Git LFS, submodules, or symlinks therefore fails strict verify on purpose, until those objects and contents are fetched and checked separately and the symlinks are reviewed by hand. With --verify --bundle, a changed folder, LFS pointers, submodule gitlinks, and symlinks fail the same way; source movement cannot be checked from a bundle alone\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --completion <bash|zsh|fish>  Print a shell completion script for bash, zsh, or fish (exactly, lower case) to stdout and exit; also --completion=<shell>. It stands alone: combining it with any other flag or argument, including --json, --verify, or --dry-run, or naming any other shell is refused with invalid_completion before anything is written. It needs no repository and no git, reads no config, and writes no file; redirect stdout to a file yourself to install it (see the README)\n  --man                  Print the manual page (roff, hiji.1) to stdout and exit. It stands alone: combining it with any other flag or argument, including --json, --verify, --dry-run, or --completion, repeating it, or giving it a value (--man=<anything>) is refused with invalid_man before anything is written. It needs no repository and no git, reads no config, and writes no file; redirect stdout to a file yourself to install the page (see the README)\n  --version              Show version\n  -h, --help             Show this help"
+  --verify               Check a merged output against its sources and exit; with --bundle <file> and no positional arguments, check that bundle file directly instead (see --bundle). Git LFS pointer files in the merged tree are detected and reported (text warning, JSON lfs_pointers with path, oid, and size) because the LFS objects behind them are not downloaded or verified; without --strict that is a warning only, and a file with the exact LFS pointer header but a broken oid or size fails as invalid_lfs_pointer either way. Submodule entries (gitlinks, mode 160000) in the merged tree are likewise detected and reported (text warning, JSON submodules array with path and commit, always present and empty when there are none) because the submodule contents live in another repository and are not fetched or verified, with or without a .gitmodules file; without --strict that is a warning only. Symlinks (mode 120000) in the merged tree are likewise detected and reported (text warning with aggregate counts per target kind only, JSON symlinks array of objects with path, target_kind, and target_sha256, always present and empty when there are none, raw targets never shown) because their targets are not followed or verified, whether they point at a file, a folder, nowhere, an absolute path, or outside the repository; target_kind is one of relative_inside, relative_outside, absolute, broken_or_missing, or unreadable, classified lexically from the target string stored in the tree without following it or touching the filesystem outside the tree, and target_sha256 is the SHA-256 of that exact target string (null when the target blob cannot be read), only a marker for comparing reports, not proof the target exists, can be read, or is safe; a broken symlink is not object corruption and without --strict that is a warning only. Each of the lfs_pointers, invalid_lfs_pointers, submodules, and symlinks lists shows at most 100 entries sorted by path, with <name>_total and <name>_truncated fields always present in JSON and a total/shown/truncated summary line in text; --strict and invalid-pointer failures still come from the full scan, even when the entry that causes them is beyond the 100 shown, and an incomplete scan is reported separately from truncation. Add --stat to also print the merged-tree summary (basis empty_tree) in the same run, below the verdict in text and as the top-level stat object in JSON; a failed verify still shows the summary when the tree can be read and keeps its failure exit code, a counting failure alone exits 1 with stat_failed while the verdict is kept, and both together report the verify failure first\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers), fail with lfs_pointer_unverified if the merged tree contains Git LFS pointer files, because their objects are not verified here, and fail with submodule_gitlink_unverified if the merged tree contains submodule entries (gitlinks), because their contents are not verified here, and fail with symlink_unverified if the merged tree contains symlinks, because their targets are not followed or verified here; a healthy repository that uses Git LFS, submodules, or symlinks therefore fails strict verify on purpose, until those objects and contents are fetched and checked separately and the symlinks are reviewed by hand. With --verify --bundle, a changed folder, LFS pointers, submodule gitlinks, and symlinks fail the same way; source movement cannot be checked from a bundle alone\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --completion <bash|zsh|fish>  Print a shell completion script for bash, zsh, or fish (exactly, lower case) to stdout and exit; also --completion=<shell>. It stands alone: combining it with any other flag or argument, including --json, --verify, or --dry-run, or naming any other shell is refused with invalid_completion before anything is written. It needs no repository and no git, reads no config, and writes no file; redirect stdout to a file yourself to install it (see the README)\n  --man                  Print the manual page (roff, hiji.1) to stdout and exit. It stands alone: combining it with any other flag or argument, including --json, --verify, --dry-run, or --completion, repeating it, or giving it a value (--man=<anything>) is refused with invalid_man before anything is written. It needs no repository and no git, reads no config, and writes no file; redirect stdout to a file yourself to install the page (see the README)\n  --version              Show version\n  -h, --help             Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -5625,11 +5631,15 @@ fn hitungan_stat_json(h: &HitunganStat) -> String {
 /// gabungan, head_unproven hasil lama tanpa
 /// trailer, trailer_unproven trailer ada tapi
 /// parent tidak cocok, merge_commit mode
-/// gabung). Total null + peringatan bila
-/// hitungan gagal: stat_failed_after_merge
-/// sesudah gabung (Wukong), stat_failed di
-/// verify (Jord: vonis tidak berubah, angka
-/// sebagian tidak disajikan).
+/// gabung). Bentuk objek dipertahankan bila
+/// hitungan gagal: total null, per_source
+/// kosong, warnings memuat kodenya
+/// (stat_failed_after_merge sesudah gabung,
+/// stat_failed di verify), tanpa angka
+/// sebagian (varuna: sebagian gagal =
+/// seluruh stat gagal); kegagalannya sendiri
+/// dilaporkan pemanggil di failures + exit 1,
+/// bukan peringatan saja (run 29 Des 20.01).
 fn stat_json(
     args: &Args,
     nama: &[String],
@@ -5705,6 +5715,18 @@ fn stat_baris_teks(
         }
         _ => format!("\n- stat: tidak tersedia ({teks_gagal})"),
     }
+}
+
+/// --stat diminta eksplisit tapi gagal
+/// dihitung: kegagalan berkode exit 1, bukan
+/// peringatan (kratos). Tanpa flag hasil None
+/// dan tidak pernah gagal; --dry-run tidak
+/// sampai sini, stat-nya null rencana saja
+/// (nanna); pohon kosong Ok nol sah (mani).
+fn stat_gagal(
+    hasil: &Option<Result<(HitunganStat, Vec<HitunganStat>), String>>,
+) -> bool {
+    matches!(hasil, Some(Err(_)))
 }
 
 /// Awalan folder final di dalam arsip (Artemis):
@@ -7497,7 +7519,16 @@ fn kerjakan(
     configs: &[(String, String)],
     remotes: &[(String, String)],
     notes: &[String],
-) -> Result<String, String> {
+) -> Result<(String, bool), String> {
+    // Nilai kedua: --stat eksplisit gagal
+    // dihitung sesudah gabungan jadi. Itu
+    // kegagalan exit 1 berkode
+    // stat_failed_after_merge, tapi BUKAN Err
+    // di sini: Err pemanggil membersihkan
+    // output setengah jadi, padahal commit
+    // gabungan dan pendamping bundle/archive
+    // sudah sah dan wajib dipertahankan utuh
+    // (ares/set, run 29 Des 20.01).
     // Operasi path absolut dari cwd awal;
     // tampilan/JSON tetap bentuk asli user
     // (args.output), lihat output_abs.
@@ -8473,9 +8504,12 @@ fn kerjakan(
         cetak_verbose(args, &verbose_baris);
     }
 
-    // --stat dihitung dari commit gabungan yang
-    // sudah jadi; gagal hitung tidak menggagalkan
-    // gabungan (Wukong).
+    // --stat dihitung terakhir, sesudah commit
+    // gabungan dan pendamping bundle/archive
+    // jadi (set); gagal hitung menggagalkan
+    // perintah exit 1 berkode
+    // stat_failed_after_merge tanpa membuang
+    // hasil yang sudah tercommit (kratos/ares).
     let stat_hasil = if args.stat {
         Some(hitung_stat(output, &commit_gabung, nama))
     } else {
@@ -8507,8 +8541,9 @@ fn kerjakan(
                 )
             })
             .collect();
-        return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"stat\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+        return Ok((format!(
+            "{{\"ok\":{},\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"stat\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[{}]}}",
+            !stat_gagal(&stat_hasil),
             json_str(&args.output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -8573,8 +8608,16 @@ fn kerjakan(
             stat_json(args, nama, stat_hasil.as_ref(), Some((&commit_gabung, "merge_commit")), "stat_failed_after_merge"),
             gpg_sign_json(args),
             signing_format_json(args),
-            sumber_json.join(",")
-        ));
+            sumber_json.join(","),
+            if stat_gagal(&stat_hasil) {
+                format!(
+                    "{{\"code\":\"stat_failed_after_merge\",\"message\":{}}}",
+                    json_str("gabungan berhasil dan hasilnya dipertahankan, tetapi ringkasan --stat yang diminta eksplisit gagal dihitung (stat_failed_after_merge); angka sebagian tidak disajikan, jangan ulangi gabungan hanya buat stat")
+                )
+            } else {
+                String::new()
+            }
+        ), stat_gagal(&stat_hasil)));
     }
     let baris: Vec<String> = args
         .sources
@@ -8870,15 +8913,24 @@ fn kerjakan(
             "pohon commit gabungan {}",
             &commit_gabung[..8.min(commit_gabung.len())]
         ),
-        "stat_failed_after_merge; commit gabungan sudah jadi dan tetap sah, jangan ulangi gabungan hanya buat stat",
+        "gagal [stat_failed_after_merge]: ringkasan --stat yang diminta eksplisit tidak dapat dihitung, jadi perintah berakhir bukan nol; commit gabungan sudah jadi dan tetap sah, jangan ulangi gabungan hanya buat stat",
     );
-    Ok(format!(
-        "beres, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, {frasa_riwayat}{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}{reflog_baris}{depth_baris}{filter_baris}{jobs_baris}{bundle_baris}{archive_baris}{stat_baris}{allow_empty_message_baris}{edit_baris}\n\nprogram ini tidak push. {petunjuk}",
+    // Vonis gabungan tampil dulu, kegagalan stat
+    // sesudahnya di baris stat (tefnut); kata
+    // pembuka tidak mengklaim keseluruhan beres
+    // bila stat gagal.
+    Ok((format!(
+        "{}, repo gabungan{} jadi di {}\n{}\n- commit gabungan {} berparent semua head di atas, {frasa_riwayat}{tag_baris}{config_baris}{remote_baris}{template_baris}{description_baris}{separate_baris}{no_checkout_baris}{shared_baris}{ref_format_baris}{note_baris}{reflog_baris}{depth_baris}{filter_baris}{jobs_baris}{bundle_baris}{archive_baris}{stat_baris}{allow_empty_message_baris}{edit_baris}\n\nprogram ini tidak push. {petunjuk}",
+        if stat_gagal(&stat_hasil) {
+            "gabungan berhasil"
+        } else {
+            "beres"
+        },
         if args.bare { " bare" } else { "" },
         args.output.display(),
         baris.join("\n"),
         &commit_gabung[..8.min(commit_gabung.len())],
-    ))
+    ), stat_gagal(&stat_hasil)))
 }
 
 /// Baca trailer Hiji-Source dari pesan commit: (folder, branch, sha).
@@ -10773,6 +10825,32 @@ fn kualifikasi_belum_terverifikasi(
     }
 }
 
+/// Verify lolos: teks vonis + bukti + baris
+/// stat apa adanya. Bila --stat eksplisit
+/// gagal dihitung, teks yang sama jadi Err
+/// (exit 1, stderr) supaya CI tidak mengira
+/// angka yang diminta tersedia (kratos);
+/// --quiet cukup satu baris kegagalan di
+/// stderr, vonis lolosnya tetap disebut
+/// (nanna). Tanpa kegagalan stat Ok seperti
+/// lama, senyap --quiet pemanggil berlaku.
+fn hasil_verify_lolos(
+    args: &Args,
+    teks: String,
+    stat_gagal_verify: bool,
+) -> Result<String, String> {
+    if !stat_gagal_verify {
+        return Ok(teks);
+    }
+    if args.quiet {
+        return Err(format!(
+            "error[stat_failed]: verify lolos buat {}, tetapi ringkasan --stat yang diminta eksplisit gagal dihitung; hasil yang diverifikasi tidak diubah",
+            args.output.display()
+        ));
+    }
+    Err(teks)
+}
+
 /// Periksa hasil gabungan terhadap sumbernya: commit gabungan berparent
 /// semua head sumber, riwayat tiap sumber terjangkau dari HEAD output,
 /// dan tree folder tiap sumber cocok dengan tree head sumbernya.
@@ -11297,8 +11375,14 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     // HEAD dan disebut belum terbukti (Bestla).
     // Verify gagal stat tetap tampil bila pohon
     // terbaca dan exit code tetap gagal verify
-    // (Poseidon/Fuxi); gagal hitung stat cuma
-    // peringatan, vonis tidak berubah (Jord).
+    // (Poseidon/Fuxi). Gagal hitung stat yang
+    // diminta eksplisit bukan peringatan lagi:
+    // kegagalan berkode stat_failed exit 1
+    // (kratos, run 29 Des 20.01), vonis verify
+    // dipertahankan apa adanya; verify yang
+    // juga gagal tetap utama, kedua kegagalan
+    // dilaporkan vonis dulu baru stat, exit
+    // code verify yang menang (wukong/tefnut).
     // Pohon kosong stat nol sah, folder kosong
     // tetap tampil nol urutan sumber (Nuwa/
     // Hephaestus). Tanpa flag tidak dihitung.
@@ -11345,8 +11429,25 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         nama,
         stat_hasil_verify.as_ref(),
         &label_pohon_stat,
-        "peringatan stat_failed: ringkasan ukuran gagal dihitung, vonis verify di atas tidak berubah dan angka sebagian tidak disajikan",
+        "gagal [stat_failed]: ringkasan --stat yang diminta eksplisit tidak dapat dihitung, jadi perintah berakhir bukan nol; angka sebagian tidak disajikan",
     );
+    // Vonis verify sendiri, sebelum kegagalan
+    // stat ikut daftar gagal: kata vonis di teks
+    // dan verbose tetap vonis verify, sedangkan
+    // ok/failures/exit JSON memuat stat_failed
+    // sesudah kegagalan verify mana pun.
+    let verify_lolos = gagal.is_empty();
+    let stat_gagal_verify = stat_gagal(&stat_hasil_verify);
+    if stat_gagal_verify {
+        gagal.push((
+            "stat_failed",
+            if verify_lolos {
+                "verify lolos, tetapi ringkasan --stat yang diminta eksplisit gagal dihitung (stat_failed); angka sebagian tidak disajikan".to_string()
+            } else {
+                "ringkasan --stat yang diminta eksplisit gagal dihitung (stat_failed); angka sebagian tidak disajikan".to_string()
+            },
+        ));
+    }
 
     // --verbose verify: rincian per sumber + output +
     // commit gabungan + pemeriksaan yang lolos ke
@@ -11389,7 +11490,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
                 matches!(stat_hasil_verify, Some(Ok(_)))
             ));
         }
-        if gagal.is_empty() {
+        if verify_lolos {
             verbose_baris.push(format!(
                 "verify checks passed: reference={}, history reachable, folders checked, merge commit parents, fsck ok",
                 if pakai_trailer { "trailer" } else { "current_heads" }
@@ -11406,7 +11507,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     // bentuk lolos stat ditempel sesudah bukti
     // di baris; bentuk gagal ditempel sesudah
     // daftar kegagalan di bawah.
-    if gagal.is_empty() && !stat_baris_verify.is_empty() {
+    if verify_lolos && !stat_baris_verify.is_empty() {
         baris.push(stat_baris_verify.trim_start_matches('\n').to_string());
     }
 
@@ -11449,48 +11550,52 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         );
         return if gagal.is_empty() { Ok(objek) } else { Err(objek) };
     }
-    if gagal.is_empty() {
+    if verify_lolos {
         // Hasil --depth yang shallow lolos sebatas
         // riwayat yang terambil, tidak pernah
         // disebut utuh (Persephone).
         if let Some(spec) = &filter_trailer {
-            return Ok(format!(
+            let teks = format!(
                 "verify{} lolos (parsial, filter {spec}, bukan isi utuh), {} terverifikasi sebatas objek yang ada dan promisor sumbernya dari {} sumber\n{}",
                 if args.strict { " strict" } else { "" },
                 args.output.display(),
                 args.sources.len(),
                 baris.join("\n")
-            ));
+            );
+            return hasil_verify_lolos(args, teks, stat_gagal_verify);
         }
         if output_shallow {
             if let Some(n) = depth_trailer {
-                return Ok(format!(
+                let teks = format!(
                     "verify{} lolos (dangkal, depth {n}, bukan riwayat utuh), {} terverifikasi sebatas riwayat yang terambil dari {} sumber\n{}",
                     if args.strict { " strict" } else { "" },
                     args.output.display(),
                     args.sources.len(),
                     baris.join("\n")
-                ));
+                );
+                return hasil_verify_lolos(args, teks, stat_gagal_verify);
             }
         }
         if let Some(kualifikasi) =
             kualifikasi_belum_terverifikasi(&hasil_lfs, &hasil_submodule, &hasil_symlink)
         {
-            return Ok(format!(
+            let teks = format!(
                 "verify{} lolos ({kualifikasi}), {} terverifikasi sebatas riwayat dan folder dari {} sumber\n{}",
                 if args.strict { " strict" } else { "" },
                 args.output.display(),
                 args.sources.len(),
                 baris.join("\n")
-            ));
+            );
+            return hasil_verify_lolos(args, teks, stat_gagal_verify);
         }
-        Ok(format!(
+        let teks = format!(
             "verify{} lolos, {} utuh terhadap {} sumber\n{}",
             if args.strict { " strict" } else { "" },
             args.output.display(),
             args.sources.len(),
             baris.join("\n")
-        ))
+        );
+        hasil_verify_lolos(args, teks, stat_gagal_verify)
     } else {
         Err(format!(
             "verify{} GAGAL buat {}\n{}\nyang gagal:\n{}{}",
@@ -14998,9 +15103,28 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
     // sesudah gabungan benar-benar jadi.
     cetak_progress(&*args, 1, 6, "validating inputs");
     match kerjakan(&*args, &nama, &trailers, &signoffs, &co_authors, &configs, &remotes, &notes) {
-        Ok(ringkasan) => {
-            cetak_progress(&*args, 6, 6, "done");
-            Ok(senyap(&*args, ringkasan))
+        Ok((ringkasan, stat_gagal_sesudah_gabung)) => {
+            if stat_gagal_sesudah_gabung {
+                // Gabungan + pendamping sudah jadi dan
+                // dipertahankan utuh (ares/set): jangan
+                // bersihkan output, jangan bungkus ulang
+                // JSON-nya. Exit 1 berkode
+                // stat_failed_after_merge di dalam
+                // ringkasan; --quiet satu baris
+                // kegagalan ke stderr (nanna), JSON
+                // tetap satu objek di stdout.
+                Err(if args.quiet && !args.json {
+                    format!(
+                        "error[stat_failed_after_merge]: gabungan berhasil dan hasil di {} dipertahankan, tetapi ringkasan --stat yang diminta eksplisit gagal dihitung; jangan ulangi gabungan hanya buat stat",
+                        args.output.display()
+                    )
+                } else {
+                    ringkasan
+                })
+            } else {
+                cetak_progress(&*args, 6, 6, "done");
+                Ok(senyap(&*args, ringkasan))
+            }
         }
         Err(e) => {
             // Gagal di tengah: bersihkan hasil setengah jadi supaya bisa diulang.
