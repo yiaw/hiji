@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.5](https://img.shields.io/badge/version-0.55.5-blueviolet)
+![Version: 0.55.6](https://img.shields.io/badge/version-0.55.6-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -2220,7 +2220,38 @@ The tests check the contents of the folders, that every history is carried over,
 
 ## Limitations
 
-- Requires `git` installed and runnable from the terminal.
+- Requires an executable `git` on `PATH`. Every mode (merge,
+  `--dry-run`, `--verify`, and `--verify --bundle`) checks this
+  first, after argument validation and before opening a bundle,
+  creating a folder, or writing anything: if `git` is missing,
+  cannot be executed, fails its version check, or answers with
+  output that is not a recognisable git version, the command
+  stops with code `git_unavailable` in both JSON and text
+  output, exits non-zero, creates no output, and leaves any
+  existing output unchanged; a dry run fails outright instead
+  of showing a partial plan. Install Git and make sure `git`
+  is available on `PATH`, then try again. There is no overall
+  minimum git version: an older git that runs is accepted, and
+  features that need a newer git (such as
+  `--ref-format=reftable`) are gated per feature and fail
+  honestly before writing when unsupported. The check only
+  proves git can be run and reports a plausible version; it
+  does not prove every git subcommand Hiji uses is healthy.
+- Verify scope: `--verify` and `--verify --bundle` check the
+  merged tree and report what they find; they do not fetch or
+  verify everything the tree points at. Submodule gitlinks are
+  reported, but the submodule repositories and their
+  checked-out contents are not cloned or verified. Git LFS
+  pointer files are reported, but the LFS objects behind them
+  are not downloaded or checked. Symlinks are reported, but
+  their targets are not followed, so a symlink may be broken
+  or point outside the repository. Files copied from a Git
+  template, such as hooks or `info/exclude`, are not verified.
+  Reflogs are not verified and are not part of what a bundle
+  carries. Without `--strict` these findings are warnings;
+  with `--strict` verification fails with a coded error. Both
+  verify forms also require an executable `git` on `PATH`, as
+  described above.
 - Submodules: `.gitmodules` from the sources lands inside each source
   folder, so submodule paths and URLs need a manual review after a
   merge. Clone the result with `git clone --recurse-submodules` once

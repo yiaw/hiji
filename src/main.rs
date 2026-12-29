@@ -798,7 +798,7 @@ fn usage() -> &'static str {
   --color[=<always|auto|never>]  Colour the human output labels, like git --color: bare --color means --color=always, --color=never never colours, and the default --color=auto colours only when the destination is a terminal (stdout for the summary, stderr for verbose diagnostics and errors, judged separately), unless NO_COLOR is set (any value, including empty) or TERM=dumb, both of which switch auto off; --color=always wins over NO_COLOR and TERM=dumb. Only mode/status/error labels are coloured (the success word, Dry run, verify pass/fail, the verbose: prefix, and the error prefix); paths, names, hashes, and values stay plain and every colour is closed with a reset. With --json, stdout stays one pure JSON object with no ANSI codes and no color field, while verbose diagnostics on stderr follow the stderr colour decision. Combining it with --quiet, --verbose, --verify, or --dry-run is fine: hiji --color, hiji --color=always, hiji --color=never, hiji --verify --color=always, hiji --dry-run --color=never. A separate value word is not taken (write --color=always, not --color always). Once only; any other value (including empty or different capitalization) and repeating it are refused with invalid_color before anything is written
   --progress             Show plain stage progress lines on stderr, like git --progress: one \"hiji: progress <stage>/<total> <label>\" line per stage (merge: validating inputs, initializing output repository, fetching sources, creating merge commit, finishing output, done; --verify: validating inputs, checking output repository, resolving sources, checking folders and merge commit, checking object integrity, done; --dry-run: validating inputs (dry-run), planning merge (dry-run), done (dry-run, nothing written)). Without the flag progress shows only when stderr is a terminal and --quiet is not given; --progress forces it even when stderr is a file or pipe. Lines are plain text with no ANSI codes and no carriage returns, even with --color=always, and the final done line appears only on success: a failure leaves the error as the last line, with no fake done. Stdout is unchanged, human text and JSON alike, and the JSON schema is unchanged with no progress field, so hiji --progress, hiji --progress --json, hiji --verify --progress, and hiji --dry-run --progress are all fine. Once only and without a value; --progress=<anything>, repeating it, and combining it with --no-progress are refused with invalid_progress before anything is written, and combining it with --quiet/-q is refused with invalid_progress_quiet (a wrongly shaped flag is reported first). An early failure prints no progress at all, and with --json its stdout stays one pure JSON object with the usual failures code and stderr stays empty
   --no-progress          Never show stage progress lines, like git --no-progress, neither on a terminal nor to a file; stdout, JSON, and exit codes are unchanged and there is no progress field in JSON. Combining it with --quiet/-q, --verbose, --color, --verify, --dry-run, or --json is fine: hiji --no-progress, hiji --no-progress --quiet, hiji --verify --no-progress, hiji --dry-run --no-progress --json. Once only and without a value; --no-progress=<anything>, repeating it, and combining it with --progress are refused with invalid_progress before anything is written
-  --dry-run              Print the merge plan and exit without writing anything
+  --dry-run              Print the merge plan and exit without writing anything. Every mode (merge, --dry-run, --verify, and --verify --bundle) first checks that git can be run: hiji requires an executable `git` on PATH, and if git is missing or cannot be run the command fails before writing anything with code git_unavailable in JSON and text, exit non-zero, no output created and any existing output left unchanged; argument errors are still reported first, and there is no overall minimum git version, features that need a newer git are gated per feature
   --verify               Check a merged output against its sources and exit; with --bundle <file> and no positional arguments, check that bundle file directly instead (see --bundle). Git LFS pointer files in the merged tree are detected and reported (text warning, JSON lfs_pointers with path, oid, and size) because the LFS objects behind them are not downloaded or verified; without --strict that is a warning only, and a file with the exact LFS pointer header but a broken oid or size fails as invalid_lfs_pointer either way. Submodule entries (gitlinks, mode 160000) in the merged tree are likewise detected and reported (text warning, JSON submodules array with path and commit, always present and empty when there are none) because the submodule contents live in another repository and are not fetched or verified, with or without a .gitmodules file; without --strict that is a warning only. Symlinks (mode 120000) in the merged tree are likewise detected and reported (text warning with aggregate counts per target kind only, JSON symlinks array of objects with path, target_kind, and target_sha256, always present and empty when there are none, raw targets never shown) because their targets are not followed or verified, whether they point at a file, a folder, nowhere, an absolute path, or outside the repository; target_kind is one of relative_inside, relative_outside, absolute, broken_or_missing, or unreadable, classified lexically from the target string stored in the tree without following it or touching the filesystem outside the tree, and target_sha256 is the SHA-256 of that exact target string (null when the target blob cannot be read), only a marker for comparing reports, not proof the target exists, can be read, or is safe; a broken symlink is not object corruption and without --strict that is a warning only. Each of the lfs_pointers, invalid_lfs_pointers, submodules, and symlinks lists shows at most 100 entries sorted by path, with <name>_total and <name>_truncated fields always present in JSON and a total/shown/truncated summary line in text; --strict and invalid-pointer failures still come from the full scan, even when the entry that causes them is beyond the 100 shown, and an incomplete scan is reported separately from truncation\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers), fail with lfs_pointer_unverified if the merged tree contains Git LFS pointer files, because their objects are not verified here, and fail with submodule_gitlink_unverified if the merged tree contains submodule entries (gitlinks), because their contents are not verified here, and fail with symlink_unverified if the merged tree contains symlinks, because their targets are not followed or verified here; a healthy repository that uses Git LFS, submodules, or symlinks therefore fails strict verify on purpose, until those objects and contents are fetched and checked separately and the symlinks are reviewed by hand. With --verify --bundle, a changed folder, LFS pointers, submodule gitlinks, and symlinks fail the same way; source movement cannot be checked from a bundle alone\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
 }
 
@@ -2623,7 +2623,107 @@ enum RefFormatRepo {
 /// tidak ada; kunci tidak ada (exit 1) berarti
 /// files bawaan. Repo bare dan git-dir terpisah
 /// terbaca lewat path repo-nya seperti biasa.
+/// Keluaran `git --version` yang masuk akal:
+/// awalan persis "git version " lalu token versi
+/// berawalan angka.titik.angka (mis. 2.43.0,
+/// 2.43.0.windows.1, 2.39.3 (Apple Git-146)).
+/// Tanpa syarat versi minimum menyeluruh
+/// (Artemis): git lama yang bisa jalan tetap
+/// diterima, fitur yang butuh git baru digerbangi
+/// per fitur seperti --ref-format=reftable.
+fn versi_git_sah(teks: &str) -> bool {
+    let Some(sisa) = teks.trim().strip_prefix("git version ") else {
+        return false;
+    };
+    let token = sisa.split_whitespace().next().unwrap_or("");
+    let mut bagian = token.split('.');
+    let angka = |b: Option<&str>| {
+        b.is_some_and(|b| !b.is_empty() && b.chars().all(|c| c.is_ascii_digit()))
+    };
+    angka(bagian.next()) && angka(bagian.next())
+}
+
+/// Preflight git (run 29 Des 08.01, tim
+/// Zeus+Aegir+Ra, masukan Kratos/Ran/Nezha/
+/// Fuxi/Apollo/Jord/Tefnut/Nuwa/Poseidon):
+/// satu probe `git --version` berbatas waktu
+/// sebelum mode apa pun membuka bundle, membuat
+/// folder, atau menulis apa pun. Git tidak ada
+/// di PATH, tidak bisa dieksekusi, keluar bukan
+/// nol, keluarannya tidak masuk akal, atau
+/// menggantung melewati batas semuanya satu
+/// vonis git_unavailable di pemanggil, bukan
+/// kode per kasus. Probe ini hanya membuktikan
+/// git bisa dijalankan dan mengaku versi yang
+/// masuk akal; kerusakan subperintah lain tetap
+/// error masing-masing, tidak disembunyikan.
+fn preflight_git() -> Result<(), String> {
+    // Hasil probe disimpan sekali per proses:
+    // validasi awal, pembaca format ref, dan
+    // gerbang dispatch memakai vonis yang sama,
+    // jadi git menggantung hanya membayar batas
+    // waktu sekali, bukan per pemeriksaan.
+    // Ketersediaan git tidak berubah di tengah
+    // satu run; git yang rusak sesudah probe
+    // lolos tetap gagal di perintahnya sendiri.
+    static HASIL: std::sync::OnceLock<Result<(), String>> =
+        std::sync::OnceLock::new();
+    HASIL.get_or_init(preflight_git_sekali).clone()
+}
+
+fn preflight_git_sekali() -> Result<(), String> {
+    let mut anak = Command::new("git")
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("git tidak bisa dijalankan: {e}"))?;
+    let mulai = std::time::Instant::now();
+    loop {
+        match anak.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) => {
+                if mulai.elapsed() > std::time::Duration::from_secs(10) {
+                    let _ = anak.kill();
+                    let _ = anak.wait();
+                    return Err(
+                        "git --version menggantung melewati 10 detik".to_string(),
+                    );
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(e) => {
+                return Err(format!("git --version tidak bisa ditunggu: {e}"));
+            }
+        }
+    }
+    let out = anak
+        .wait_with_output()
+        .map_err(|e| format!("git --version tidak bisa dibaca: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "git --version keluar dengan status {}",
+            out.status
+        ));
+    }
+    let teks = String::from_utf8_lossy(&out.stdout);
+    if versi_git_sah(&teks) {
+        Ok(())
+    } else {
+        Err("git --version keluarannya tidak masuk akal".to_string())
+    }
+}
+
 fn ref_format_repo(path: &Path) -> RefFormatRepo {
+    // Git yang tidak sehat tidak boleh memvonis
+    // format apa pun: exit 1 dari shim gagal bukan
+    // bukti kunci config tidak ada, dan jawaban
+    // sampah bukan bukti config ambigu. Vonisnya
+    // diserahkan ke preflight git_unavailable.
+    if preflight_git().is_err() {
+        return RefFormatRepo::TidakTerbaca;
+    }
     let out = Command::new("git")
         .args([
             "config",
@@ -2701,6 +2801,12 @@ fn ref_format_output_json(output: &Path) -> String {
 fn ref_format_rencana(args: &Args) -> String {
     if let Some(format) = &args.ref_format {
         return format.clone();
+    }
+    // Tanpa flag, format bawaan hanya bisa dibaca
+    // dari git yang sehat; git tidak tersedia
+    // dilaporkan unknown, bukan ditebak files.
+    if preflight_git().is_err() {
+        return "unknown".to_string();
     }
     if let Ok(nilai) = env::var("GIT_DEFAULT_REF_FORMAT") {
         if !nilai.is_empty() {
@@ -5063,6 +5169,14 @@ fn git(args: &[&str], cwd: Option<&Path>) -> Result<String, String> {
 }
 
 fn git_env(args: &[&str], cwd: Option<&Path>, envs: &[(&str, &str)]) -> Result<String, String> {
+    // Gerbang preflight yang sama: pemeriksaan
+    // awal yang menyentuh git sebelum dispatch
+    // (mis. format objek sumber lokal) tidak
+    // boleh menggantung/menelan vonis
+    // git_unavailable; sesudah probe lolos ini
+    // cuma membaca hasil tersimpan.
+    preflight_git()
+        .map_err(|e| format!("waduh, git tidak bisa dijalankan: {e}"))?;
     let mut cmd = Command::new("git");
     cmd.args(args);
     if let Some(dir) = cwd {
@@ -5094,6 +5208,14 @@ fn git_env(args: &[&str], cwd: Option<&Path>, envs: &[(&str, &str)]) -> Result<S
 /// pilihan user di baris perintah tidak boleh kalah diam-diam dari
 /// GIT_AUTHOR_NAME yang kebetulan terpasang di shell-nya.
 fn git_env_force(args: &[&str], cwd: Option<&Path>, envs: &[(&str, &str)]) -> Result<String, String> {
+    // Gerbang preflight yang sama: pemeriksaan
+    // awal yang menyentuh git sebelum dispatch
+    // (mis. format objek sumber lokal) tidak
+    // boleh menggantung/menelan vonis
+    // git_unavailable; sesudah probe lolos ini
+    // cuma membaca hasil tersimpan.
+    preflight_git()
+        .map_err(|e| format!("waduh, git tidak bisa dijalankan: {e}"))?;
     let mut cmd = Command::new("git");
     cmd.args(args);
     if let Some(dir) = cwd {
@@ -12589,6 +12711,28 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         nama.push(calon);
     }
 
+    // Preflight git (run 29 Des 08.01): sesudah
+    // semua validasi argumen di atas (argumen
+    // rusak tetap error argumen walau git tidak
+    // ada, Kratos), sebelum verify membuka
+    // bundle, dry-run menampilkan rencana, atau
+    // gabung memeriksa/membuat output. Semua mode
+    // gagal total berkode git_unavailable, JSON
+    // tetap satu objek bersih bentuk mode itu,
+    // teks menyebut git perlu dipasang dan ada
+    // di PATH tanpa mengarang path/versi, exit
+    // nonzero, output tidak tercipta dan output
+    // lama tidak dihapus/ditimpa/diubah; konflik
+    // output lama baru dilaporkan run berikutnya
+    // sesudah git tersedia (Nezha/Ran/Fuxi).
+    if preflight_git().is_err() {
+        return Err(gagal_awal(
+            &args,
+            "git_unavailable",
+            "waduh, git tidak ditemukan atau tidak bisa dijalankan (git_unavailable): pasang Git dan pastikan `git` tersedia di PATH, lalu coba lagi; tidak ada output yang dibuat atau diubah".to_string(),
+        ));
+    }
+
     if args.verify {
         // Kemajuan verify tahap 1 dari 6, sesudah
         // semua validasi awal lolos; done cuma kalau
@@ -13102,10 +13246,35 @@ mod tests {
         submodules_json, urai_symlink, symlinks_json, sha256_hex,
         klasifikasi_target_symlink, pindai_symlink, terapkan_symlink,
         lfs_json, terapkan_lfs, terapkan_submodule, PointerLfs,
+        versi_git_sah,
         PointerLfsRusak, HasilPindaiLfs, GitlinkSubmodule,
         HasilPindaiSubmodule, EntriSymlink, HasilPindaiSymlink,
     };
     use std::path::Path;
+
+    #[test]
+    fn versi_git_pola_masuk_akal() {
+        for sah in [
+            "git version 2.43.0\n",
+            "git version 2.43.0.windows.1",
+            "git version 2.39.3 (Apple Git-146)",
+            "git version 1.7.10",
+        ] {
+            assert!(versi_git_sah(sah), "{sah}");
+        }
+        for buruk in [
+            "",
+            "sampah",
+            "git version",
+            "git version banana",
+            "git version 2",
+            "git version 2.x",
+            "Git version 2.43.0",
+            "git 2.43.0",
+        ] {
+            assert!(!versi_git_sah(buruk), "{buruk}");
+        }
+    }
 
     #[test]
     fn timeout_validasi_dan_trailer() {

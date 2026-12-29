@@ -383,7 +383,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4470,7 +4470,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4718,7 +4718,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4903,7 +4903,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5141,7 +5141,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5354,7 +5354,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5458,7 +5458,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5537,7 +5537,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5623,7 +5623,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5690,7 +5690,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5825,7 +5825,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 
 
 
@@ -5935,7 +5935,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6125,7 +6125,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6290,7 +6290,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.55.5" ] || gagal "version bukan hiji 0.55.5"
+[ "$("$BIN" --version)" = "hiji 0.55.6" ] || gagal "version bukan hiji 0.55.6"
 cd "$TMP"
 
 
@@ -7433,6 +7433,172 @@ fi
   || gagal "repo A berubah sesudah tes ref_format"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo B berubah sesudah tes ref_format"
+cd "$TMP"
+
+
+# 76. preflight git (run 29 Des 08.01, tim Zeus+Aegir+Ra,
+# masukan Kratos/Ran/Nezha/Fuxi/Apollo/Jord/Tefnut/Nuwa/
+# Poseidon/Gefjun): git tidak bisa dijalankan = semua mode
+# gagal total git_unavailable sebelum menulis apa pun.
+# Shim git gagal di depan PATH khusus proses tes (Jord),
+# bukan PATH kosong rapuh dan bukan menghapus git asli.
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil76" \
+  --bundle "$TMP/hasil76.bundle" > /dev/null \
+  || gagal "gabung fixture preflight76 gagal"
+mkdir -p "$TMP/shim76"
+printf '#!/bin/sh\nexit 1\n' > "$TMP/shim76/git"
+chmod +x "$TMP/shim76/git"
+BUNDLE76_SHA="$(sha256sum "$TMP/hasil76.bundle" | cut -d' ' -f1)"
+cek_json76() { # berkas label
+  python3 - "$1" <<'PYEOF76' || gagal "json git_unavailable $2 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is False, d
+assert [f["code"] for f in d["failures"]] == ["git_unavailable"], d
+assert "PATH" in d["failures"][0]["message"], d
+PYEOF76
+}
+# shim gagal: empat mode JSON, output tidak tercipta,
+# bundle tidak berubah, stderr kosong
+PATH="$TMP/shim76:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/out76" --json > "$TMP/out76-gabung.json" 2> "$TMP/out76.err" \
+  && gagal "gabung shim gagal harusnya gagal"
+cek_json76 "$TMP/out76-gabung.json" gabung
+[ ! -s "$TMP/out76.err" ] || gagal "gabung json shim stderr tidak kosong"
+[ ! -e "$TMP/out76" ] || gagal "gabung shim gagal membuat output"
+PATH="$TMP/shim76:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/out76" --dry-run --json > "$TMP/out76-dry.json" 2>/dev/null \
+  && gagal "dry-run shim gagal harusnya gagal total"
+cek_json76 "$TMP/out76-dry.json" dry-run
+[ ! -e "$TMP/out76" ] || gagal "dry-run shim gagal membuat output"
+PATH="$TMP/shim76:$PATH" "$BIN" --verify "$TMP/hasil76" \
+  "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out76-verify.json" 2>/dev/null \
+  && gagal "verify shim gagal harusnya gagal"
+cek_json76 "$TMP/out76-verify.json" verify
+PATH="$TMP/shim76:$PATH" "$BIN" --verify \
+  --bundle "$TMP/hasil76.bundle" --json \
+  > "$TMP/out76-bundle.json" 2>/dev/null \
+  && gagal "bundle-verify shim gagal harusnya gagal"
+cek_json76 "$TMP/out76-bundle.json" bundle-verify
+[ "$(sha256sum "$TMP/hasil76.bundle" | cut -d' ' -f1)" = "$BUNDLE76_SHA" ] \
+  || gagal "bundle berubah sesudah bundle-verify shim gagal"
+# bundle tidak ada pun git_unavailable menang (Ran)
+PATH="$TMP/shim76:$PATH" "$BIN" --verify \
+  --bundle "$TMP/tidak-ada76.bundle" --json \
+  > "$TMP/out76-bundletidakada.json" 2>/dev/null \
+  && gagal "bundle-verify bundle tidak ada + shim harusnya gagal"
+cek_json76 "$TMP/out76-bundletidakada.json" bundle-tidak-ada
+# shim gagal: empat mode teks menyebut kode + PATH di
+# stderr, stdout kosong, dry-run tanpa rencana sebagian
+for mode76 in gabung dry verify bundle; do
+  case "$mode76" in
+    gabung) PATH="$TMP/shim76:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+      "$TMP/out76" > "$TMP/out76.txt" 2> "$TMP/out76.err" ;;
+    dry) PATH="$TMP/shim76:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+      "$TMP/out76" --dry-run > "$TMP/out76.txt" 2> "$TMP/out76.err" ;;
+    verify) PATH="$TMP/shim76:$PATH" "$BIN" --verify "$TMP/hasil76" \
+      "$TMP/repo-a" "$TMP/repo-b" > "$TMP/out76.txt" 2> "$TMP/out76.err" ;;
+    bundle) PATH="$TMP/shim76:$PATH" "$BIN" --verify \
+      --bundle "$TMP/hasil76.bundle" > "$TMP/out76.txt" 2> "$TMP/out76.err" ;;
+  esac && gagal "teks $mode76 shim gagal harusnya gagal"
+  grep -q "git_unavailable" "$TMP/out76.err" \
+    || gagal "teks $mode76 shim tidak menyebut git_unavailable"
+  grep -q "PATH" "$TMP/out76.err" \
+    || gagal "teks $mode76 shim tidak menyebut PATH"
+  [ ! -s "$TMP/out76.txt" ] \
+    || gagal "teks $mode76 shim stdout tidak kosong/rencana sebagian"
+done
+[ ! -e "$TMP/out76" ] || gagal "teks shim gagal membuat output"
+# output lama utuh: direktori berisi sentinel dan berkas
+# output tidak dihapus/ditimpa/diubah (Nezha)
+mkdir -p "$TMP/out76-lama"
+echo "sentinel76" > "$TMP/out76-lama/sentinel.txt"
+MTIME76="$(stat -c %Y "$TMP/out76-lama/sentinel.txt")"
+echo "berkas lama76" > "$TMP/out76-berkas"
+PATH="$TMP/shim76:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/out76-lama" --json > "$TMP/out76-lama.json" 2>/dev/null \
+  && gagal "gabung output lama + shim harusnya gagal"
+cek_json76 "$TMP/out76-lama.json" output-lama
+[ "$(cat "$TMP/out76-lama/sentinel.txt")" = "sentinel76" ] \
+  || gagal "sentinel output lama berubah"
+[ "$(stat -c %Y "$TMP/out76-lama/sentinel.txt")" = "$MTIME76" ] \
+  || gagal "mtime sentinel output lama berubah"
+PATH="$TMP/shim76:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/out76-berkas" --json > "$TMP/out76-berkas.json" 2>/dev/null \
+  && gagal "gabung berkas output lama + shim harusnya gagal"
+cek_json76 "$TMP/out76-berkas.json" berkas-lama
+[ "$(cat "$TMP/out76-berkas")" = "berkas lama76" ] \
+  || gagal "berkas output lama berubah"
+# argumen rusak menang atas git tidak ada (Kratos)
+PATH="$TMP/shim76:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/out76" --jobs 99 --json > "$TMP/out76-argumen.json" 2>/dev/null \
+  && gagal "argumen rusak + shim harusnya gagal"
+grep -q '"code":"invalid_jobs"' "$TMP/out76-argumen.json" \
+  || gagal "argumen rusak + shim tidak berkode invalid_jobs"
+[ ! -e "$TMP/out76" ] || gagal "argumen rusak + shim membuat output"
+# shim sampah: exit 0 tapi keluaran bukan versi git,
+# empat mode JSON tetap git_unavailable (Apollo)
+printf '#!/bin/sh\necho sampah76\nexit 0\n' > "$TMP/shim76/git"
+chmod +x "$TMP/shim76/git"
+PATH="$TMP/shim76:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/out76" --json > "$TMP/out76-sampah.json" 2>/dev/null \
+  && gagal "gabung shim sampah harusnya gagal"
+cek_json76 "$TMP/out76-sampah.json" sampah-gabung
+PATH="$TMP/shim76:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/out76" --dry-run --json > "$TMP/out76-sampah.json" 2>/dev/null \
+  && gagal "dry-run shim sampah harusnya gagal"
+cek_json76 "$TMP/out76-sampah.json" sampah-dry
+PATH="$TMP/shim76:$PATH" "$BIN" --verify "$TMP/hasil76" \
+  "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out76-sampah.json" 2>/dev/null \
+  && gagal "verify shim sampah harusnya gagal"
+cek_json76 "$TMP/out76-sampah.json" sampah-verify
+PATH="$TMP/shim76:$PATH" "$BIN" --verify \
+  --bundle "$TMP/hasil76.bundle" --json \
+  > "$TMP/out76-sampah.json" 2>/dev/null \
+  && gagal "bundle-verify shim sampah harusnya gagal"
+cek_json76 "$TMP/out76-sampah.json" sampah-bundle
+[ ! -e "$TMP/out76" ] || gagal "shim sampah membuat output"
+# git tidak executable dan git berupa direktori: PATH
+# hanya direktori fixture, binary dipanggil absolut
+printf 'bukan program\n' > "$TMP/shim76/git"
+chmod -x "$TMP/shim76/git"
+PATH="$TMP/shim76" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/out76" --json > "$TMP/out76-nonexec.json" 2>/dev/null \
+  && gagal "gabung git tidak executable harusnya gagal"
+cek_json76 "$TMP/out76-nonexec.json" tidak-executable
+rm "$TMP/shim76/git" && mkdir "$TMP/shim76/git"
+PATH="$TMP/shim76" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/out76" --json > "$TMP/out76-dir.json" 2>/dev/null \
+  && gagal "gabung git direktori harusnya gagal"
+cek_json76 "$TMP/out76-dir.json" git-direktori
+rmdir "$TMP/shim76/git"
+[ ! -e "$TMP/out76" ] || gagal "git tidak executable/direktori membuat output"
+# shim menggantung: preflight berbatas waktu, gagal
+# git_unavailable jauh sebelum shim selesai (Apollo)
+printf '#!/bin/sh\nsleep 30\n' > "$TMP/shim76/git"
+chmod +x "$TMP/shim76/git"
+MULAI76="$(date +%s)"
+PATH="$TMP/shim76:$PATH" "$BIN" "$TMP/repo-a" "$TMP/repo-b" \
+  "$TMP/out76" --json > "$TMP/out76-gantung.json" 2>/dev/null \
+  && gagal "gabung shim menggantung harusnya gagal"
+DURASI76=$(( $(date +%s) - MULAI76 ))
+cek_json76 "$TMP/out76-gantung.json" menggantung
+[ "$DURASI76" -lt 25 ] \
+  || gagal "preflight shim menggantung kelamaan: ${DURASI76} detik"
+[ ! -e "$TMP/out76" ] || gagal "shim menggantung membuat output"
+# shim dicabut: mode yang sama jalan normal lagi (Jord)
+rm -rf "$TMP/shim76"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/out76" > /dev/null \
+  || gagal "gabung sesudah shim dicabut gagal"
+"$BIN" --verify "$TMP/out76" "$TMP/repo-a" "$TMP/repo-b" > /dev/null \
+  || gagal "verify sesudah shim dicabut gagal"
+"$BIN" --help > "$TMP/help76.txt" 2>/dev/null
+grep -q "git_unavailable" "$TMP/help76.txt" \
+  || gagal "help tidak menyebut git_unavailable"
+[ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo A berubah sesudah tes preflight76"
+[ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
+  || gagal "repo B berubah sesudah tes preflight76"
 cd "$TMP"
 
 echo "SEMUA TES LULUS"
