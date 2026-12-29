@@ -9,7 +9,8 @@
 #                (also writes merged.zip, a .zip archive of
 #                the merged tree, next to the output folder;
 #                the archive ending may be .tar, .tar.gz,
-#                .tgz, or .zip; --stat summarizes the
+#                .tgz, .zip, .tar.xz, or .tar.zst; --stat
+#                summarizes the
 #                merged tree against the empty tree)
 #   3. verify    hiji --verify --stat <merged> <a> <b> <c> --json
 #                (proof plus merged-tree summary, basis
