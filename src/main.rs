@@ -7039,13 +7039,31 @@ fn pastikan_header_encoding(output: &Path, sha: &str, encoding: &str) -> Result<
     Ok(String::from_utf8_lossy(&hasil).trim().to_string())
 }
 
+/// Awalan verbatim Windows dari canonicalize
+/// (\\?\C:\... atau \\?\UNC\server\share) dibuang
+/// jadi bentuk biasa (C:\... atau \\server\share):
+/// git membaca bentuk verbatim sebagai nama host
+/// remote dan menolaknya (hostname contains invalid
+/// characters, terbukti di CI Windows run 29 Des
+/// 23.01), sedangkan bentuk biasa adalah path lokal
+/// yang sama. Path lain tidak disentuh.
+fn buang_awalan_verbatim_windows(path: &str) -> String {
+    if let Some(sisa) = path.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{sisa}");
+    }
+    if let Some(sisa) = path.strip_prefix(r"\\?\") {
+        return sisa.to_string();
+    }
+    path.to_string()
+}
+
 /// Path lokal yang ada dibuat absolut supaya aman setelah pindah folder.
 /// URL dibiarkan apa adanya.
 fn normalkan_repo(repo: &str) -> String {
     let p = Path::new(repo);
     if p.exists() {
         if let Ok(abs) = fs::canonicalize(p) {
-            return abs.to_string_lossy().to_string();
+            return buang_awalan_verbatim_windows(&abs.to_string_lossy());
         }
     }
     repo.to_string()
@@ -7087,7 +7105,9 @@ fn path_absolut_dalam(path: &Path, dalam: usize) -> PathBuf {
             for bagian in sisa.iter().rev() {
                 hasil.push(bagian);
             }
-            return hasil;
+            return PathBuf::from(buang_awalan_verbatim_windows(
+                &hasil.to_string_lossy(),
+            ));
         }
         // Symlink menggantung (target belum ada) tidak
         // bisa di-canonicalize, tapi tujuan nyatanya
@@ -15626,6 +15646,7 @@ mod tests {
         klasifikasi_target_symlink, pindai_symlink, terapkan_symlink,
         lfs_json, terapkan_lfs, terapkan_submodule, PointerLfs,
         versi_git_sah, versi_git_mendukung_reftable, nilai_refstorage_dari_config,
+        buang_awalan_verbatim_windows,
         usage, skrip_completion, FLAG_RESIMI,
         halaman_man, escape_roff, sintaks_flag_man, CONTOH_MAN, TANGGAL_MAN,
         validasi_archive_prefix, format_archive, label_archive, urai_numstat_stat,
@@ -17613,6 +17634,26 @@ mod tests {
         );
         assert!(nilai_refstorage_dari_config("[core]\nbare = true\n").is_empty());
         assert!(nilai_refstorage_dari_config("").is_empty());
+    }
+    #[test]
+    fn verbatim_windows_dibuang() {
+        assert_eq!(
+            buang_awalan_verbatim_windows(r"\\?\D:\a\_temp\repo"),
+            r"D:\a\_temp\repo"
+        );
+        assert_eq!(
+            buang_awalan_verbatim_windows(r"\\?\UNC\server\share\repo"),
+            r"\\server\share\repo"
+        );
+        assert_eq!(buang_awalan_verbatim_windows("/home/x/repo"), "/home/x/repo");
+        assert_eq!(
+            buang_awalan_verbatim_windows(r"D:\a\repo"),
+            r"D:\a\repo"
+        );
+        assert_eq!(
+            buang_awalan_verbatim_windows("https://contoh.id/repo.git"),
+            "https://contoh.id/repo.git"
+        );
     }
     #[test]
     fn completion_memuat_semua_flag_help_dan_tabel() {
