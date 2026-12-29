@@ -1,6 +1,7 @@
 #!/bin/sh
 # Official Hiji CI example: merge three repositories and prove the
-# result, in three checked stages:
+# result, in three checked stages plus a fourth .tar.br archive
+# stage that runs when this machine can write that format:
 #
 #   1. dry-run   hiji --output <merged> <a> <b> <c> --dry-run --json
 #   2. gabung    hiji --output <merged> <a> <b> <c> --json
@@ -10,8 +11,8 @@
 #                archive of the merged tree, next to the
 #                output folder; the archive ending may be
 #                .tar, .tar.gz, .tgz, .zip,
-#                .tar.xz, .tar.zst, .tar.bz2, or
-#                .tar.lz4, in
+#                .tar.xz, .tar.zst, .tar.bz2,
+#                .tar.lz4, or .tar.br, in
 #                any capitalisation, because
 #                archive endings are case-insensitive and
 #                .ZIP, .Tar.Gz, and .TGZ are equivalent to
@@ -21,6 +22,18 @@
 #   3. verify    hiji --verify --stat <merged> <a> <b> <c> --json
 #                (proof plus merged-tree summary, basis
 #                empty_tree, in one run)
+#   4. archive-br  a second merge writing merged.tar.br, checked
+#                in the JSON and, when brotli is on PATH, by
+#                listing the decompressed tar entries. This
+#                stage runs only when the local git provides a
+#                tar.br archive format or the brotli command is
+#                on PATH (hiji pipes the tar through brotli at
+#                the pinned quality 6 then); without either it
+#                is skipped with a note instead of failing, and
+#                hiji itself would fail that merge with
+#                archive_format_unsupported before creating the
+#                archive file, never writing another format
+#                under a .tar.br name.
 #
 # Three sources, not two: three is the smallest example that proves
 # histories accumulate and the merge commit gets one parent per
@@ -37,12 +50,14 @@
 #   HIJI_OUTPUT_DIR  merged repository folder; must stay inside
 #                    HIJI_WORK_DIR           (default: $HIJI_WORK_DIR/merged)
 #
-# Prerequisites: git, jq, and hiji (or HIJI_BIN) on PATH. This is a
+# Prerequisites: git, jq, and hiji (or HIJI_BIN) on PATH; brotli
+# is optional and only enables the archive-br stage. This is a
 # POSIX shell script, tested on Linux and macOS shells; on Windows
 # run it from Git Bash or WSL, not from cmd or PowerShell.
 #
 # The script stops at the first failing stage, exits non-zero, and
-# names the stage (dry-run, gabung, or verify) on stderr together
+# names the stage (dry-run, gabung, verify, or archive-br) on
+# stderr together
 # with that stage's JSON, including its failures list verbatim.
 # That includes a failed --stat count: the summary is requested
 # explicitly, so hiji exits 1 with stat_failed_after_merge (merge
@@ -148,5 +163,27 @@ run_stage gabung "$WORK/gabung.json" \
 run_stage verify "$WORK/verify.json" \
   '.ok == true and (.sources | length) == 3 and all(.sources[]; .status == "ok") and .stat.basis == "empty_tree" and .stat.tree_source == "verified_merge" and .stat.tree_commit == .merge_commit and .stat.total.files == ([.stat.per_source[].files] | add) and .stat.total.deletions == 0 and (.stat.per_source | length) == 3 and (.failures | length) == 0' \
   "$HIJI_BIN" --verify --stat "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" --json
+
+# Stage 4: .tar.br archive, only when this machine can write it
+# (a tar.br format from the local git, or brotli on PATH).
+if git archive --list 2>/dev/null | grep -qx 'tar.br' \
+  || command -v brotli >/dev/null 2>&1; then
+  run_stage archive-br "$WORK/archive-br.json" \
+    '.ok == true and (.sources | length) == 3 and (.archive | endswith("merged.tar.br")) and (.failures | length) == 0' \
+    "$HIJI_BIN" --output "$WORK/merged-br" "$REPO_A" "$REPO_B" "$REPO_C" \
+    --archive "$WORK/merged.tar.br" --json
+  [ -s "$WORK/merged.tar.br" ] \
+    || fail_setup "merged.tar.br archive was not written"
+  if command -v brotli >/dev/null 2>&1; then
+    brotli -dc "$WORK/merged.tar.br" | tar -tf - > "$WORK/archive-br-entries.txt" \
+      || fail_setup "merged.tar.br could not be decompressed and listed"
+    grep -q '^merged-br/' "$WORK/archive-br-entries.txt" \
+      || fail_setup "merged.tar.br entries do not sit under merged-br/"
+  else
+    echo "ci example note: merged.tar.br written via the local git tar.br format; no brotli on PATH to list its entries"
+  fi
+else
+  echo "ci example note: archive-br stage skipped, no tar.br format in the local git and no brotli on PATH"
+fi
 
 echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.Tar.Gz"
