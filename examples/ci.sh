@@ -4,6 +4,8 @@
 #
 #   1. dry-run   hiji --output <merged> <a> <b> <c> --dry-run --json
 #   2. gabung    hiji --output <merged> <a> <b> <c> --json
+#                (also writes merged.zip, a .zip archive of
+#                the merged tree, next to the output folder)
 #   3. verify    hiji --verify <merged> <a> <b> <c> --json
 #
 # Three sources, not two: three is the smallest example that proves
@@ -118,11 +120,13 @@ run_stage dry-run "$WORK/dry-run.json" \
   "$HIJI_BIN" --output "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" --dry-run --json
 
 run_stage gabung "$WORK/gabung.json" \
-  '.ok == true and (.sources | length) == 3 and (.merge_commit | length) >= 40 and (.failures | length) == 0' \
-  "$HIJI_BIN" --output "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" --json
+  '.ok == true and (.sources | length) == 3 and (.merge_commit | length) >= 40 and (.archive | endswith("merged.zip")) and (.failures | length) == 0' \
+  "$HIJI_BIN" --output "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" \
+  --archive "$WORK/merged.zip" --json
+[ -f "$WORK/merged.zip" ] || fail_setup "merged.zip archive was not written"
 
 run_stage verify "$WORK/verify.json" \
   '.ok == true and (.sources | length) == 3 and all(.sources[]; .status == "ok") and (.failures | length) == 0' \
   "$HIJI_BIN" --verify "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" --json
 
-echo "ci example ok: merged repository at $OUTPUT"
+echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.zip"
