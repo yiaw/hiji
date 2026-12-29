@@ -1,7 +1,8 @@
 #!/bin/sh
 # Official Hiji CI example: merge three repositories and prove the
-# result, in three checked stages plus a fourth .tar.br archive
-# stage that runs when this machine can write that format:
+# result, in three checked stages plus fourth .tar.br and
+# fifth .tar.lzma archive stages that run when this machine
+# can write those formats:
 #
 #   1. dry-run   hiji --output <merged> <a> <b> <c> --dry-run --json
 #   2. gabung    hiji --output <merged> <a> <b> <c> --json
@@ -12,7 +13,8 @@
 #                output folder; the archive ending may be
 #                .tar, .tar.gz, .tgz, .zip,
 #                .tar.xz, .tar.zst, .tar.bz2,
-#                .tar.lz4, or .tar.br, in
+#                .tar.lz4, .tar.br, or
+#                .tar.lzma, in
 #                any capitalisation, because
 #                archive endings are case-insensitive and
 #                .ZIP, .Tar.Gz, and .TGZ are equivalent to
@@ -34,6 +36,21 @@
 #                archive_format_unsupported before creating the
 #                archive file, never writing another format
 #                under a .tar.br name.
+#   5. archive-lzma  a third merge writing merged.tar.lzma
+#                (the legacy LZMA-Alone format), checked in
+#                the JSON and, when xz is on PATH, by listing
+#                the decompressed tar entries. This stage
+#                runs only when the local git provides a
+#                tar.lzma archive format or the xz command is
+#                on PATH (hiji pipes the tar through xz at
+#                the pinned --format=lzma -6 --compress
+#                --stdout --threads=1 then, with XZ_DEFAULTS
+#                and XZ_OPT cleared); without either it is
+#                skipped with a note instead of failing, and
+#                hiji itself would fail that merge with
+#                archive_format_unsupported before creating
+#                the archive file, never writing another
+#                format under a .tar.lzma name.
 #
 # Three sources, not two: three is the smallest example that proves
 # histories accumulate and the merge commit gets one parent per
@@ -50,13 +67,15 @@
 #   HIJI_OUTPUT_DIR  merged repository folder; must stay inside
 #                    HIJI_WORK_DIR           (default: $HIJI_WORK_DIR/merged)
 #
-# Prerequisites: git, jq, and hiji (or HIJI_BIN) on PATH; brotli
-# is optional and only enables the archive-br stage. This is a
+# Prerequisites: git, jq, and hiji (or HIJI_BIN) on PATH;
+# brotli and xz are optional and only enable the archive-br
+# and archive-lzma stages. This is a
 # POSIX shell script, tested on Linux and macOS shells; on Windows
 # run it from Git Bash or WSL, not from cmd or PowerShell.
 #
 # The script stops at the first failing stage, exits non-zero, and
-# names the stage (dry-run, gabung, verify, or archive-br) on
+# names the stage (dry-run, gabung, verify, archive-br, or
+# archive-lzma) on
 # stderr together
 # with that stage's JSON, including its failures list verbatim.
 # That includes a failed --stat count: the summary is requested
@@ -184,6 +203,28 @@ if git archive --list 2>/dev/null | grep -qx 'tar.br' \
   fi
 else
   echo "ci example note: archive-br stage skipped, no tar.br format in the local git and no brotli on PATH"
+fi
+
+# Stage 5: .tar.lzma archive, only when this machine can write
+# it (a tar.lzma format from the local git, or xz on PATH).
+if git archive --list 2>/dev/null | grep -qx 'tar.lzma' \
+  || command -v xz >/dev/null 2>&1; then
+  run_stage archive-lzma "$WORK/archive-lzma.json" \
+    '.ok == true and (.sources | length) == 3 and (.archive | endswith("merged.tar.lzma")) and (.failures | length) == 0' \
+    "$HIJI_BIN" --output "$WORK/merged-lzma" "$REPO_A" "$REPO_B" "$REPO_C" \
+    --archive "$WORK/merged.tar.lzma" --json
+  [ -s "$WORK/merged.tar.lzma" ] \
+    || fail_setup "merged.tar.lzma archive was not written"
+  if command -v xz >/dev/null 2>&1; then
+    xz -dc "$WORK/merged.tar.lzma" | tar -tf - > "$WORK/archive-lzma-entries.txt" \
+      || fail_setup "merged.tar.lzma could not be decompressed and listed"
+    grep -q '^merged-lzma/' "$WORK/archive-lzma-entries.txt" \
+      || fail_setup "merged.tar.lzma entries do not sit under merged-lzma/"
+  else
+    echo "ci example note: merged.tar.lzma written via the local git tar.lzma format; no xz on PATH to list its entries"
+  fi
+else
+  echo "ci example note: archive-lzma stage skipped, no tar.lzma format in the local git and no xz on PATH"
 fi
 
 echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.Tar.Gz"

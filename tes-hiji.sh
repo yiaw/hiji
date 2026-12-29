@@ -384,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4537,7 +4537,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4785,7 +4785,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4970,7 +4970,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5208,7 +5208,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5421,7 +5421,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5525,7 +5525,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5604,7 +5604,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5690,7 +5690,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5757,7 +5757,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5892,7 +5892,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 
 
 
@@ -6002,7 +6002,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6192,7 +6192,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6357,7 +6357,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 cd "$TMP"
 
 
@@ -7688,7 +7688,7 @@ CONTOH77="$AKAR/examples/ci.sh"
 [ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
 grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
   || gagal "README tidak menautkan examples/ci.sh"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 buat_repo ci77-a "isi CI A"
 buat_repo ci77-b "isi CI B"
 buat_repo ci77-c "isi CI C"
@@ -7917,7 +7917,7 @@ grep -qF "hiji --completion zsh > _hiji" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion zsh"
 grep -qF "hiji --completion fish >" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion fish"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 cd "$TMP"
 
 # halaman manual --man (0.56.0, tim Zeus+Aegir+Ra,
@@ -7949,7 +7949,7 @@ cmp -s "$TMP/man79.txt" "$TMP/man79-nogit.txt" \
 # struktur roff: .TH versi crate + tanggal tetap,
 # section wajib, murni ASCII tanpa ANSI/NUL,
 # newline akhir, tidak ada baris makro asing
-head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.61.0" "User Commands"' \
+head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.62.0" "User Commands"' \
   || gagal "--man baris .TH salah: $(head -1 "$TMP/man79.txt")"
 for bagian79 in ".SH NAME" ".SH SYNOPSIS" ".SH DESCRIPTION" ".SH OPTIONS" \
     ".SH EXAMPLES" ".EX" ".EE" '.SH "EXIT STATUS"' '.SH "SEE ALSO"'; do
@@ -8055,7 +8055,7 @@ grep -qF "hiji --man > hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh hiji --man > hiji.1"
 grep -qF "hiji --man > ~/.local/share/man/man1/hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang man page"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 cd "$TMP"
 
 
@@ -8126,7 +8126,7 @@ grep -q 'invalid_message_template' "$TMP/out80j.json" \
   || gagal "template stdin tidak berkode invalid_message_template"
 grep -qF -- "--message-file - --json" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pipe stdin"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 cd "$TMP"
 
 
@@ -8372,7 +8372,7 @@ grep -qF -- '\-\-archive\-prefix' "$TMP/man81.txt" \
   || gagal "man tidak memuat --archive-prefix"
 grep -qF "hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 cd "$TMP"
 
 
@@ -8585,7 +8585,7 @@ grep -q '"code":"archive_format_unsupported"' "$TMP/out82tanpagz.json" \
 "$BIN" --help > "$TMP/help82.txt" || gagal "help .tar.gz gagal"
 grep -q -- '--archive <file>' "$TMP/help82.txt" \
   || gagal "help tidak memuat --archive"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' "$TMP/help82.txt" \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' "$TMP/help82.txt" \
   || gagal "help tidak menyebut .tar or .tar.gz"
 grep -qF 'archive_format_unsupported' "$TMP/help82.txt" \
   || gagal "help tidak menyebut archive_format_unsupported"
@@ -8594,7 +8594,7 @@ grep -qF 'archive_format_unsupported' "$TMP/help82.txt" \
 for shell82 in zsh fish; do
   "$BIN" --completion "$shell82" > "$TMP/completion82.txt" \
     || gagal "completion $shell82 .tar.gz gagal"
-  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' "$TMP/completion82.txt" \
+  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' "$TMP/completion82.txt" \
     || gagal "completion $shell82 tidak menyebut .tar or .tar.gz"
 done
 "$BIN" --completion bash > "$TMP/completion82.bash"
@@ -8617,13 +8617,13 @@ grep -qx 'sub' "$TMP/comp82-hasil.txt" \
 grep -qx 'c.tgz' "$TMP/comp82-hasil.txt" \
   || gagal "completion bash tidak menyarankan c.tgz"
 "$BIN" --completion zsh > "$TMP/completion82.zsh"
-grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.)"' "$TMP/completion82.zsh" \
+grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.) *.[tT][aA][rR].[lL][zZ][mM][aA](-.)"' "$TMP/completion82.zsh" \
   || gagal "completion zsh tidak menyaring .tar/.tar.gz"
 "$BIN" --completion fish > "$TMP/completion82.fish"
 grep -qF '__fish_complete_suffix .tar' "$TMP/completion82.fish" \
   || gagal "completion fish tidak menyaring .tar/.tar.gz"
 "$BIN" --man > "$TMP/man82.txt" || gagal "man .tar.gz gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' "$TMP/man82.txt" \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' "$TMP/man82.txt" \
   || gagal "man tidak menyebut .tar or .tar.gz"
 grep -qF 'merged.tar.gz' "$TMP/man82.txt" \
   || gagal "man tidak memuat contoh .tar.gz"
@@ -8633,7 +8633,7 @@ grep -qF "not proof of source origin or authenticity" "$AKAR/README.md" \
   || gagal "README tidak menyebut arsip bukan bukti asal"
 grep -qF "gzip bytes are not promised identical" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte gzip tidak dijanjikan identik"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 cd "$TMP"
 
 
@@ -8883,14 +8883,14 @@ grep -q '"code":"archive_format_unsupported"' "$TMP/out83tanpazip.json" \
 # paritas permukaan: help, completion, man, README,
 # contoh CI menyebut .zip serentak (Sol/Sekhmet)
 "$BIN" --help > "$TMP/help83.txt" || gagal "help .zip gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' "$TMP/help83.txt" \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' "$TMP/help83.txt" \
   || gagal "help tidak menyebut keenam akhiran arsip"
 grep -qF 'archive_format_unsupported' "$TMP/help83.txt" \
   || gagal "help .zip tidak menyebut archive_format_unsupported"
 for shell83 in zsh fish; do
   "$BIN" --completion "$shell83" > "$TMP/completion83.txt" \
     || gagal "completion $shell83 .zip gagal"
-  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' "$TMP/completion83.txt" \
+  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' "$TMP/completion83.txt" \
     || gagal "completion $shell83 tidak menyebut keenam akhiran arsip"
 done
 "$BIN" --completion bash > "$TMP/completion83.bash"
@@ -8910,13 +8910,13 @@ grep -qx 'd.zip' "$TMP/comp83-hasil.txt" \
 grep -qx 'c.tgz' "$TMP/comp83-hasil.txt" \
   || gagal "completion bash tidak menyarankan c.tgz"
 "$BIN" --completion zsh > "$TMP/completion83.zsh"
-grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.)"' "$TMP/completion83.zsh" \
+grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.) *.[tT][aA][rR].[lL][zZ][mM][aA](-.)"' "$TMP/completion83.zsh" \
   || gagal "completion zsh tidak menyaring .zip"
 "$BIN" --completion fish > "$TMP/completion83.fish"
 grep -qF '__fish_complete_suffix .tar' "$TMP/completion83.fish" \
   || gagal "completion fish tidak menyaring .zip"
 "$BIN" --man > "$TMP/man83.txt" || gagal "man .zip gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' "$TMP/man83.txt" \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' "$TMP/man83.txt" \
   || gagal "man tidak menyebut keenam akhiran arsip"
 grep -qF 'merged.zip' "$TMP/man83.txt" \
   || gagal "man tidak memuat contoh .zip"
@@ -8930,7 +8930,7 @@ grep -qF "zip bytes are likewise not" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte zip tidak dijanjikan identik"
 grep -qF 'merged.Tar.Gz' "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut merged.Tar.Gz"
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 cd "$TMP"
 
 # 84. --archive <berkas.tgz>: alias pendek tar+gzip
@@ -9162,14 +9162,14 @@ grep -q '"code":"archive_format_unsupported"' "$TMP/out84tanpatgz.json" \
 # contoh CI menyebut keenam akhiran .tar, .tar.gz,
 # .tgz, .zip serentak (Thoth)
 "$BIN" --help > "$TMP/help84.txt" || gagal "help .tgz gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' "$TMP/help84.txt" \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' "$TMP/help84.txt" \
   || gagal "help tidak menyebut keenam akhiran arsip"
 grep -qF 'archive_format_unsupported' "$TMP/help84.txt" \
   || gagal "help .tgz tidak menyebut archive_format_unsupported"
 for shell84 in zsh fish; do
   "$BIN" --completion "$shell84" > "$TMP/completion84.txt" \
     || gagal "completion $shell84 .tgz gagal"
-  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' "$TMP/completion84.txt" \
+  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' "$TMP/completion84.txt" \
     || gagal "completion $shell84 tidak menyebut keenam akhiran"
 done
 "$BIN" --completion bash > "$TMP/completion84.bash"
@@ -9191,7 +9191,7 @@ grep -qx 'd.zip' "$TMP/comp84-hasil.txt" \
 grep -qx 'e.TGZ' "$TMP/comp84-hasil.txt" \
   || gagal "completion bash tidak menyarankan e.TGZ"
 "$BIN" --completion zsh > "$TMP/completion84.zsh"
-grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.)"' \
+grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.) *.[tT][aA][rR].[lL][zZ][mM][aA](-.)"' \
   "$TMP/completion84.zsh" \
   || gagal "completion zsh tidak menyaring .tgz"
 "$BIN" --completion fish > "$TMP/completion84.fish"
@@ -9199,7 +9199,7 @@ grep -qF '__fish_complete_suffix .tar' \
   "$TMP/completion84.fish" \
   || gagal "completion fish tidak menyaring .tgz"
 "$BIN" --man > "$TMP/man84.txt" || gagal "man .tgz gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' "$TMP/man84.txt" \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' "$TMP/man84.txt" \
   || gagal "man tidak menyebut keenam akhiran arsip"
 grep -qF 'merged.tgz' "$TMP/man84.txt" \
   || gagal "man tidak memuat contoh .tgz"
@@ -9207,7 +9207,7 @@ grep -qF "hiji repo-a repo-b merged --archive merged.tgz --json" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive .tgz"
 grep -qF "an alias, not a different format" "$AKAR/README.md" \
   || gagal "README tidak menyebut .tgz alias bukan format baru"
-grep -qF ".tar.br, in" "$AKAR/examples/ci.sh" \
+grep -qF ".tar.lzma, in" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut keenam akhiran arsip"
 
 # 85. --stat: isi pohon gabungan lawan pohon kosong, total +
@@ -10051,7 +10051,7 @@ fi
 # README, contoh CI menyebut keenam akhiran
 # serentak (Ran), tanpa daftar lama tertinggal
 "$BIN" --help > "$TMP/help88.txt" || gagal "help xz/zst gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
   "$TMP/help88.txt" \
   || gagal "help tidak menyebut keenam akhiran arsip"
 grep -qF 'archive_format_unsupported' "$TMP/help88.txt" \
@@ -10059,7 +10059,7 @@ grep -qF 'archive_format_unsupported' "$TMP/help88.txt" \
 for shell88 in zsh fish; do
   "$BIN" --completion "$shell88" > "$TMP/completion88.txt" \
     || gagal "completion $shell88 xz/zst gagal"
-  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
     "$TMP/completion88.txt" \
     || gagal "completion $shell88 tidak menyebut keenam akhiran"
 done
@@ -10087,7 +10087,7 @@ grep -qx 'g.TAR.XZ' "$TMP/comp88-hasil.txt" \
 grep -qx 'h.xz' "$TMP/comp88-hasil.txt" \
   && gagal "completion bash menyarankan h.xz yang ditolak"
 "$BIN" --completion zsh > "$TMP/completion88.zsh"
-grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.)"' \
+grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.) *.[tT][aA][rR].[lL][zZ][mM][aA](-.)"' \
   "$TMP/completion88.zsh" \
   || gagal "completion zsh tidak menyaring .tar.xz/.tar.zst"
 "$BIN" --completion fish > "$TMP/completion88.fish"
@@ -10095,7 +10095,7 @@ grep -qF '__fish_complete_suffix .tar' \
   "$TMP/completion88.fish" \
   || gagal "completion fish tidak menyaring .tar.xz/.tar.zst"
 "$BIN" --man > "$TMP/man88.txt" || gagal "man xz/zst gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
   "$TMP/man88.txt" \
   || gagal "man tidak menyebut keenam akhiran arsip"
 grep -qF 'merged.tar.xz' "$TMP/man88.txt" \
@@ -10106,7 +10106,7 @@ grep -qF "hiji repo-a repo-b merged --archive merged.tar.xz --json" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive .tar.xz"
 grep -qF "hiji repo-a repo-b merged --archive merged.tar.zst --json" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive .tar.zst"
-grep -qF ".tar.br, in" "$AKAR/examples/ci.sh" \
+grep -qF ".tar.lzma, in" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut keenam akhiran arsip"
 
 
@@ -10808,23 +10808,23 @@ SHIM91
     || gagal "pengulangan sesudah archive_failed .tar.bz2 harusnya lolos"
 fi
 # paritas permukaan: help, completion, man,
-# README, contoh CI menyebut kesembilan akhiran
+# README, contoh CI menyebut kesepuluh akhiran
 # serentak, tanpa daftar lama tertinggal
 "$BIN" --help > "$TMP/help91.txt" || gagal "help bz2 gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
   "$TMP/help91.txt" \
-  || gagal "help tidak menyebut kesembilan akhiran arsip"
+  || gagal "help tidak menyebut kesepuluh akhiran arsip"
 grep -qF 'archive_format_unsupported' "$TMP/help91.txt" \
   || gagal "help bz2 tidak menyebut archive_format_unsupported"
 for shell91 in zsh fish; do
   "$BIN" --completion "$shell91" > "$TMP/completion91.txt" \
     || gagal "completion $shell91 bz2 gagal"
-  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
     "$TMP/completion91.txt" \
-    || gagal "completion $shell91 tidak menyebut kesembilan akhiran"
+    || gagal "completion $shell91 tidak menyebut kesepuluh akhiran"
 done
 "$BIN" --completion bash > "$TMP/completion91.bash"
-grep -qF '*.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]' \
+grep -qF '*.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]|*.[tT][aA][rR].[lL][zZ][mM][aA]' \
   "$TMP/completion91.bash" \
   || gagal "completion bash tidak menyaring .tar.bz2"
 mkdir -p "$TMP/comp91"
@@ -10845,7 +10845,7 @@ done
 grep -qx 'h.bz2' "$TMP/comp91-hasil.txt" \
   && gagal "completion bash menyarankan h.bz2 yang ditolak"
 "$BIN" --completion zsh > "$TMP/completion91.zsh"
-grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.)"' \
+grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.) *.[tT][aA][rR].[lL][zZ][mM][aA](-.)"' \
   "$TMP/completion91.zsh" \
   || gagal "completion zsh tidak menyaring .tar.bz2"
 "$BIN" --completion fish > "$TMP/completion91.fish"
@@ -10854,15 +10854,15 @@ grep -qF '__fish_complete_suffix .tar' "$TMP/completion91.fish" \
 grep -qF ' .tar.BZ2' "$TMP/completion91.fish" \
   || gagal "completion fish tidak mendaftar .tar.BZ2"
 "$BIN" --man > "$TMP/man91.txt" || gagal "man bz2 gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
   "$TMP/man91.txt" \
-  || gagal "man tidak menyebut kesembilan akhiran arsip"
+  || gagal "man tidak menyebut kesepuluh akhiran arsip"
 grep -qF 'merged.tar.bz2' "$TMP/man91.txt" \
   || gagal "man tidak memuat contoh .tar.bz2"
 grep -qF "hiji repo-a repo-b merged --archive merged.tar.bz2 --json" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive .tar.bz2"
-grep -qF ".tar.br, in" "$AKAR/examples/ci.sh" \
-  || gagal "contoh CI tidak menyebut kesembilan akhiran arsip"
+grep -qF ".tar.lzma, in" "$AKAR/examples/ci.sh" \
+  || gagal "contoh CI tidak menyebut kesepuluh akhiran arsip"
 
 # 92. --archive <berkas.tar.lz4> (0.60.0, run
 # 30 Des 01.01, tim Zeus+Aegir+Ra): akhiran
@@ -11158,23 +11158,23 @@ grep -q '"code":"archive_failed"' "$TMP/out92gagal.json" \
 [ ! -e "$TMP/hasil92-gagal" ] \
   || gagal "output tertinggal sesudah archive_failed .tar.lz4"
 # paritas permukaan: help, completion, man,
-# README, contoh CI menyebut kesembilan akhiran
+# README, contoh CI menyebut kesepuluh akhiran
 # serentak, tanpa daftar lama tertinggal
 "$BIN" --help > "$TMP/help92.txt" || gagal "help lz4 gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
   "$TMP/help92.txt" \
-  || gagal "help tidak menyebut kesembilan akhiran arsip"
+  || gagal "help tidak menyebut kesepuluh akhiran arsip"
 grep -qF 'archive_format_unsupported' "$TMP/help92.txt" \
   || gagal "help lz4 tidak menyebut archive_format_unsupported"
 for shell92 in zsh fish; do
   "$BIN" --completion "$shell92" > "$TMP/completion92.txt" \
     || gagal "completion $shell92 lz4 gagal"
-  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
     "$TMP/completion92.txt" \
-    || gagal "completion $shell92 tidak menyebut kesembilan akhiran"
+    || gagal "completion $shell92 tidak menyebut kesepuluh akhiran"
 done
 "$BIN" --completion bash > "$TMP/completion92.bash"
-grep -qF '*.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]' \
+grep -qF '*.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]|*.[tT][aA][rR].[lL][zZ][mM][aA]' \
   "$TMP/completion92.bash" \
   || gagal "completion bash tidak menyaring .tar.lz4"
 mkdir -p "$TMP/comp92"
@@ -11196,7 +11196,7 @@ done
 grep -qx 'i.lz4' "$TMP/comp92-hasil.txt" \
   && gagal "completion bash menyarankan i.lz4 yang ditolak"
 "$BIN" --completion zsh > "$TMP/completion92.zsh"
-grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.)"' \
+grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.) *.[tT][aA][rR].[lL][zZ][mM][aA](-.)"' \
   "$TMP/completion92.zsh" \
   || gagal "completion zsh tidak menyaring .tar.lz4"
 "$BIN" --completion fish > "$TMP/completion92.fish"
@@ -11205,15 +11205,15 @@ grep -qF '__fish_complete_suffix .tar' "$TMP/completion92.fish" \
 grep -qF ' .tar.LZ4' "$TMP/completion92.fish" \
   || gagal "completion fish tidak mendaftar .tar.LZ4"
 "$BIN" --man > "$TMP/man92.txt" || gagal "man lz4 gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
   "$TMP/man92.txt" \
-  || gagal "man tidak menyebut kesembilan akhiran arsip"
+  || gagal "man tidak menyebut kesepuluh akhiran arsip"
 grep -qF 'merged.tar.lz4' "$TMP/man92.txt" \
   || gagal "man tidak memuat contoh .tar.lz4"
 grep -qF "hiji repo-a repo-b merged --archive merged.tar.lz4 --json" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive .tar.lz4"
-grep -qF ".tar.br, in" "$AKAR/examples/ci.sh" \
-  || gagal "contoh CI tidak menyebut kesembilan akhiran arsip"
+grep -qF ".tar.lzma, in" "$AKAR/examples/ci.sh" \
+  || gagal "contoh CI tidak menyebut kesepuluh akhiran arsip"
 
 # 93. --archive <berkas.tar.br> (0.61.0, run
 # 30 Des 02.01, tim Zeus+Aegir+Ra):
@@ -11592,12 +11592,12 @@ grep -q '"code":"archive_failed"' "$TMP/out93hulu.json" \
 [ ! -e "$TMP/hasil93-hulu" ] \
   || gagal "output tertinggal sesudah tar hulu gagal .tar.br"
 # paritas permukaan: help, completion, man,
-# README, contoh CI menyebut kesembilan akhiran
+# README, contoh CI menyebut kesepuluh akhiran
 # serentak, tanpa daftar lama tertinggal
 "$BIN" --help > "$TMP/help93.txt" || gagal "help br gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
   "$TMP/help93.txt" \
-  || gagal "help tidak menyebut kesembilan akhiran arsip"
+  || gagal "help tidak menyebut kesepuluh akhiran arsip"
 grep -qF 'archive_format_unsupported' "$TMP/help93.txt" \
   || gagal "help br tidak menyebut archive_format_unsupported"
 grep -qF 'brotli at the pinned quality 6' "$TMP/help93.txt" \
@@ -11605,12 +11605,12 @@ grep -qF 'brotli at the pinned quality 6' "$TMP/help93.txt" \
 for shell93 in zsh fish; do
   "$BIN" --completion "$shell93" > "$TMP/completion93.txt" \
     || gagal "completion $shell93 br gagal"
-  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
     "$TMP/completion93.txt" \
-    || gagal "completion $shell93 tidak menyebut kesembilan akhiran"
+    || gagal "completion $shell93 tidak menyebut kesepuluh akhiran"
 done
 "$BIN" --completion bash > "$TMP/completion93.bash"
-grep -qF '*.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]' \
+grep -qF '*.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]|*.[tT][aA][rR].[lL][zZ][mM][aA]' \
   "$TMP/completion93.bash" \
   || gagal "completion bash tidak menyaring .tar.br"
 mkdir -p "$TMP/comp93"
@@ -11632,7 +11632,7 @@ done
 grep -qx 'j.br' "$TMP/comp93-hasil.txt" \
   && gagal "completion bash menyarankan j.br yang ditolak"
 "$BIN" --completion zsh > "$TMP/completion93.zsh"
-grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.)"' \
+grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.) *.[tT][aA][rR].[lL][zZ][mM][aA](-.)"' \
   "$TMP/completion93.zsh" \
   || gagal "completion zsh tidak menyaring .tar.br"
 "$BIN" --completion fish > "$TMP/completion93.fish"
@@ -11641,19 +11641,470 @@ grep -qF '__fish_complete_suffix .tar' "$TMP/completion93.fish" \
 grep -qF ' .tar.BR' "$TMP/completion93.fish" \
   || gagal "completion fish tidak mendaftar .tar.BR"
 "$BIN" --man > "$TMP/man93.txt" || gagal "man br gagal"
-grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, or .tar.br' \
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
   "$TMP/man93.txt" \
-  || gagal "man tidak menyebut kesembilan akhiran arsip"
+  || gagal "man tidak menyebut kesepuluh akhiran arsip"
 grep -qF 'merged.tar.br' "$TMP/man93.txt" \
   || gagal "man tidak memuat contoh .tar.br"
 grep -qF "hiji repo-a repo-b merged --archive merged.tar.br --json" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive .tar.br"
-grep -qF ".tar.br, in" "$AKAR/examples/ci.sh" \
-  || gagal "contoh CI tidak menyebut kesembilan akhiran arsip"
+grep -qF ".tar.lzma, in" "$AKAR/examples/ci.sh" \
+  || gagal "contoh CI tidak menyebut kesepuluh akhiran arsip"
 grep -qF "archive-br" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak punya tahap archive-br .tar.br"
 
-[ "$("$BIN" --version)" = "hiji 0.61.0" ] || gagal "version bukan hiji 0.61.0"
+# 94. --archive <berkas.tar.lzma> (0.62.0, run
+# 30 Des 03.01, tim Zeus+Aegir+Ra): akhiran
+# kesepuluh yang sah, tidak peka huruf
+# besar/kecil (.TAR.LZMA/.Tar.Lzma diterima,
+# sejajar akhiran lain), nama dasar tidak
+# kosong (.tar.lzma polos dan ..tar.lzma
+# ditolak, .hidden.tar.lzma sah), akhiran
+# bertumpuk (.tar.lzma.zip, .tgz.lzma) dan
+# .lzma saja ditolak invalid_archive sebelum
+# menulis; format git kustom tar.lzma dipakai
+# lebih dulu bila terdaftar, selain itu tar
+# dialirkan lewat xz di PATH dengan argv
+# dipaku --format=lzma -6 --compress --stdout
+# --threads=1 (LZMA-Alone usang, bukan wadah
+# xz modern; Thoth), tanpa shell, nama
+# berkas/prefix tidak pernah jadi argumen xz,
+# XZ_DEFAULTS/XZ_OPT dikosongkan (Set);
+# tanpa keduanya gagal
+# archive_format_unsupported sebelum berkas
+# tujuan dibuat, tanpa jatuh ke format lain;
+# gagal di tengah aliran archive_failed tanpa
+# arsip parsial/output tertinggal. Isi pohon
+# sama akhiran lain (prefix/export-ignore/
+# subst/symlink/executable identik), JSON
+# archive tetap string/null tanpa field
+# format, penerima butuh pembuka LZMA, byte
+# tidak dijanjikan identik antarversi xz.
+# xz asli ada di VM run ini, jadi isi arsip
+# dibuka xz -dc beneran di bawah; kontrak
+# proses juga dibuktikan stub terkendali.
+mkdir -p "$TMP/repo-lzma-a/sub" "$TMP/repo-lzma-b"
+cd "$TMP/repo-lzma-a" && git init -q -b main
+printf 'rahasia export-ignore\nversi.txt export-subst\n' > .gitattributes
+echo "isi lzma A" > isi.txt
+echo "bersarang lzma A" > sub/bersarang.txt
+echo "jangan ikut arsip lzma" > rahasia
+printf 'commit $Format:%%H$\n' > versi.txt
+printf '#!/bin/sh\necho jalan\n' > jalan.sh && chmod +x jalan.sh
+ln -s isi.txt tautan
+git add . && git commit -qm "commit lzma a"
+cd "$TMP/repo-lzma-b" && git init -q -b main
+echo "isi lzma B" > isi.txt
+git add . && git commit -qm "commit lzma b"
+cd "$TMP"
+ADA_XZ94=0; command -v xz > /dev/null 2>&1 && ADA_XZ94=1
+[ "$ADA_XZ94" = 1 ] \
+  || echo "catatan: xz asli tidak tersedia, isi .tar.lzma dibuktikan stub terkendali"
+if [ "$ADA_XZ94" = 1 ]; then
+  # sukses .tar.lzma asli: JSON path persis tanpa
+  # field format, isi dibuka xz -dc cocok
+  # manifest pohon HEAD (export-ignore keluar,
+  # export-subst terganti), --stat ikut jalan
+  "$BIN" "$TMP/repo-lzma-a" "$TMP/repo-lzma-b" "$TMP/hasil-lzma94" \
+    --archive "$TMP/arsip94.tar.lzma" --stat --json \
+    > "$TMP/out94.json" \
+    || gagal "gabung --archive .tar.lzma harusnya lolos"
+  grep -q "\"archive\":\"$TMP/arsip94.tar.lzma\"" "$TMP/out94.json" \
+    || gagal "json archive .tar.lzma bukan path persis seperti diberikan"
+  grep -q 'archive_format' "$TMP/out94.json" \
+    && gagal "json .tar.lzma tidak boleh punya field format arsip baru"
+  [ -f "$TMP/arsip94.tar.lzma" ] || gagal "berkas .tar.lzma tidak jadi"
+  git -C "$TMP/hasil-lzma94" ls-tree -r --name-only HEAD \
+    > "$TMP/pohon94.txt"
+  OID94="$(git -C "$TMP/hasil-lzma94" rev-parse HEAD)"
+  xz -dc "$TMP/arsip94.tar.lzma" > "$TMP/arsip94.tar" \
+    || gagal "xz -dc arsip94.tar.lzma gagal"
+  python3 - "$TMP/arsip94.tar" "$TMP/pohon94.txt" "$OID94" <<'PY94' \
+    || gagal "isi .tar.lzma asli tidak cocok pohon HEAD"
+import sys, tarfile
+tf = tarfile.open(sys.argv[1], "r:")
+anggota = tf.getmembers()
+nama = [m.name for m in anggota]
+assert nama, "tar.lzma kosong"
+assert all(n == "hasil-lzma94" or n.startswith("hasil-lzma94/")
+           for n in nama), nama
+assert not any(".git/" in n or n.startswith("/")
+               or ".." in n.split("/") for n in nama), nama
+assert not any("rahasia" in n for n in nama), nama
+pohon = {l.strip() for l in open(sys.argv[2]) if l.strip()}
+pohon.discard("repo-lzma-a/rahasia")
+berkas = {m.name[len("hasil-lzma94/"):] for m in anggota
+          if m.isfile() or m.issym()}
+assert berkas == pohon, (berkas, pohon)
+isi = {m.name: tf.extractfile(m).read()
+       for m in anggota if m.isfile()}
+assert isi["hasil-lzma94/repo-lzma-a/isi.txt"] == b"isi lzma A\n"
+assert isi["hasil-lzma94/repo-lzma-b/isi.txt"] == b"isi lzma B\n"
+assert isi["hasil-lzma94/repo-lzma-a/versi.txt"] == \
+    ("commit " + sys.argv[3] + "\n").encode()
+tautan = tf.getmember("hasil-lzma94/repo-lzma-a/tautan")
+assert tautan.issym() and tautan.linkname == "isi.txt", tautan
+jalan = tf.getmember("hasil-lzma94/repo-lzma-a/jalan.sh")
+assert jalan.mode & 0o111, "bit executable hilang"
+PY94
+fi
+# stub terkendali: git shim --list cuma empat
+# format lama, xz stub mencatat argv lalu
+# meneruskan stdin apa adanya (cat), jadi isi
+# berkas adalah tar polos yang bisa diperiksa
+# dan kontrak prosesnya terbukti persis
+mkdir -p "$TMP/bin94-stub"
+GIT_ASLI94="$(command -v git)"
+cat > "$TMP/bin94-stub/git" <<SHIM94
+#!/bin/sh
+if [ "\$1" = archive ] && [ "\$2" = "--list" ]; then
+  printf 'tar\ntgz\ntar.gz\nzip\n'
+  exit 0
+fi
+exec "$GIT_ASLI94" "\$@"
+SHIM94
+cat > "$TMP/bin94-stub/xz" <<SHIM94
+#!/bin/sh
+if [ "\$1" = "--version" ]; then
+  echo "xz stub 94"
+  exit 0
+fi
+printf '%s|%s|%s\n' "\$*" "\${XZ_DEFAULTS-}" "\${XZ_OPT-}" > "$TMP/xz-argv94.txt"
+exec cat
+SHIM94
+chmod +x "$TMP/bin94-stub/git" "$TMP/bin94-stub/xz"
+XZ_DEFAULTS="--format=xz" XZ_OPT="--format=xz" \
+PATH="$TMP/bin94-stub:$PATH" "$BIN" "$TMP/repo-lzma-a" \
+  "$TMP/repo-lzma-b" "$TMP/hasil94-stub" \
+  --archive "$TMP/arsip94-stub.tar.lzma" --stat --json \
+  > "$TMP/out94stub.json" \
+  || gagal ".tar.lzma lewat stub xz harusnya lolos"
+[ "$(cat "$TMP/xz-argv94.txt")" = "--format=lzma -6 --compress --stdout --threads=1||" ] \
+  || gagal "argv xz bukan --format=lzma -6 --compress --stdout --threads=1 dengan env kosong: $(cat "$TMP/xz-argv94.txt")"
+grep -q "\"archive\":\"$TMP/arsip94-stub.tar.lzma\"" \
+  "$TMP/out94stub.json" \
+  || gagal "json archive stub .tar.lzma bukan path persis"
+grep -q 'archive_format' "$TMP/out94stub.json" \
+  && gagal "json stub .tar.lzma punya field format arsip baru"
+OID94S="$(git -C "$TMP/hasil94-stub" rev-parse HEAD)"
+python3 - "$TMP/arsip94-stub.tar.lzma" "$OID94S" <<'PY94' \
+  || gagal "isi tar lewat stub xz tidak cocok"
+import sys, tarfile
+tf = tarfile.open(sys.argv[1], "r:")
+anggota = tf.getmembers()
+nama = [m.name for m in anggota]
+assert all(n == "hasil94-stub" or n.startswith("hasil94-stub/")
+           for n in nama), nama
+assert not any("rahasia" in n or ".git/" in n for n in nama), nama
+isi = {m.name: tf.extractfile(m).read()
+       for m in anggota if m.isfile()}
+assert isi["hasil94-stub/repo-lzma-a/isi.txt"] == b"isi lzma A\n"
+assert isi["hasil94-stub/repo-lzma-b/isi.txt"] == b"isi lzma B\n"
+assert isi["hasil94-stub/repo-lzma-a/versi.txt"] == \
+    ("commit " + sys.argv[2] + "\n").encode()
+tautan = tf.getmember("hasil94-stub/repo-lzma-a/tautan")
+assert tautan.issym() and tautan.linkname == "isi.txt", tautan
+jalan = tf.getmember("hasil94-stub/repo-lzma-a/jalan.sh")
+assert jalan.mode & 0o111, "bit executable hilang"
+PY94
+# format git kustom tar.lzma terdaftar dipakai
+# lebih dulu: git shim mendaftar tar.lzma dan
+# melayani --format=tar.lzma sebagai tar polos,
+# xz stub di PATH yang sama gagal bila
+# dipanggil dan mencatat panggilan; gabung
+# harus lolos tanpa xz tersentuh
+mkdir -p "$TMP/bin94-kustom"
+cat > "$TMP/bin94-kustom/git" <<SHIM94
+#!/bin/sh
+if [ "\$1" = archive ] && [ "\$2" = "--list" ]; then
+  printf 'tar\ntgz\ntar.gz\nzip\ntar.lzma\n'
+  exit 0
+fi
+if [ "\$1" = archive ]; then
+  case "\$2" in
+    --format=tar.lzma)
+      shift 2
+      exec "$GIT_ASLI94" archive --format=tar "\$@"
+      ;;
+  esac
+fi
+exec "$GIT_ASLI94" "\$@"
+SHIM94
+cat > "$TMP/bin94-kustom/xz" <<SHIM94
+#!/bin/sh
+printf '%s\n' "\$*" > "$TMP/xz-kustom-dipanggil94.txt"
+echo "xz stub kustom tidak boleh dipanggil" >&2
+exit 1
+SHIM94
+chmod +x "$TMP/bin94-kustom/git" "$TMP/bin94-kustom/xz"
+PATH="$TMP/bin94-kustom" "$BIN" "$TMP/repo-lzma-a" \
+  "$TMP/repo-lzma-b" "$TMP/hasil94-kustom" \
+  --archive "$TMP/arsip94-kustom.tar.lzma" --json \
+  > "$TMP/out94kustom.json" \
+  || gagal ".tar.lzma format git kustom harusnya lolos tanpa xz"
+[ ! -e "$TMP/xz-kustom-dipanggil94.txt" ] \
+  || gagal "xz dipanggil padahal format git kustom tar.lzma terdaftar"
+[ -s "$TMP/arsip94-kustom.tar.lzma" ] \
+  || gagal "berkas .tar.lzma format git kustom tidak jadi"
+python3 - "$TMP/arsip94-kustom.tar.lzma" <<'PY94' \
+  || gagal "isi tar format git kustom tidak cocok"
+import sys, tarfile
+tf = tarfile.open(sys.argv[1], "r:")
+nama = [m.name for m in tf.getmembers()]
+assert all(n == "hasil94-kustom" or n.startswith("hasil94-kustom/")
+           for n in nama), nama
+assert not any("rahasia" in n or ".git/" in n for n in nama), nama
+PY94
+# kapitalisasi .TAR.LZMA/.Tar.Lzma setara .tar.lzma:
+# JSON path persis, label ringkasan tar+lzma
+PATH="$TMP/bin94-stub:$PATH" "$BIN" "$TMP/repo-lzma-a" \
+  "$TMP/repo-lzma-b" "$TMP/hasil94-besar" \
+  --archive="$TMP/arsip94.TAR.LZMA" --json \
+  > "$TMP/out94besar.json" \
+  || gagal "gabung .TAR.LZMA harusnya lolos setara .tar.lzma"
+grep -q "\"archive\":\"$TMP/arsip94.TAR.LZMA\"" \
+  "$TMP/out94besar.json" \
+  || gagal "json archive .TAR.LZMA bukan path persis seperti diberikan"
+PATH="$TMP/bin94-stub:$PATH" "$BIN" "$TMP/repo-lzma-a" \
+  "$TMP/repo-lzma-b" "$TMP/hasil94-label" \
+  --archive "$TMP/arsip94-label.Tar.Lzma" > "$TMP/out94label.txt" \
+  || gagal "gabung .Tar.Lzma label harusnya lolos"
+grep -q '(tar+lzma pohon commit gabungan' "$TMP/out94label.txt" \
+  || gagal "ringkasan sukses .Tar.Lzma tidak menyebut tar+lzma"
+# nama tersembunyi .hidden.tar.lzma sah
+PATH="$TMP/bin94-stub:$PATH" "$BIN" "$TMP/repo-lzma-a" \
+  "$TMP/repo-lzma-b" "$TMP/hasil94-hidden" \
+  --archive "$TMP/.hidden.tar.lzma" > /dev/null \
+  || gagal "gabung .hidden.tar.lzma harusnya lolos"
+[ -f "$TMP/.hidden.tar.lzma" ] \
+  || gagal "berkas .hidden.tar.lzma tidak jadi"
+# nama berkas berisi metakarakter shell tidak
+# pernah jadi argumen shell: berkas jadi persis
+# namanya, tidak ada berkas suntikan tercipta,
+# argv xz tetap argv dipaku, env kosong
+PATH="$TMP/bin94-stub:$PATH" "$BIN" "$TMP/repo-lzma-a" \
+  "$TMP/repo-lzma-b" "$TMP/hasil94-shell" \
+  --archive "$TMP/arsip94 \$(touch pwn94).tar.lzma" > /dev/null \
+  || gagal "gabung .tar.lzma nama metakarakter harusnya lolos"
+[ -f "$TMP/arsip94 \$(touch pwn94).tar.lzma" ] \
+  || gagal "berkas .tar.lzma nama metakarakter tidak jadi"
+[ ! -e "$TMP/pwn94" ] && [ ! -e ./pwn94 ] \
+  || gagal "nama berkas .tar.lzma dieksekusi shell"
+[ "$(cat "$TMP/xz-argv94.txt")" = "--format=lzma -6 --compress --stdout --threads=1||" ] \
+  || gagal "argv xz nama metakarakter bukan argv dipaku"
+# dry-run: path + label kanonis + prefix final,
+# tidak membuat berkas maupun output
+"$BIN" "$TMP/repo-lzma-a" "$TMP/repo-lzma-b" "$TMP/hasil94-dry" \
+  --archive "$TMP/arsip94-dry.tar.LZMA" --archive-prefix rilis/v1 \
+  --dry-run > "$TMP/out94dry.txt" \
+  || gagal "dry-run .tar.LZMA harusnya lolos"
+grep -q "archive: $TMP/arsip94-dry.tar.LZMA" "$TMP/out94dry.txt" \
+  || gagal "dry-run .tar.LZMA tidak menyebut path persis"
+grep -q '(tar+lzma pohon commit gabungan' "$TMP/out94dry.txt" \
+  || gagal "dry-run .tar.LZMA tidak menyebut tar+lzma"
+grep -q 'awalan folder rilis/v1/' "$TMP/out94dry.txt" \
+  || gagal "dry-run .tar.LZMA tidak menyebut prefix final"
+[ ! -e "$TMP/arsip94-dry.tar.LZMA" ] || gagal "dry-run .tar.LZMA membuat berkas"
+[ ! -e "$TMP/hasil94-dry" ] || gagal "dry-run .tar.LZMA membuat output"
+# invalid sama di gabung dan dry-run: nama dasar
+# kosong/cuma titik, .lzma saja, bertumpuk
+# (.tar.lzma.zip/.tgz.lzma), ekor titik/spasi,
+# tujuan sudah ada/di dalam output; semua
+# invalid_archive sebelum menulis
+echo "sudah ada lzma" > "$TMP/arsip94-sudah-ada.tar.lzma"
+mkdir -p "$TMP/hasil94-buruk"
+arsip_buruk94() {
+  "$BIN" "$TMP/repo-lzma-a" "$TMP/repo-lzma-b" "$TMP/hasil94-buruk" \
+    --json "$@" > "$TMP/out94buruk.json" 2>/dev/null \
+    && gagal "arsip lzma tidak sah [$*] harusnya gagal"
+  grep -q '"code":"invalid_archive"' "$TMP/out94buruk.json" \
+    || gagal "arsip lzma tidak sah [$*] tidak berkode invalid_archive"
+  [ -z "$(ls -A "$TMP/hasil94-buruk")" ] \
+    || gagal "arsip lzma tidak sah [$*] menulis output"
+  "$BIN" "$TMP/repo-lzma-a" "$TMP/repo-lzma-b" "$TMP/hasil94-buruk" \
+    --dry-run --json "$@" > "$TMP/out94buruk-dry.json" 2>/dev/null \
+    && gagal "dry-run arsip lzma tidak sah [$*] harusnya gagal sama"
+  grep -q '"code":"invalid_archive"' "$TMP/out94buruk-dry.json" \
+    || gagal "dry-run arsip lzma tidak sah [$*] tidak berkode invalid_archive"
+}
+arsip_buruk94 --archive "$TMP/.tar.lzma"
+arsip_buruk94 --archive "$TMP/..tar.lzma"
+arsip_buruk94 --archive "$TMP/arsip94.lzma"
+arsip_buruk94 --archive "$TMP/arsip94.tar.lzma.zip"
+arsip_buruk94 --archive "$TMP/arsip94.tgz.lzma"
+arsip_buruk94 --archive "$TMP/arsip94.tar.lzma.tgz"
+arsip_buruk94 --archive "$TMP/arsip94.tar.lzma.gz"
+arsip_buruk94 --archive "$TMP/arsip94.tar.lzma.backup"
+arsip_buruk94 --archive "$TMP/arsip94.Tar.Lzma.Zip"
+arsip_buruk94 --archive "$TMP/arsip94.tar.lzma "
+arsip_buruk94 --archive "$TMP/arsip94.tar.lzma."
+arsip_buruk94 --archive "$TMP/arsip94-sudah-ada.tar.lzma"
+arsip_buruk94 --archive "$TMP/hasil94-buruk/arsip.tar.lzma"
+[ "$(cat "$TMP/arsip94-sudah-ada.tar.lzma")" = "sudah ada lzma" ] \
+  || gagal "tujuan .tar.lzma yang sudah ada berubah"
+[ ! -e "$TMP/arsip94.tar.lzma.zip" ] \
+  || gagal "arsip bertumpuk .tar.lzma.zip tertinggal"
+# bareng --verify ditolak, tidak membuat berkas
+"$BIN" "$TMP/repo-lzma-a" "$TMP/repo-lzma-b" "$TMP/hasil94-verify" \
+  > /dev/null || gagal "gabung polos buat verify lzma harusnya lolos"
+"$BIN" --verify "$TMP/hasil94-verify" \
+  "$TMP/repo-lzma-a" "$TMP/repo-lzma-b" \
+  --archive "$TMP/arsip94-verify.tar.lzma" --json \
+  > "$TMP/out94verify.json" 2>/dev/null \
+  && gagal "--verify --archive .tar.lzma harusnya ditolak"
+grep -q '"code":"invalid_archive"' "$TMP/out94verify.json" \
+  || gagal "--verify --archive .tar.lzma tidak berkode invalid_archive"
+[ ! -e "$TMP/arsip94-verify.tar.lzma" ] \
+  || gagal "--verify --archive .tar.lzma membuat berkas"
+# alat xz tidak ada di PATH terkendali (cuma
+# git shim --list empat format lama, tanpa
+# xz sama sekali): archive_format_unsupported
+# sebelum berkas tujuan dibuat, tanpa jatuh ke
+# format lain, .tar.gz tetap jalan di PATH sama
+mkdir -p "$TMP/bin94-tanpa"
+cp "$TMP/bin94-stub/git" "$TMP/bin94-tanpa/git"
+chmod +x "$TMP/bin94-tanpa/git"
+PATH="$TMP/bin94-tanpa" "$BIN" "$TMP/repo-lzma-a" \
+  "$TMP/repo-lzma-b" "$TMP/hasil94-tidakdidukung" \
+  --archive "$TMP/arsip94-tidakdidukung.tar.lzma" \
+  --json > "$TMP/out94tanpa.json" 2>/dev/null \
+  && gagal ".tar.lzma tanpa alat xz harusnya gagal"
+grep -q '"code":"archive_format_unsupported"' "$TMP/out94tanpa.json" \
+  || gagal "tanpa alat xz tidak berkode archive_format_unsupported"
+grep -q 'xz' "$TMP/out94tanpa.json" \
+  || gagal "tanpa alat xz tidak menyebut xz"
+grep -q '.tar' "$TMP/out94tanpa.json" \
+  || gagal "tanpa alat xz tidak menyebut jalan keluar .tar"
+[ ! -e "$TMP/arsip94-tidakdidukung.tar.lzma" ] \
+  || gagal "berkas tertinggal sesudah archive_format_unsupported .tar.lzma"
+[ ! -e "$TMP/hasil94-tidakdidukung" ] \
+  || gagal "output tertinggal sesudah archive_format_unsupported .tar.lzma"
+PATH="$TMP/bin94-tanpa" "$BIN" "$TMP/repo-lzma-a" "$TMP/repo-lzma-b" \
+  "$TMP/hasil94-tanpa-gz" --archive "$TMP/arsip94-tanpa.tar.gz" \
+  > /dev/null \
+  || gagal ".tar.gz harusnya tetap jalan tanpa xz"
+[ -f "$TMP/arsip94-tanpa.tar.gz" ] \
+  || gagal "berkas .tar.gz pembanding tanpa xz tidak jadi"
+# gagal di tengah aliran: stub lolos --version
+# lalu menulis parsial dan gagal, archive_failed,
+# arsip parsial terhapus, output bersih
+mkdir -p "$TMP/bin94-gagal"
+cp "$TMP/bin94-stub/git" "$TMP/bin94-gagal/git"
+cat > "$TMP/bin94-gagal/xz" <<'SHIM94'
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "xz shim 94"
+  exit 0
+fi
+printf 'parsial'
+echo "shim xz gagal di tengah" >&2
+exit 1
+SHIM94
+chmod +x "$TMP/bin94-gagal/git" "$TMP/bin94-gagal/xz"
+PATH="$TMP/bin94-gagal:$PATH" "$BIN" "$TMP/repo-lzma-a" \
+  "$TMP/repo-lzma-b" "$TMP/hasil94-gagal" \
+  --archive "$TMP/arsip94-gagal.tar.lzma" \
+  --json > "$TMP/out94gagal.json" 2>/dev/null \
+  && gagal ".tar.lzma gagal tengah harusnya gagal"
+grep -q '"code":"archive_failed"' "$TMP/out94gagal.json" \
+  || gagal "gagal tengah .tar.lzma tidak berkode archive_failed"
+[ ! -e "$TMP/arsip94-gagal.tar.lzma" ] \
+  || gagal "arsip .tar.lzma parsial tertinggal sesudah archive_failed"
+[ ! -e "$TMP/hasil94-gagal" ] \
+  || gagal "output tertinggal sesudah archive_failed .tar.lzma"
+# tar di hulu gagal sementara xz selesai
+# bersih: hasil tetap dibuang archive_failed,
+# bukan diterima karena ujung aliran sukses
+mkdir -p "$TMP/bin94-hulu"
+cat > "$TMP/bin94-hulu/git" <<SHIM94
+#!/bin/sh
+if [ "\$1" = archive ] && [ "\$2" = "--list" ]; then
+  printf 'tar\ntgz\ntar.gz\nzip\n'
+  exit 0
+fi
+if [ "\$1" = archive ] && [ "\$2" = "--format=tar" ]; then
+  printf 'tar parsial dari hulu'
+  echo "shim git archive gagal di hulu" >&2
+  exit 1
+fi
+exec "$GIT_ASLI94" "\$@"
+SHIM94
+cp "$TMP/bin94-stub/xz" "$TMP/bin94-hulu/xz"
+chmod +x "$TMP/bin94-hulu/git" "$TMP/bin94-hulu/xz"
+PATH="$TMP/bin94-hulu:$PATH" "$BIN" "$TMP/repo-lzma-a" \
+  "$TMP/repo-lzma-b" "$TMP/hasil94-hulu" \
+  --archive "$TMP/arsip94-hulu.tar.lzma" \
+  --json > "$TMP/out94hulu.json" 2>/dev/null \
+  && gagal ".tar.lzma tar hulu gagal harusnya gagal"
+grep -q '"code":"archive_failed"' "$TMP/out94hulu.json" \
+  || gagal "tar hulu gagal .tar.lzma tidak berkode archive_failed"
+[ ! -e "$TMP/arsip94-hulu.tar.lzma" ] \
+  || gagal "arsip .tar.lzma tertinggal sesudah tar hulu gagal"
+[ ! -e "$TMP/hasil94-hulu" ] \
+  || gagal "output tertinggal sesudah tar hulu gagal .tar.lzma"
+# paritas permukaan: help, completion, man,
+# README, contoh CI menyebut kesepuluh akhiran
+# serentak, tanpa daftar lama tertinggal
+"$BIN" --help > "$TMP/help94.txt" || gagal "help lzma gagal"
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
+  "$TMP/help94.txt" \
+  || gagal "help tidak menyebut kesepuluh akhiran arsip"
+grep -qF 'archive_format_unsupported' "$TMP/help94.txt" \
+  || gagal "help lzma tidak menyebut archive_format_unsupported"
+grep -qF -- '--format=lzma -6 --compress --stdout --threads=1' "$TMP/help94.txt" \
+  || gagal "help lzma tidak menyebut argv xz dipaku"
+for shell94 in zsh fish; do
+  "$BIN" --completion "$shell94" > "$TMP/completion94.txt" \
+    || gagal "completion $shell94 lzma gagal"
+  grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
+    "$TMP/completion94.txt" \
+    || gagal "completion $shell94 tidak menyebut kesepuluh akhiran"
+done
+"$BIN" --completion bash > "$TMP/completion94.bash"
+grep -qF '*.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]|*.[tT][aA][rR].[lL][zZ][mM][aA]' \
+  "$TMP/completion94.bash" \
+  || gagal "completion bash tidak menyaring .tar.lzma"
+mkdir -p "$TMP/comp94"
+touch "$TMP/comp94/a.tar" "$TMP/comp94/b.tar.gz" \
+  "$TMP/comp94/c.tgz" "$TMP/comp94/d.zip" \
+  "$TMP/comp94/e.tar.xz" "$TMP/comp94/f.tar.zst" \
+  "$TMP/comp94/g.tar.bz2" "$TMP/comp94/h.tar.LZ4" \
+  "$TMP/comp94/i.tar.LZMA" "$TMP/comp94/j.lzma"
+( cd "$TMP/comp94" && bash -c '
+    source "$1"
+    COMP_WORDS=(hiji --archive ""); COMP_CWORD=2; _hiji
+    printf "%s\n" "${COMPREPLY[@]}"
+  ' _ "$TMP/completion94.bash" > "$TMP/comp94-hasil.txt" ) \
+  || gagal "completion bash --archive lzma tidak jalan"
+for berkas94 in a.tar b.tar.gz c.tgz d.zip e.tar.xz f.tar.zst g.tar.bz2 h.tar.LZ4 i.tar.LZMA; do
+  grep -qx "$berkas94" "$TMP/comp94-hasil.txt" \
+    || gagal "completion bash tidak menyarankan $berkas94"
+done
+grep -qx 'j.lzma' "$TMP/comp94-hasil.txt" \
+  && gagal "completion bash menyarankan j.lzma yang ditolak"
+"$BIN" --completion zsh > "$TMP/completion94.zsh"
+grep -qF '_files -g "*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.) *.[tT][aA][rR].[lL][zZ][mM][aA](-.)"' \
+  "$TMP/completion94.zsh" \
+  || gagal "completion zsh tidak menyaring .tar.lzma"
+"$BIN" --completion fish > "$TMP/completion94.fish"
+grep -qF '__fish_complete_suffix .tar' "$TMP/completion94.fish" \
+  || gagal "completion fish tidak menyaring akhiran arsip"
+grep -qF ' .tar.LZMA' "$TMP/completion94.fish" \
+  || gagal "completion fish tidak mendaftar .tar.LZMA"
+"$BIN" --man > "$TMP/man94.txt" || gagal "man lzma gagal"
+grep -qF '.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, or .tar.lzma' \
+  "$TMP/man94.txt" \
+  || gagal "man tidak menyebut kesepuluh akhiran arsip"
+grep -qF 'merged.tar.lzma' "$TMP/man94.txt" \
+  || gagal "man tidak memuat contoh .tar.lzma"
+grep -qF "hiji repo-a repo-b merged --archive merged.tar.lzma --json" \
+  "$AKAR/README.md" || gagal "README tidak memuat contoh --archive .tar.lzma"
+grep -qF ".tar.lzma, in" "$AKAR/examples/ci.sh" \
+  || gagal "contoh CI tidak menyebut kesepuluh akhiran arsip"
+grep -qF "archive-lzma" "$AKAR/examples/ci.sh" \
+  || gagal "contoh CI tidak punya tahap archive-lzma .tar.lzma"
+
+[ "$("$BIN" --version)" = "hiji 0.62.0" ] || gagal "version bukan hiji 0.62.0"
 cd "$TMP"
 
 
