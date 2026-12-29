@@ -10,8 +10,8 @@
 #                archive of the merged tree, next to the
 #                output folder; the archive ending may be
 #                .tar, .tar.gz, .tgz, .zip,
-#                .tar.xz, or .tar.zst, in any
-#                capitalisation, because
+#                .tar.xz, .tar.zst, or .tar.bz2, in
+#                any capitalisation, because
 #                archive endings are case-insensitive and
 #                .ZIP, .Tar.Gz, and .TGZ are equivalent to
 #                their lower-case forms; --stat
