@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.7](https://img.shields.io/badge/version-0.55.7-blueviolet)
+![Version: 0.55.8](https://img.shields.io/badge/version-0.55.8-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1981,6 +1981,57 @@ first; `--no-progress` with `--quiet` is fine). With
 object with the usual `failures` code on stdout and
 nothing on stderr.
 
+## Shell completion
+
+Print a completion script for your shell to stdout:
+
+```bash
+hiji --completion bash
+hiji --completion zsh
+hiji --completion fish
+```
+
+The shell name is exactly `bash`, `zsh`, or `fish`, in lower case
+(the equals form `hiji --completion=bash` works too). The flag
+stands alone: combining it with any other flag or argument —
+including `--json`, `--verify`, or `--dry-run` — or naming any
+other shell is refused with `invalid_completion`, a non-zero exit
+code, and nothing on stdout. It needs no repository and no `git`,
+reads no config, and writes no file; redirect stdout to a file
+yourself to install the script. The script is deterministic (the
+same bytes every run) and covers every official flag, including
+repeatable flags and flags that take a value, with the fixed value
+choices where a flag has them (for example the shell names after
+`--completion` itself).
+
+Install it per shell — the exact configuration locations differ
+between systems and setups, so adjust the paths to yours:
+
+Bash: save the script and source it from your shell startup file:
+
+```bash
+hiji --completion bash > hiji.bash
+source hiji.bash
+```
+
+Zsh: save it as `_hiji` in a directory on your `fpath`, then start
+a new shell (or rerun `compinit`):
+
+```zsh
+hiji --completion zsh > _hiji
+# move _hiji into a directory listed in $fpath
+```
+
+Fish: save it where fish loads completions from, for example:
+
+```fish
+hiji --completion fish > ~/.config/fish/completions/hiji.fish
+```
+
+These examples are the common locations, not a promise for every
+platform or configuration; if completion does not appear, check
+where your shell actually loads completion scripts from.
+
 ## Verify a merge
 
 Check that a merged repository still holds every source history and
@@ -2181,6 +2232,7 @@ history (see "Limit remote history depth" above).
 - Sources can be fetched in parallel with `--jobs <n>` (also `--jobs=<n>`, once only, 1 to 16, default 1): at most `n` sources are fetched at once into temporary staging repositories and then imported in input order, so merge-commit parents, `Hiji-Source:` trailers, folders, and message order are identical to `--jobs 1`, never completion order. Parallel fetching mainly helps with several slow remote sources; local sources may not get any faster, no time saving is promised, and temporary disk space for the staging copies is needed on top of the result. One failing source names itself in the error, cleans the half-made output up, and exits non-zero. `--dry-run` records the plan and fetches nothing; dry-run and merge JSON always carry a `jobs` integer (1 without the flag) with stdout staying one pure JSON object, and `--verbose` stays on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with `--verify` are refused with `invalid_jobs` before anything is written, and a parallel result is verified without the flag.
 
 - An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --json`) over three repositories, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
+- Shell completion scripts for bash, zsh, and fish print to stdout with `hiji --completion <bash|zsh|fish>` (exactly, lower case; equals form too), covering every official flag including repeatable and value-taking ones with their fixed choices, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument or naming another shell is refused with `invalid_completion`. See "Shell completion" above.
 
 ## If a source is a shallow clone
 
@@ -2245,7 +2297,8 @@ The tests check the contents of the folders, that every history is carried over,
 
 ## Limitations
 
-- Requires an executable `git` on `PATH`. Every mode (merge,
+- Requires an executable `git` on `PATH` for merging and
+  verifying. Every such mode (merge,
   `--dry-run`, `--verify`, and `--verify --bundle`) checks this
   first, after argument validation and before opening a bundle,
   creating a folder, or writing anything: if `git` is missing,

@@ -761,9 +761,392 @@ struct Args {
     bundle_hilang: bool,
 }
 
+/// Satu flag resmi hiji buat completion shell
+/// (--completion <bash|zsh|fish>, run 29 Des 10.01,
+/// tim Zeus+Aegir+Ra, kontrak core Wukong/Kratos/
+/// Poseidon/Artemis/Apollo/Omoikane/Nezha/Horus/
+/// Sekhmet/Jord/Ran/Nuwa/Sol): tabel FLAG_RESIMI di
+/// bawah ini satu sumber kebenaran daftar flag buat
+/// ketiga skrip completion, urutannya persis urutan
+/// daftar Options di --help dan tidak berubah antar
+/// panggilan (deterministik). Tes unit
+/// completion_memuat_semua_flag_help_dan_tabel
+/// mengekstrak flag dari baris Options --help dan
+/// gagal kalau ada flag help yang tidak ada di tabel
+/// atau di skrip mana pun, jadi flag baru wajib
+/// masuk tabel ini sekalian. --unshallow sengaja
+/// tidak ada: itu bukan flag resmi, parser hanya
+/// mengenalnya buat menolaknya berkode.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum NilaiFlag {
+    /// Tanpa nilai, mis. --json.
+    Tanpa,
+    /// Nilai wajib, bentuk spasi dan --flag=nilai
+    /// (kecuali --ref-format yang equals saja).
+    Wajib,
+    /// Nilai opsional bentuk equals saja,
+    /// mis. --color[=<always|auto|never>].
+    Opsional,
+}
+
+struct FlagResmi {
+    nama: &'static str,
+    pendek: Option<&'static str>,
+    nilai: NilaiFlag,
+    berulang: bool,
+    /// Nama nilai buat petunjuk completion.
+    petunjuk: &'static str,
+    /// Pilihan nilai tetap dipisah spasi, kosong
+    /// kalau nilainya bebas.
+    pilihan: &'static str,
+    /// Nilainya berkas/folder: completion berkas.
+    berkas: bool,
+    keterangan: &'static str,
+}
+
+const fn fr(
+    nama: &'static str,
+    pendek: Option<&'static str>,
+    nilai: NilaiFlag,
+    berulang: bool,
+    petunjuk: &'static str,
+    pilihan: &'static str,
+    berkas: bool,
+    keterangan: &'static str,
+) -> FlagResmi {
+    FlagResmi { nama, pendek, nilai, berulang, petunjuk, pilihan, berkas, keterangan }
+}
+
+use NilaiFlag::{Opsional, Tanpa, Wajib};
+
+const FLAG_RESIMI: &[FlagResmi] = &[
+    fr("--output", Some("-o"), Wajib, false, "folder", "", true, "Output folder (multi-repository form)"),
+    fr("--nama-a", None, Wajib, false, "folder", "", false, "Folder name for repo A"),
+    fr("--nama-b", None, Wajib, false, "folder", "", false, "Folder name for repo B"),
+    fr("--nama", None, Wajib, true, "folder", "", false, "Folder name for the next source (repeatable)"),
+    fr("--branch-a", None, Wajib, false, "branch", "", false, "Branch of repo A"),
+    fr("--branch-b", None, Wajib, false, "branch", "", false, "Branch of repo B"),
+    fr("--branch", None, Wajib, true, "branch", "", false, "Branch for the next source (repeatable)"),
+    fr("--message", Some("-m"), Wajib, false, "text", "", false, "Custom merge commit message"),
+    fr("--message-file", Some("-F"), Wajib, false, "path", "", true, "Read the merge commit message from a file"),
+    fr("--message-template", None, Wajib, false, "path", "", true, "Read the merge commit message from a template file"),
+    fr("--allow-empty-message", None, Tanpa, false, "", "", false, "Allow an empty merge commit message"),
+    fr("--edit", Some("-e"), Tanpa, false, "", "", false, "Open an editor for the merge commit message"),
+    fr("--author", None, Wajib, false, "name-email", "", false, "Merge commit author"),
+    fr("--committer", None, Wajib, false, "name-email", "", false, "Merge commit committer"),
+    fr("--date", None, Wajib, false, "rfc3339", "", false, "Merge commit author and committer date"),
+    fr("--author-date", None, Wajib, false, "rfc3339", "", false, "Merge commit author date only"),
+    fr("--committer-date", None, Wajib, false, "rfc3339", "", false, "Merge commit committer date only"),
+    fr("--trailer", None, Wajib, true, "key=value", "", false, "Custom merge commit trailer (repeatable)"),
+    fr("--signoff", Some("-s"), Opsional, true, "name-email", "", false, "Signed-off-by line for the merge commit (repeatable)"),
+    fr("--co-author", None, Wajib, true, "name-email", "", false, "Co-authored-by line for the merge commit (repeatable)"),
+    fr("--gpg-sign", Some("-S"), Opsional, false, "key-id", "", false, "GPG-sign the merge commit"),
+    fr("--no-gpg-sign", None, Tanpa, false, "", "", false, "Do not GPG-sign the merge commit"),
+    fr("--signing-format", None, Wajib, false, "format", "openpgp ssh x509", false, "Signature format for the merge commit"),
+    fr("--output-branch", None, Wajib, false, "branch", "", false, "Name of the branch that receives the merged result"),
+    fr("--origin", None, Wajib, false, "url", "", false, "Record this URL as the origin remote"),
+    fr("--remote", None, Wajib, true, "name=url", "", false, "Record an extra named remote (repeatable)"),
+    fr("--tag", None, Wajib, false, "name", "", false, "Annotated tag pointing at the merge commit"),
+    fr("--tag-message", None, Wajib, false, "text", "", false, "Custom annotated tag message"),
+    fr("--encoding", None, Wajib, false, "name", "", false, "Encoding header for the merge commit"),
+    fr("--cleanup", None, Wajib, false, "mode", "default strip whitespace verbatim scissors", false, "Clean up the merge commit message"),
+    fr("--log", None, Opsional, false, "n", "", false, "Add a Hiji-Log block to the merge commit message"),
+    fr("--config", None, Wajib, true, "key=value", "", false, "Set a local git config entry in the merged repository (repeatable)"),
+    fr("--description", None, Wajib, false, "text", "", false, "Description of the merged repository"),
+    fr("--object-format", None, Wajib, false, "format", "sha1 sha256", false, "Object format of the merged repository"),
+    fr("--bare", None, Tanpa, false, "", "", false, "Create the merged repository as a bare repository"),
+    fr("--template", None, Wajib, false, "folder", "", true, "Copy a template folder into the merged repository"),
+    fr("--separate-git-dir", None, Wajib, false, "folder", "", true, "Keep the git directory in a separate folder"),
+    fr("--no-checkout", None, Tanpa, false, "", "", false, "Create the merged repository without checking out the working tree"),
+    fr("--shared", None, Opsional, false, "mode", "false true umask group all world everybody", false, "Share the merged repository git directory permissions"),
+    fr("--ref-format", None, Wajib, false, "format", "files reftable", false, "Reference storage format of the merged repository"),
+    fr("--note", None, Wajib, true, "text", "", false, "Git note attached to the merge commit (repeatable)"),
+    fr("--reflog-message", None, Wajib, false, "text", "", false, "Reflog message for the merge commit entry"),
+    fr("--depth", None, Wajib, false, "n", "", false, "Limit how much history is fetched from remote sources"),
+    fr("--filter", None, Wajib, false, "spec", "blob:none tree:0 blob:limit=", false, "Fetch remote sources as a partial clone"),
+    fr("--jobs", None, Wajib, false, "n", "", false, "Fetch or copy the sources in parallel"),
+    fr("--timeout", None, Wajib, false, "seconds", "", false, "Limit how long fetching each remote source may take"),
+    fr("--retry", None, Wajib, false, "n", "", false, "Retry fetching a remote source that fails temporarily"),
+    fr("--ipv4", Some("-4"), Tanpa, false, "", "", false, "Fetch remote sources over IPv4 only"),
+    fr("--ipv6", Some("-6"), Tanpa, false, "", "", false, "Fetch remote sources over IPv6 only"),
+    fr("--bundle", None, Wajib, false, "file", "", true, "Also write a git bundle of the merged repository"),
+    fr("--quiet", Some("-q"), Tanpa, false, "", "", false, "Suppress the human success summary"),
+    fr("--verbose", Some("-v"), Tanpa, false, "", "", false, "Print extra diagnostics to stderr only"),
+    fr("--color", None, Opsional, false, "mode", "always auto never", false, "Colour the human output labels"),
+    fr("--progress", None, Tanpa, false, "", "", false, "Show plain stage progress lines on stderr"),
+    fr("--no-progress", None, Tanpa, false, "", "", false, "Never show stage progress lines"),
+    fr("--dry-run", None, Tanpa, false, "", "", false, "Print the merge plan and exit without writing anything"),
+    fr("--verify", None, Tanpa, false, "", "", false, "Check a merged output against its sources and exit"),
+    fr("--strict", None, Tanpa, false, "", "", false, "With --verify, fail on changed folders or moved sources"),
+    fr("--json", None, Tanpa, false, "", "", false, "Print one JSON object instead of text"),
+    fr("--completion", None, Wajib, false, "shell", "bash zsh fish", false, "Print a shell completion script to stdout and exit"),
+    fr("--version", None, Tanpa, false, "", "", false, "Show version"),
+    fr("--help", Some("-h"), Tanpa, false, "", "", false, "Show help"),
+];
+
+/// Flag yang nilainya kata berikutnya (bentuk
+/// spasi), buat pemindaian awal --completion:
+/// token sesudah flag ini adalah nilai, bukan
+/// flag, jadi --message --completion tetap pesan
+/// biasa. --ref-format equals saja, jadi tidak
+/// ikut; nilai opsional juga equals saja.
+fn flag_butuh_nilai_spasi(token: &str) -> bool {
+    FLAG_RESIMI.iter().any(|f| {
+        f.nilai == Wajib
+            && f.nama != "--ref-format"
+            && (token == f.nama || f.pendek == Some(token))
+    })
+}
+
+/// Skrip completion bash dari FLAG_RESIMI,
+/// mandiri tanpa paket bash-completion: cuma
+/// COMP_WORDS/COMP_CWORD/COMPREPLY/compgen bawaan
+/// bash. Nilai tetap disarankan sesudah flag
+/// berargumen dan sesudah bentuk equals, berkas
+/// buat flag berkas dan argumen repo, flag resmi
+/// lengkap buat kata diawali tanda minus.
+fn skrip_completion_bash() -> String {
+    let mut flags = String::new();
+    for f in FLAG_RESIMI {
+        flags.push_str(f.nama);
+        flags.push(' ');
+        if let Some(p) = f.pendek {
+            flags.push_str(p);
+            flags.push(' ');
+        }
+    }
+    let mut s = String::new();
+    s.push_str("# hiji completion for bash, generated by hiji itself; do not edit by hand.\n");
+    s.push_str("_hiji() {\n");
+    s.push_str("    local cur prev\n");
+    s.push_str("    cur=\"${COMP_WORDS[COMP_CWORD]}\"\n");
+    s.push_str("    prev=\"\"\n");
+    s.push_str("    if (( COMP_CWORD > 0 )); then prev=\"${COMP_WORDS[COMP_CWORD-1]}\"; fi\n");
+    s.push_str(&format!("    local flags=\"{}\"\n", flags.trim_end()));
+    s.push_str("    case \"$prev\" in\n");
+    for f in FLAG_RESIMI {
+        if f.nilai != Wajib || f.nama == "--ref-format" {
+            continue;
+        }
+        let mut pola = f.nama.to_string();
+        if let Some(p) = f.pendek {
+            pola.push('|');
+            pola.push_str(p);
+        }
+        if !f.pilihan.is_empty() {
+            s.push_str(&format!(
+                "        {pola}) COMPREPLY=( $(compgen -W \"{}\" -- \"$cur\") ); return ;;\n",
+                f.pilihan
+            ));
+        } else if f.berkas {
+            s.push_str(&format!(
+                "        {pola}) COMPREPLY=( $(compgen -f -- \"$cur\") ); return ;;\n"
+            ));
+        } else {
+            s.push_str(&format!("        {pola}) COMPREPLY=(); return ;;\n"));
+        }
+    }
+    s.push_str("    esac\n");
+    s.push_str("    case \"$cur\" in\n");
+    for f in FLAG_RESIMI {
+        if f.pilihan.is_empty() {
+            continue;
+        }
+        let kandidat: Vec<String> = f
+            .pilihan
+            .split(' ')
+            .map(|p| format!("{}={p}", f.nama))
+            .collect();
+        s.push_str(&format!(
+            "        {}=*) COMPREPLY=( $(compgen -W \"{}\" -- \"$cur\") ); return ;;\n",
+            f.nama,
+            kandidat.join(" ")
+        ));
+    }
+    s.push_str("        -*) COMPREPLY=( $(compgen -W \"$flags\" -- \"$cur\") ); return ;;\n");
+    s.push_str("        *) COMPREPLY=( $(compgen -f -- \"$cur\") ); return ;;\n");
+    s.push_str("    esac\n");
+    s.push_str("}\n");
+    s.push_str("complete -F _hiji hiji\n");
+    s
+}
+
+/// Skrip completion zsh dari FLAG_RESIMI: satu
+/// _arguments, flag berulang diawali *, nilai
+/// opsional bentuk equals, pilihan tetap dan
+/// berkas sesuai tabel, argumen posisi repo.
+fn skrip_completion_zsh() -> String {
+    let mut s = String::new();
+    s.push_str("#compdef hiji\n");
+    s.push_str("# hiji completion for zsh, generated by hiji itself; do not edit by hand.\n");
+    s.push_str("_hiji() {\n");
+    s.push_str("    local -a opts\n");
+    s.push_str("    opts=(\n");
+    for f in FLAG_RESIMI {
+        let ulang = if f.berulang { "*" } else { "" };
+        let mut bentuk = vec![f.nama.to_string()];
+        if let Some(p) = f.pendek {
+            bentuk.push(p.to_string());
+        }
+        for b in bentuk {
+            let entri = match f.nilai {
+                Tanpa => format!("{ulang}{b}[{}]", f.keterangan),
+                Wajib | Opsional => {
+                    let sama = if f.nilai == Opsional || f.nama == "--ref-format" {
+                        "="
+                    } else {
+                        ""
+                    };
+                    let aksi = if !f.pilihan.is_empty() {
+                        format!("({})", f.pilihan)
+                    } else if f.berkas {
+                        "_files".to_string()
+                    } else {
+                        String::new()
+                    };
+                    format!("{ulang}{b}{sama}[{}]:{}:{}", f.keterangan, f.petunjuk, aksi)
+                }
+            };
+            s.push_str(&format!("        '{entri}'\n"));
+        }
+    }
+    s.push_str("        '*:repository:_files'\n");
+    s.push_str("    )\n");
+    s.push_str("    _arguments -s -S $opts\n");
+    s.push_str("}\n");
+    s.push_str("_hiji \"$@\"\n");
+    s
+}
+
+/// Skrip completion fish dari FLAG_RESIMI: satu
+/// baris complete per flag. Nilai wajib ditandai
+/// -r, berkas dibiarkan lengkap berkas, nilai
+/// bebas dan pilihan tetap ditandai -f; nilai
+/// opsional equals saja tidak ditandai -r supaya
+/// fish tidak menyarankan bentuk spasi yang
+/// memang ditolak hiji.
+fn skrip_completion_fish() -> String {
+    let mut s = String::new();
+    s.push_str("# hiji completion for fish, generated by hiji itself; do not edit by hand.\n");
+    // Daftar flag persis bentuk panjangnya, karena
+    // baris complete fish menulisnya sebagai -l nama.
+    let mut baris_flag = String::from("# Flags:");
+    for f in FLAG_RESIMI {
+        if baris_flag.len() > 72 {
+            s.push_str(&baris_flag);
+            s.push('\n');
+            baris_flag = String::from("#");
+        }
+        baris_flag.push(' ');
+        baris_flag.push_str(f.nama);
+        if let Some(p) = f.pendek {
+            baris_flag.push(' ');
+            baris_flag.push_str(p);
+        }
+    }
+    s.push_str(&baris_flag);
+    s.push('\n');
+    for f in FLAG_RESIMI {
+        let mut baris = format!("complete -c hiji -l {}", &f.nama[2..]);
+        if let Some(p) = f.pendek {
+            baris.push_str(&format!(" -s {}", &p[1..]));
+        }
+        if f.nilai == Wajib {
+            baris.push_str(" -r");
+            if !f.berkas {
+                baris.push_str(" -f");
+            }
+            if !f.pilihan.is_empty() {
+                baris.push_str(&format!(" -a '{}'", f.pilihan));
+            }
+        }
+        if f.nilai == Opsional && !f.pilihan.is_empty() {
+            // Pilihan nilai opsional tetap disebut di
+            // keterangan, karena bentuk spasinya memang
+            // tidak sah buat disarankan fish.
+            baris.push_str(&format!(" -d '{} (={})'\n", f.keterangan, f.pilihan));
+        } else {
+            baris.push_str(&format!(" -d '{}'\n", f.keterangan));
+        }
+        s.push_str(&baris);
+    }
+    s
+}
+
+fn skrip_completion(shell: &str) -> String {
+    match shell {
+        "bash" => skrip_completion_bash(),
+        "zsh" => skrip_completion_zsh(),
+        _ => skrip_completion_fish(),
+    }
+}
+
+/// Tangani --completion paling awal di main,
+/// sebelum parse_args, discovery repo, baca
+/// config, preflight git, dan inisialisasi output
+/// apa pun: jalan di folder bukan repo tanpa git
+/// pun sukses dan tidak menulis berkas apa pun.
+/// Mode tunggal persis: cuma
+/// `hiji --completion <bash|zsh|fish>` atau
+/// bentuk equals-nya; digabung flag/argumen lain
+/// apa pun (termasuk --json/--verify/--dry-run),
+/// shell lain atau huruf besar, dan nilai hilang
+/// ditolak invalid_completion di stderr dengan
+/// exit nonzero dan stdout kosong, sebelum
+/// menulis apa pun. Token --completion yang jadi
+/// nilai flag lain (mis. --message --completion)
+/// bukan mode ini dan diteruskan ke parser biasa.
+/// None berarti bukan mode completion.
+fn completion_dari_argumen() -> Option<ExitCode> {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let mut i = 0;
+    let mut ketemu = false;
+    while i < args.len() {
+        let token = args[i].as_str();
+        if token == "--completion" || token.starts_with("--completion=") {
+            ketemu = true;
+            break;
+        }
+        if flag_butuh_nilai_spasi(token) {
+            i += 2;
+            continue;
+        }
+        i += 1;
+    }
+    if !ketemu {
+        return None;
+    }
+    let shell: Option<&str> = match args.as_slice() {
+        [flag, nilai] if flag == "--completion" => Some(nilai.as_str()),
+        [flag] if flag.starts_with("--completion=") => {
+            Some(&flag["--completion=".len()..])
+        }
+        _ => None,
+    };
+    match shell {
+        Some(s @ ("bash" | "zsh" | "fish")) => {
+            print!("{}", skrip_completion(s));
+            let _ = std::io::stdout().flush();
+            Some(ExitCode::SUCCESS)
+        }
+        Some(_) => {
+            eprintln!(
+                "waduh, --completion shell-nya cuma bash, zsh, atau fish persis huruf kecil (invalid_completion)"
+            );
+            Some(ExitCode::FAILURE)
+        }
+        None => {
+            eprintln!(
+                "waduh, --completion dipakai sendiri persis: hiji --completion <bash|zsh|fish>, tanpa flag atau argumen lain (invalid_completion)"
+            );
+            Some(ExitCode::FAILURE)
+        }
+    }
+}
+
 fn usage() -> &'static str {
     "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --verify --bundle <file> [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --verify --bundle <file> [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --completion <bash|zsh|fish>\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - for stdin is not supported)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -799,7 +1182,7 @@ fn usage() -> &'static str {
   --progress             Show plain stage progress lines on stderr, like git --progress: one \"hiji: progress <stage>/<total> <label>\" line per stage (merge: validating inputs, initializing output repository, fetching sources, creating merge commit, finishing output, done; --verify: validating inputs, checking output repository, resolving sources, checking folders and merge commit, checking object integrity, done; --dry-run: validating inputs (dry-run), planning merge (dry-run), done (dry-run, nothing written)). Without the flag progress shows only when stderr is a terminal and --quiet is not given; --progress forces it even when stderr is a file or pipe. Lines are plain text with no ANSI codes and no carriage returns, even with --color=always, and the final done line appears only on success: a failure leaves the error as the last line, with no fake done. Stdout is unchanged, human text and JSON alike, and the JSON schema is unchanged with no progress field, so hiji --progress, hiji --progress --json, hiji --verify --progress, and hiji --dry-run --progress are all fine. Once only and without a value; --progress=<anything>, repeating it, and combining it with --no-progress are refused with invalid_progress before anything is written, and combining it with --quiet/-q is refused with invalid_progress_quiet (a wrongly shaped flag is reported first). An early failure prints no progress at all, and with --json its stdout stays one pure JSON object with the usual failures code and stderr stays empty
   --no-progress          Never show stage progress lines, like git --no-progress, neither on a terminal nor to a file; stdout, JSON, and exit codes are unchanged and there is no progress field in JSON. Combining it with --quiet/-q, --verbose, --color, --verify, --dry-run, or --json is fine: hiji --no-progress, hiji --no-progress --quiet, hiji --verify --no-progress, hiji --dry-run --no-progress --json. Once only and without a value; --no-progress=<anything>, repeating it, and combining it with --progress are refused with invalid_progress before anything is written
   --dry-run              Print the merge plan and exit without writing anything. Every mode (merge, --dry-run, --verify, and --verify --bundle) first checks that git can be run: hiji requires an executable `git` on PATH, and if git is missing or cannot be run the command fails before writing anything with code git_unavailable in JSON and text, exit non-zero, no output created and any existing output left unchanged; argument errors are still reported first, and there is no overall minimum git version, features that need a newer git are gated per feature
-  --verify               Check a merged output against its sources and exit; with --bundle <file> and no positional arguments, check that bundle file directly instead (see --bundle). Git LFS pointer files in the merged tree are detected and reported (text warning, JSON lfs_pointers with path, oid, and size) because the LFS objects behind them are not downloaded or verified; without --strict that is a warning only, and a file with the exact LFS pointer header but a broken oid or size fails as invalid_lfs_pointer either way. Submodule entries (gitlinks, mode 160000) in the merged tree are likewise detected and reported (text warning, JSON submodules array with path and commit, always present and empty when there are none) because the submodule contents live in another repository and are not fetched or verified, with or without a .gitmodules file; without --strict that is a warning only. Symlinks (mode 120000) in the merged tree are likewise detected and reported (text warning with aggregate counts per target kind only, JSON symlinks array of objects with path, target_kind, and target_sha256, always present and empty when there are none, raw targets never shown) because their targets are not followed or verified, whether they point at a file, a folder, nowhere, an absolute path, or outside the repository; target_kind is one of relative_inside, relative_outside, absolute, broken_or_missing, or unreadable, classified lexically from the target string stored in the tree without following it or touching the filesystem outside the tree, and target_sha256 is the SHA-256 of that exact target string (null when the target blob cannot be read), only a marker for comparing reports, not proof the target exists, can be read, or is safe; a broken symlink is not object corruption and without --strict that is a warning only. Each of the lfs_pointers, invalid_lfs_pointers, submodules, and symlinks lists shows at most 100 entries sorted by path, with <name>_total and <name>_truncated fields always present in JSON and a total/shown/truncated summary line in text; --strict and invalid-pointer failures still come from the full scan, even when the entry that causes them is beyond the 100 shown, and an incomplete scan is reported separately from truncation\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers), fail with lfs_pointer_unverified if the merged tree contains Git LFS pointer files, because their objects are not verified here, and fail with submodule_gitlink_unverified if the merged tree contains submodule entries (gitlinks), because their contents are not verified here, and fail with symlink_unverified if the merged tree contains symlinks, because their targets are not followed or verified here; a healthy repository that uses Git LFS, submodules, or symlinks therefore fails strict verify on purpose, until those objects and contents are fetched and checked separately and the symlinks are reviewed by hand. With --verify --bundle, a changed folder, LFS pointers, submodule gitlinks, and symlinks fail the same way; source movement cannot be checked from a bundle alone\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --version              Show version\n  -h, --help             Show this help"
+  --verify               Check a merged output against its sources and exit; with --bundle <file> and no positional arguments, check that bundle file directly instead (see --bundle). Git LFS pointer files in the merged tree are detected and reported (text warning, JSON lfs_pointers with path, oid, and size) because the LFS objects behind them are not downloaded or verified; without --strict that is a warning only, and a file with the exact LFS pointer header but a broken oid or size fails as invalid_lfs_pointer either way. Submodule entries (gitlinks, mode 160000) in the merged tree are likewise detected and reported (text warning, JSON submodules array with path and commit, always present and empty when there are none) because the submodule contents live in another repository and are not fetched or verified, with or without a .gitmodules file; without --strict that is a warning only. Symlinks (mode 120000) in the merged tree are likewise detected and reported (text warning with aggregate counts per target kind only, JSON symlinks array of objects with path, target_kind, and target_sha256, always present and empty when there are none, raw targets never shown) because their targets are not followed or verified, whether they point at a file, a folder, nowhere, an absolute path, or outside the repository; target_kind is one of relative_inside, relative_outside, absolute, broken_or_missing, or unreadable, classified lexically from the target string stored in the tree without following it or touching the filesystem outside the tree, and target_sha256 is the SHA-256 of that exact target string (null when the target blob cannot be read), only a marker for comparing reports, not proof the target exists, can be read, or is safe; a broken symlink is not object corruption and without --strict that is a warning only. Each of the lfs_pointers, invalid_lfs_pointers, submodules, and symlinks lists shows at most 100 entries sorted by path, with <name>_total and <name>_truncated fields always present in JSON and a total/shown/truncated summary line in text; --strict and invalid-pointer failures still come from the full scan, even when the entry that causes them is beyond the 100 shown, and an incomplete scan is reported separately from truncation\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers), fail with lfs_pointer_unverified if the merged tree contains Git LFS pointer files, because their objects are not verified here, and fail with submodule_gitlink_unverified if the merged tree contains submodule entries (gitlinks), because their contents are not verified here, and fail with symlink_unverified if the merged tree contains symlinks, because their targets are not followed or verified here; a healthy repository that uses Git LFS, submodules, or symlinks therefore fails strict verify on purpose, until those objects and contents are fetched and checked separately and the symlinks are reviewed by hand. With --verify --bundle, a changed folder, LFS pointers, submodule gitlinks, and symlinks fail the same way; source movement cannot be checked from a bundle alone\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --completion <bash|zsh|fish>  Print a shell completion script for bash, zsh, or fish (exactly, lower case) to stdout and exit; also --completion=<shell>. It stands alone: combining it with any other flag or argument, including --json, --verify, or --dry-run, or naming any other shell is refused with invalid_completion before anything is written. It needs no repository and no git, reads no config, and writes no file; redirect stdout to a file yourself to install it (see the README)\n  --version              Show version\n  -h, --help             Show this help"
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -13199,6 +13582,11 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
 fn main() -> ExitCode {
     // OsString diimpor supaya argumen non-UTF8 tidak bikin panik di tempat lain.
     let _ = OsString::new();
+    // --completion paling awal, sebelum parser dan
+    // pemeriksaan apa pun (lihat completion_dari_argumen).
+    if let Some(kode) = completion_dari_argumen() {
+        return kode;
+    }
     match real_main() {
         Ok(ringkasan) => {
             // --quiet: ringkasan kosong, stdout 0 byte.
@@ -13247,6 +13635,7 @@ mod tests {
         klasifikasi_target_symlink, pindai_symlink, terapkan_symlink,
         lfs_json, terapkan_lfs, terapkan_submodule, PointerLfs,
         versi_git_sah,
+        usage, skrip_completion, FLAG_RESIMI,
         PointerLfsRusak, HasilPindaiLfs, GitlinkSubmodule,
         HasilPindaiSubmodule, EntriSymlink, HasilPindaiSymlink,
     };
@@ -15142,6 +15531,111 @@ mod tests {
             vec!["".to_string(), "files".to_string()],
         ] {
             assert!(klasifikasi_refstorage(&buruk).is_err(), "{buruk:?}");
+        }
+    }
+    #[test]
+    fn completion_memuat_semua_flag_help_dan_tabel() {
+        // Ekstrak flag dari baris Options di --help:
+        // baris diawali dua spasi lalu tanda minus,
+        // bagian flag sebelum dua spasi berurutan.
+        // Flag git yang disebut di dalam keterangan
+        // (mis. --format) tidak ikut, karena bukan
+        // flag hiji.
+        let mut dari_help: Vec<String> = Vec::new();
+        for baris in usage().lines() {
+            let isi = baris.trim_start();
+            if !baris.starts_with("  -") {
+                continue;
+            }
+            let kepala = isi.split("  ").next().unwrap_or("");
+            for token in kepala.split(|c: char| c.is_whitespace() || c == '/') {
+                let token = token.trim_end_matches(',');
+                if let Some(panjang) = token.strip_prefix("--") {
+                    let nama = panjang
+                        .split(['[', '='])
+                        .next()
+                        .unwrap_or("");
+                    dari_help.push(format!("--{nama}"));
+                }
+            }
+        }
+        assert!(
+            dari_help.len() >= 60,
+            "ekstraksi flag help cuma {}: {dari_help:?}",
+            dari_help.len()
+        );
+        assert!(dari_help.iter().any(|f| f == "--completion"));
+        let skrip: Vec<(&str, String)> = ["bash", "zsh", "fish"]
+            .iter()
+            .map(|shell| (*shell, skrip_completion(shell)))
+            .collect();
+        // Setiap flag di help wajib ada di tabel dan
+        // di ketiga skrip; flag baru yang lupa masuk
+        // tabel bikin tes ini gagal.
+        for flag in &dari_help {
+            assert!(
+                FLAG_RESIMI.iter().any(|f| f.nama == flag),
+                "flag {flag} ada di --help tapi tidak ada di FLAG_RESIMI"
+            );
+            for (shell, isi) in &skrip {
+                assert!(
+                    isi.contains(flag.as_str()),
+                    "flag {flag} dari --help tidak ada di completion {shell}"
+                );
+            }
+        }
+        // Sebaliknya setiap flag tabel wajib tampil
+        // di help dan di ketiga skrip, bentuk pendek
+        // ikut, dan kemunculan pertama urut persis
+        // urutan tabel (deterministik, stabil).
+        for (shell, isi) in &skrip {
+            let mut posisi_terakhir = 0usize;
+            for f in FLAG_RESIMI {
+                assert!(
+                    usage().contains(f.nama),
+                    "flag tabel {} tidak ada di --help",
+                    f.nama
+                );
+                // Kemunculan utuh pertama: --nama bukan
+                // bagian dari --nama-a.
+                let posisi = isi
+                    .match_indices(f.nama)
+                    .map(|(i, _)| i)
+                    .find(|&i| {
+                        isi[i + f.nama.len()..]
+                            .chars()
+                            .next()
+                            .map(|c| !(c.is_ascii_alphanumeric() || c == '-'))
+                            .unwrap_or(true)
+                    })
+                    .unwrap_or_else(|| panic!("flag {} tidak ada di completion {shell}", f.nama));
+                assert!(
+                    posisi >= posisi_terakhir,
+                    "urutan flag {} di completion {shell} tidak stabil",
+                    f.nama
+                );
+                posisi_terakhir = posisi;
+                if let Some(p) = f.pendek {
+                    assert!(
+                        isi.contains(p),
+                        "flag pendek {p} tidak ada di completion {shell}"
+                    );
+                }
+            }
+            // Deterministik: dua kali hasil sama persis
+            // dan tidak dipotong.
+            assert_eq!(*isi, skrip_completion(shell));
+            assert!(isi.len() > 2000, "skrip {shell} kependekan: {}", isi.len());
+            assert!(isi.ends_with('\n'));
+        }
+        // Pilihan nilai tetap ikut disarankan.
+        for (shell, isi) in &skrip {
+            for pilihan in ["bash", "zsh", "fish", "always", "reftable", "blob:none"] {
+                assert!(
+                    isi.contains(pilihan),
+                    "pilihan {pilihan} tidak ada di completion {shell}"
+                );
+            }
         }
     }
 }
