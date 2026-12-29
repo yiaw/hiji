@@ -5,7 +5,9 @@
 #   1. dry-run   hiji --output <merged> <a> <b> <c> --dry-run --json
 #   2. gabung    hiji --output <merged> <a> <b> <c> --json
 #                (also writes merged.zip, a .zip archive of
-#                the merged tree, next to the output folder)
+#                the merged tree, next to the output folder;
+#                the archive ending may be .tar, .tar.gz,
+#                .tgz, or .zip)
 #   3. verify    hiji --verify <merged> <a> <b> <c> --json
 #
 # Three sources, not two: three is the smallest example that proves
