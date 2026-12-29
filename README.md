@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.57.0](https://img.shields.io/badge/version-0.57.0-blueviolet)
+![Version: 0.57.1](https://img.shields.io/badge/version-0.57.1-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -62,10 +62,12 @@ instead of copied. Run it as-is:
 Prerequisites: `git`, `jq`, and `hiji` on `PATH` (or point
 `HIJI_BIN` at the binary). The script runs three checked stages
 over three repositories — `--dry-run --json`, then the merge
-itself with `--json` (also writing a `merged.zip` archive of
-the merged tree next to the output, checked in the JSON; the
-archive ending may be `.tar`, `.tar.gz`, `.tgz`, `.zip`,
-`.tar.xz`, or `.tar.zst`),
+itself with `--json` (also writing a `merged.Tar.Gz` archive
+of the merged tree next to the output, checked in the JSON;
+the archive ending may be `.tar`, `.tar.gz`, `.tgz`, `.zip`,
+`.tar.xz`, or `.tar.zst`, in any capitalisation — archive
+endings are case-insensitive, so `.ZIP`, `.Tar.Gz`, and
+`.TGZ` are equivalent to their lower-case forms),
 then `--verify --stat --json`, proving the result and
 summarizing its tree in the same run — checking each
 stage's JSON with `jq` and stopping at the first failure with a
@@ -1846,17 +1848,23 @@ cloning or checking with `--verify`, an archive is only a
 snapshot of the final file tree and proves nothing about the
 history or where the source repositories came from.
 
-Only a file name ending in `.tar`, `.tar.gz`, `.tgz`,
-`.zip`, `.tar.xz`, or `.tar.zst` exactly, in lower case,
-with something before that ending, is accepted. `.TGZ`,
-`.tar.tgz`, `.tgz.zip`, `.zip.gz`, `.gz` alone, `.xz` or
-`.zst` alone, `.tar.xz.zip`, `.tar.zst.zip`, `.zip.xz`,
-`.tar.xz.gz`, any other ending, no ending, `.TAR`,
-`.TAR.GZ`, `.ZIP`, `.TAR.XZ`, `.tar.ZST`, a trailing dot
-or space after the ending, and a file named exactly
-`.tar`, `.tar.gz`, `.tgz`, `.zip`, `.tar.xz`, or
-`.tar.zst` are refused with `invalid_archive` before
-anything is written; there is no format flag. A `.tar.gz` archive holds exactly the same tar
+Archive endings are case-insensitive; `.ZIP`, `.Tar.Gz`,
+and `.TGZ` are equivalent to their lower-case forms, and
+so are `.TAR`, `.TAR.GZ`, `.tar.XZ`, and `.tar.ZST` for
+the other endings. Only a file name ending in `.tar`,
+`.tar.gz`, `.tgz`, `.zip`, `.tar.xz`, or `.tar.zst` in
+any capitalisation, with a name before that ending, is
+accepted, and the file is written and reported exactly
+as given, capitalisation included. Stacked endings such
+as `.tar.tgz`, `.tgz.zip`, `.tar.gz.zip`, `.tar.gz.tgz`,
+`.tar.xz.zip`, `.tar.zst.zip`, `.tar.xz.tgz`, and
+`.tar.zst.tgz` (in any capitalisation), `.zip.gz`,
+`.gz` alone, `.xz` or `.zst` alone, `.zip.xz`,
+`.tar.xz.gz`, any other ending, no ending, a trailing
+dot or space after the ending, and a file named exactly
+one of those endings or with only dots before it (such
+as `.ZIP` or `..zip`) are refused with `invalid_archive`
+before anything is written; there is no format flag. A `.tar.gz` archive holds exactly the same tar
 as `.tar` would, gzip-compressed on the outside, so it is
 usually smaller to share; no size or ratio is promised, and
 the gzip bytes are not promised identical between runs or
@@ -2346,8 +2354,8 @@ repeatable flags and flags that take a value, with the fixed value
 choices where a flag has them (for example the shell names after
 `--completion` itself). After `--archive`, only `.tar`, `.tar.gz`,
 `.tgz`, `.zip`, `.tar.xz`, and `.tar.zst` files are
-suggested (folders still are, for navigation), matching
-the endings the flag accepts.
+suggested, in any capitalisation (folders still are, for
+navigation), matching the endings the flag accepts.
 
 Install it per shell — the exact configuration locations differ
 between systems and setups, so adjust the paths to yours:
@@ -2630,7 +2638,7 @@ history (see "Limit remote history depth" above).
 
 - Sources can be fetched in parallel with `--jobs <n>` (also `--jobs=<n>`, once only, 1 to 16, default 1): at most `n` sources are fetched at once into temporary staging repositories and then imported in input order, so merge-commit parents, `Hiji-Source:` trailers, folders, and message order are identical to `--jobs 1`, never completion order. Parallel fetching mainly helps with several slow remote sources; local sources may not get any faster, no time saving is promised, and temporary disk space for the staging copies is needed on top of the result. One failing source names itself in the error, cleans the half-made output up, and exits non-zero. `--dry-run` records the plan and fetches nothing; dry-run and merge JSON always carry a `jobs` integer (1 without the flag) with stdout staying one pure JSON object, and `--verbose` stays on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with `--verify` are refused with `invalid_jobs` before anything is written, and a parallel result is verified without the flag.
 
-- A `.tar`, gzip-compressed `.tar.gz`, `.tgz` (the same gzip-compressed tar under a shorter alias, not a different format), `.zip`, XZ-compressed `.tar.xz`, or Zstandard-compressed `.tar.zst` archive of the merged tree can be written with `--archive <file.tar>`, `--archive <file.tar.gz>`, `--archive <file.tgz>`, `--archive <file.zip>`, `--archive <file.tar.xz>`, or `--archive <file.tar.zst>` (also the equals form, once only; only a lower-case `.tar`, `.tar.gz`, `.tgz`, `.zip`, `.tar.xz`, or `.tar.zst` ending with a name before it is accepted, and the ending picks the format with no format flag), made with `git archive` from the merge commit itself under a folder prefix that defaults to the output folder name plus `/` and can be changed with `--archive-prefix <prefix>` or removed with `--archive-prefix=`. It is a snapshot of the final files only: no `.git`, no history, and no proof of origin or authenticity, unlike `--bundle`. `export-ignore` and `export-subst` from `.gitattributes` are honoured, submodule contents, symlink targets, and Git LFS objects do not travel (only the gitlink, the link, and the pointer file; a symlink in a `.zip` opened on Windows is not guaranteed to be recreated as a symlink), and the archive is not encrypted. The gzip, tgz, zip, xz, and zstd bytes are not promised identical between runs and no size or speed is promised, an empty tree still produces a valid archive, a git without `tar.gz`, `tgz`, or `zip` archive support fails with `archive_format_unsupported` instead of silently writing another format, and `.tar.xz`/`.tar.zst` use a local git `tar.xz`/`tar.zst` format when one is provided and otherwise the `xz`/`zstd` command on `PATH`, failing with `archive_format_unsupported` before the archive file is created when neither is available. Merge and dry-run JSON carry `archive` as the path exactly as given or `null` with no format field, verify JSON reports `archive:null`, `--dry-run` never creates the file, a partway failure is `archive_failed` with the partial file and half-made output cleaned up, and a repeated, missing, misplaced, or `--verify` combination is refused with `invalid_archive` before anything is written. See "Write a .tar, .tar.gz, .tgz, .zip, .tar.xz, or .tar.zst archive of the merged tree" above.
+- A `.tar`, gzip-compressed `.tar.gz`, `.tgz` (the same gzip-compressed tar under a shorter alias, not a different format), `.zip`, XZ-compressed `.tar.xz`, or Zstandard-compressed `.tar.zst` archive of the merged tree can be written with `--archive <file.tar>`, `--archive <file.tar.gz>`, `--archive <file.tgz>`, `--archive <file.zip>`, `--archive <file.tar.xz>`, or `--archive <file.tar.zst>` (also the equals form, once only; only a `.tar`, `.tar.gz`, `.tgz`, `.zip`, `.tar.xz`, or `.tar.zst` ending in any capitalisation (archive endings are case-insensitive; `.ZIP`, `.Tar.Gz`, and `.TGZ` are equivalent to their lower-case forms) with a name before it is accepted, and the ending picks the format with no format flag), made with `git archive` from the merge commit itself under a folder prefix that defaults to the output folder name plus `/` and can be changed with `--archive-prefix <prefix>` or removed with `--archive-prefix=`. It is a snapshot of the final files only: no `.git`, no history, and no proof of origin or authenticity, unlike `--bundle`. `export-ignore` and `export-subst` from `.gitattributes` are honoured, submodule contents, symlink targets, and Git LFS objects do not travel (only the gitlink, the link, and the pointer file; a symlink in a `.zip` opened on Windows is not guaranteed to be recreated as a symlink), and the archive is not encrypted. The gzip, tgz, zip, xz, and zstd bytes are not promised identical between runs and no size or speed is promised, an empty tree still produces a valid archive, a git without `tar.gz`, `tgz`, or `zip` archive support fails with `archive_format_unsupported` instead of silently writing another format, and `.tar.xz`/`.tar.zst` use a local git `tar.xz`/`tar.zst` format when one is provided and otherwise the `xz`/`zstd` command on `PATH`, failing with `archive_format_unsupported` before the archive file is created when neither is available. Merge and dry-run JSON carry `archive` as the path exactly as given or `null` with no format field, verify JSON reports `archive:null`, `--dry-run` never creates the file, a partway failure is `archive_failed` with the partial file and half-made output cleaned up, and a repeated, missing, misplaced, or `--verify` combination is refused with `invalid_archive` before anything is written. See "Write a .tar, .tar.gz, .tgz, .zip, .tar.xz, or .tar.zst archive of the merged tree" above.
 - The merged tree can be summarized with `--stat` (once only, no value) after a merge or in the same run as `--verify` (`hiji --verify --stat --json merged repo-a repo-b`, one CI step for proof plus size): total and per-source-folder files, insertions, deletions, and binary files counted from the merge commit's tree against the empty tree (`basis: empty_tree`, never against one source, so deletions are 0), in text below the verdict or as the same top-level `stat` JSON object in both modes, naming `tree_commit` and `tree_source` (`merge_commit`, `verified_merge`, `head_unproven`, or `trailer_unproven`); without the flag JSON carries `stat:null`, a failed verify still shows the summary when the tree can be read and keeps its failure exit code, a counting failure exits 1 with a `stat_failed`/`stat_failed_after_merge` failure entry and `total:null` in the stat object while the merged result, any bundle/archive companions, and the verify verdict are kept (both failures reported, verify first, when verify also fails), and repeating it or giving it a value is refused with `invalid_stat`, `--verify --stat --dry-run` with `invalid_verify_dry_run`, `--verify --stat --archive` with `invalid_archive`, and `--verify --bundle --stat` with `invalid_bundle`. The numbers describe the whole resulting tree and by themselves prove neither origin nor completeness. See "Summarize the merged tree with --stat" above.
 - An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --stat --json`) over three repositories, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
 - Shell completion scripts for bash, zsh, and fish print to stdout with `hiji --completion <bash|zsh|fish>` (exactly, lower case; equals form too), covering every official flag including repeatable and value-taking ones with their fixed choices, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument or naming another shell is refused with `invalid_completion`. See "Shell completion" above.

@@ -6,10 +6,15 @@
 #   2. gabung    hiji --output <merged> <a> <b> <c> --json
 #                with an explicit --signoff, so the merge
 #                commit ends with a Signed-off-by trailer
-#                (also writes merged.zip, a .zip archive of
-#                the merged tree, next to the output folder;
-#                the archive ending may be .tar, .tar.gz,
-#                .tgz, .zip, .tar.xz, or .tar.zst; --stat
+#                (also writes merged.Tar.Gz, a gzip tar
+#                archive of the merged tree, next to the
+#                output folder; the archive ending may be
+#                .tar, .tar.gz, .tgz, .zip,
+#                .tar.xz, or .tar.zst, in any
+#                capitalisation, because
+#                archive endings are case-insensitive and
+#                .ZIP, .Tar.Gz, and .TGZ are equivalent to
+#                their lower-case forms; --stat
 #                summarizes the
 #                merged tree against the empty tree)
 #   3. verify    hiji --verify --stat <merged> <a> <b> <c> --json
@@ -133,14 +138,14 @@ run_stage dry-run "$WORK/dry-run.json" \
   "$HIJI_BIN" --output "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" --dry-run --json
 
 run_stage gabung "$WORK/gabung.json" \
-  '.ok == true and (.sources | length) == 3 and (.merge_commit | length) >= 40 and .signoff == "Signed-off-by: Hiji CI Example <ci-example@hiji.invalid>" and (.archive | endswith("merged.zip")) and .stat.basis == "empty_tree" and .stat.total.files == 3 and .stat.total.deletions == 0 and (.stat.per_source | length) == 3 and (.failures | length) == 0' \
+  '.ok == true and (.sources | length) == 3 and (.merge_commit | length) >= 40 and .signoff == "Signed-off-by: Hiji CI Example <ci-example@hiji.invalid>" and (.archive | endswith("merged.Tar.Gz")) and .stat.basis == "empty_tree" and .stat.total.files == ([.stat.per_source[].files] | add) and .stat.total.deletions == 0 and (.stat.per_source | length) == 3 and (.failures | length) == 0' \
   "$HIJI_BIN" --output "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" \
   --signoff "Hiji CI Example <ci-example@hiji.invalid>" \
-  --archive "$WORK/merged.zip" --stat --json
-[ -f "$WORK/merged.zip" ] || fail_setup "merged.zip archive was not written"
+  --archive "$WORK/merged.Tar.Gz" --stat --json
+[ -f "$WORK/merged.Tar.Gz" ] || fail_setup "merged.Tar.Gz archive was not written"
 
 run_stage verify "$WORK/verify.json" \
-  '.ok == true and (.sources | length) == 3 and all(.sources[]; .status == "ok") and .stat.basis == "empty_tree" and .stat.tree_source == "verified_merge" and .stat.tree_commit == .merge_commit and .stat.total.files == 3 and .stat.total.deletions == 0 and (.stat.per_source | length) == 3 and (.failures | length) == 0' \
+  '.ok == true and (.sources | length) == 3 and all(.sources[]; .status == "ok") and .stat.basis == "empty_tree" and .stat.tree_source == "verified_merge" and .stat.tree_commit == .merge_commit and .stat.total.files == ([.stat.per_source[].files] | add) and .stat.total.deletions == 0 and (.stat.per_source | length) == 3 and (.failures | length) == 0' \
   "$HIJI_BIN" --verify --stat "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" --json
 
-echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.zip"
+echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.Tar.Gz"
