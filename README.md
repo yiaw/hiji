@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.9](https://img.shields.io/badge/version-0.55.9-blueviolet)
+![Version: 0.55.10](https://img.shields.io/badge/version-0.55.10-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -112,12 +112,32 @@ hiji ./repo-a ./repo-b ./merged --message-file merge-message.txt --json
 The file must be UTF-8 text of at most 64 KiB; CRLF line endings are
 normalized and surrounding blank lines are trimmed, then the same
 rules as `--message` apply. `--message-file` cannot be combined with
-`--message`, `--edit`, or `--verify`, and `-` (stdin) is not supported; a missing
+`--message`, `--edit`, or `--verify`; a missing
 file, a folder, invalid UTF-8, or an empty file is refused before
 anything is written (failure code `invalid_message_file` with
 `--json`), unless `--allow-empty-message` permits the empty file as
 described below. In `--json` output `message` holds the effective text and
 `message_file` the path exactly as given (`null` without the flag).
+
+Pass `-` as the path to read the message from stdin instead, like
+`git commit -F -`, which is handy in CI where the message is generated
+by an earlier step:
+
+```bash
+printf 'Merge repo-a and repo-b for the release\n' | hiji ./repo-a ./repo-b --output ./merged --message-file - --json
+```
+
+`-F -` and `--message-file=-` mean the same. Stdin follows exactly the
+file rules: at most 64 KiB (hiji reads one byte past the limit to prove
+an oversized message and stops there), UTF-8 only, CRLF normalized, and
+the same message validation, so an empty stdin is refused unless
+`--allow-empty-message` permits it. Stdin is read once and consumed,
+including under `--dry-run`, which still reads it to EOF to validate
+the full message even though nothing is written; pipe the message again
+for the real merge. In `--json` output `message_file` is `"-"` and
+`message` holds the effective text. If stdin is a terminal, hiji prints
+a one-line note to stderr before reading so it never waits silently;
+stdout stays a single pure JSON object.
 
 For a reusable message, keep it in a template file and pass
 `--message-template`, like `git commit --template`:
