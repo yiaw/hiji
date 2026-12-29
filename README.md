@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.14](https://img.shields.io/badge/version-0.55.14-blueviolet)
+![Version: 0.55.15](https://img.shields.io/badge/version-0.55.15-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -185,7 +185,7 @@ the default message is used exactly as before, and a non-empty message
 is unchanged. When the message is empty, the merge commit message
 holds only the automatic blocks and trailers hiji appends: the
 `Hiji-Log:` block when `--log` is given, custom `--trailer` lines,
-`Co-authored-by:`, `Signed-off-by:`, and the `Hiji-Source:` trailers.
+`Co-authored-by:`, the `Hiji-Source:` trailers, and `Signed-off-by:`.
 The plain source list is not added, so the subject does not quietly
 become the first source line.
 
@@ -251,7 +251,7 @@ to LF, and unicode, emoji, and long lines are fine. `--cleanup`
 applies after the edit, as with any other message, and the automatic
 blocks and trailers are appended after the edited message as usual:
 the source list or the `Hiji-Log:` block, custom `--trailer` lines,
-`Co-authored-by:`, `Signed-off-by:`, and the `Hiji-Source:` trailers.
+`Co-authored-by:`, the `Hiji-Source:` trailers, and `Signed-off-by:`.
 
 The editor opens after every validation and the output-folder check
 have passed, but before the output folder is created and before any
@@ -373,8 +373,12 @@ hiji --verify ./merged ./repo-a ./repo-b --json
 ```
 
 Each trailer is written as `Key: value` in the merge commit footer,
-before the `Hiji-Source:` block, so the internal source trailers
-stay last. Order is preserved and duplicate keys are allowed. The
+before the `Hiji-Source:` block. Order is preserved and duplicate
+keys are allowed, with one exception: a manual `Signed-off-by`
+trailer that exactly duplicates a `--signoff` line (below) is
+dropped so the line appears once, as the last trailer line; a
+`Signed-off-by` with a different email is a different signer and
+is kept. The
 `Co-authored-by` key is refused here; use `--co-author` below so the
 identity is validated. Keys start
 with an ASCII letter, then ASCII letters, digits, or `-`, at most
@@ -411,9 +415,9 @@ hiji --verify ./merged ./repo-a ./repo-b --json
 ```
 
 The lines are written as `Co-authored-by: Name <email>` after any
-custom `--trailer` lines and before any `Signed-off-by:` lines and
-the `Hiji-Source:` block, so the internal source trailers stay last
-and cannot be forged through a co-author name. Exact duplicates
+custom `--trailer` lines and before the `Hiji-Source:` block and
+any `Signed-off-by:` lines, which close the trailer block; the
+internal source trailers cannot be forged through a co-author name. Exact duplicates
 collapse to one line, first occurrence kept; the same email under a
 different name stays two lines, and a co-author equal to the author
 or committer is accepted as stated. Each value is at most 256
@@ -435,10 +439,11 @@ and Git LFS limits described under Limitations apply unchanged.
 ## Sign off the merge commit
 
 Pass `--signoff` (or `-s`) without a value to sign off with the
-committer identity in effect, like a manual git merge, or
-`--signoff "Name <email>"` for an explicit identity. Repeatable:
+author identity in effect, or `--signoff "Name <email>"` for an
+explicit identity. Repeatable:
 
 ```bash
+hiji --output hasil-gabungan --signoff repo-a repo-b
 git config user.name "Your Name"
 git config user.email "you@example.com"
 hiji --output ./merged ./repo-a ./repo-b --signoff --json
@@ -448,34 +453,57 @@ hiji --output ./merged ./repo-a ./repo-b \
 hiji --verify ./merged ./repo-a ./repo-b --json
 ```
 
-The identity in effect is resolved as one whole pair per level,
-never mixed field by field: the `--committer` flag first, then
-`GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, then
-`--config user.name` and `--config user.email` from the same run
-(see below), then git config `user.name` and `user.email`. A level that is only half set (for
-example the environment name without the email) is refused with
-`invalid_signoff` instead of silently falling through to the next
-level, and `--author` never determines the signoff. `--signoff=`
-with an empty value is refused; use bare `--signoff` for the
-identity in effect. A signoff line is a plain trailer, not a
-cryptographic signature, and source commits are never changed.
+`--signoff` without a value uses the Git identity in effect and
+adds a `Signed-off-by` trailer to the merge commit; the explicit
+form `--signoff "Name <email>"` (or `--signoff="Name <email>"`)
+is also accepted, while `--signoff` together with `--verify` is
+refused. The bare form never swallows the next repository path:
+in the first example `repo-a` and `repo-b` stay sources.
 
-The lines are written after any custom `--trailer` lines and before
-the `Hiji-Source:` block, so the internal source trailers stay last
-and cannot be forged through a signoff name. Exact duplicates
-collapse to one line, first occurrence kept. Each signoff is at most
-256 characters, at most 16 signoffs, and the `Name <email>` format is
-validated exactly like `--author`; any violation is refused before
-anything is written, with failure code `invalid_signoff` in `--json`
-output. `--signoff` works with `--dry-run` and the merge itself, not
-with `--verify` (that combination is refused with `invalid_signoff`
-before anything is checked). In `--json` output the signoffs appear
-as a `signoffs` list of `"Name <email>"` strings, in flag order after
-de-duplication, on both the dry-run plan and the merge result (`[]`
-when no `--signoff` was given); without `--json` the text output is
-unchanged. `--verify` ignores signoff lines: merges with them and
-older merges without them verify exactly the same, and the submodule
-and Git LFS limits described under Limitations apply unchanged.
+The identity in effect follows the author chain, resolved as one
+whole pair per level, never mixed field by field: the `--author`
+flag first, then `GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL`, then
+`--config user.name` and `--config user.email` from the same run
+(see below), then git config `user.name` and `user.email`.
+`--committer` never determines the signoff, and neither does the
+built-in `hiji <hiji@localhost>` identity: a signoff is a
+statement by the person merging, not by the tool. A level that is
+only half set (for example the environment name without the
+email) is refused instead of silently falling through to the
+next level. A missing or malformed identity (empty name, angle
+brackets or control characters in the name, an email that is not
+one `local@domain` address, `--signoff=` with an empty value) is
+refused before anything is written, with failure code
+`invalid_signoff_identity` in `--json` output, in line with
+`invalid_author` and `invalid_committer`. A signoff line is a
+plain trailer, not a cryptographic signature, and source commits
+are never changed. Without `--signoff` no `Signed-off-by` line is
+ever added from config.
+
+The lines are written as the last lines of the trailer block,
+after any custom `--trailer` lines, `Co-authored-by:` lines, and
+the `Hiji-Source:` block, so `git interpret-trailers` reads them
+in the final trailer block. Exact duplicates collapse to one
+line, first occurrence kept, including an identical manual
+`--trailer "Signed-off-by=Name <email>"` line, which is dropped
+in favour of the `--signoff` line instead of refusing the merge;
+the same name with a different email is a different signer and
+both lines are kept. Each signoff is at most 256 characters, at
+most 16 signoffs (failure code `invalid_signoff`), and the
+`Name <email>` format is validated exactly like `--author`,
+Unicode names included. `--signoff` works with `--author`,
+`--committer`, `--message`, `--trailer`, and `--dry-run`, not
+with `--verify` (that combination is refused with
+`invalid_signoff` before anything is checked). In `--json`
+output the `signoff` field holds the exact trailer line,
+`"Signed-off-by: Name <email>"` (several signoffs joined by
+newlines in one string), or `null` when no `--signoff` was
+given, on both the dry-run plan and the merge result; the
+`signoffs` list of `"Name <email>"` strings is kept alongside it.
+Without `--json` the text output is unchanged. `--verify` does
+not require a signoff: merges with one and older merges without
+one verify exactly the same, and the submodule and Git LFS
+limits described under Limitations apply unchanged.
 
 ## Sign the merge commit
 
@@ -846,7 +874,7 @@ and the rest) keep deciding the merge exactly as before, and a
 `--config user.name` does not become the merge author or
 committer. The one exception is a bare `--signoff`, which may
 take its identity from `--config user.name`/`user.email` when
-neither `--committer` nor `GIT_COMMITTER_NAME`/`GIT_COMMITTER_EMAIL`
+neither `--author` nor `GIT_AUTHOR_NAME`/`GIT_AUTHOR_EMAIL`
 provides one; the pair must be complete, and the environment
 still wins over `--config`. With `--dry-run` nothing is written,
 as usual.

@@ -227,7 +227,7 @@ struct Args {
     /// seperti lama. Pesan kosong hasil gabungan
     /// hanya berisi blok/trailer otomatis
     /// (Hiji-Log bila --log, trailer kustom,
-    /// Co-authored-by, Signed-off-by, Hiji-Source).
+    /// Co-authored-by, Hiji-Source, Signed-off-by).
     /// Tanpa nilai; --allow-empty-message=<apa pun>
     /// dicatat allow_empty_message_nilai dan
     /// berulang dicatat allow_empty_message_dobel,
@@ -290,7 +290,7 @@ struct Args {
     trailers: Vec<String>,
     /// Nilai mentah --signoff berulang: Some("Nama <email>")
     /// eksplisit, None telanjang (--signoff/-s tanpa nilai)
-    /// yang memakai identitas committer yang berlaku.
+    /// yang memakai identitas author yang berlaku.
     /// Divalidasi, diuraikan, dan didedupe di real_main
     /// sebelum apa pun ditulis.
     signoffs: Vec<Option<String>>,
@@ -1466,7 +1466,7 @@ fn usage() -> &'static str {
   --author-date <rfc3339>  Merge commit author date only; wins over --date and GIT_AUTHOR_DATE for the author side (not with --verify)
   --committer-date <rfc3339>  Merge commit committer date only; wins over --date and GIT_COMMITTER_DATE for the committer side (not with --verify)
   --trailer <key=value>  Custom merge commit trailer, repeatable, written before the Hiji-Source trailers (Hiji- keys are reserved; not with --verify)
-  -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source trailers; exact duplicates collapse to one. Without a value it uses the committer identity in effect (--committer, else GIT_COMMITTER_NAME/EMAIL, else --config user.name/user.email from this run, else git config user.name/user.email); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --co-author <name-email>  Co-authored-by line for the merge commit, repeatable, written after custom trailers and before Signed-off-by and Hiji-Source trailers; exact duplicates collapse to one; also --co-author=\"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
+  -s, --signoff[=<name-email>]  Signed-off-by line for the merge commit, repeatable, written as the last line of the trailer block, after custom trailers, Co-authored-by, and the Hiji-Source trailers; exact duplicates collapse to one, including an identical manual --trailer Signed-off-by line. Without a value it uses the author identity in effect (--author, else GIT_AUTHOR_NAME/EMAIL, else --config user.name/user.email from this run, else git config user.name/user.email; --committer never determines it); with a value, --signoff=\"Name <email>\" or --signoff \"Name <email>\" (not with --verify)\n  --co-author <name-email>  Co-authored-by line for the merge commit, repeatable, written after custom trailers and before the Hiji-Source and Signed-off-by trailers; exact duplicates collapse to one; also --co-author=\"Name <email>\" (not with --verify)\n  --gpg-sign[=<key-id>]  GPG-sign the merge commit (default key when no key id; not with --verify)
   --no-gpg-sign          Do not GPG-sign the merge commit, even if git config asks for it (not with --verify)
   --signing-format <openpgp|ssh|x509>  Signature format for the merge commit, like git config gpg.format; the flag wins over config. It only chooses the format: signing itself still needs --gpg-sign or commit.gpgsign. For ssh, --gpg-sign=<path> names the key file (not with --verify)
   --output-branch <branch>  Name of the branch that receives the merged result (default: main; not with --verify)
@@ -1477,7 +1477,7 @@ fn usage() -> &'static str {
   --encoding <name>      Encoding header for the merge commit, like git config i18n.commitEncoding; also --encoding=<name>, once only, stored exactly as given. Known names only: utf-8, utf-16, utf-16le, utf-16be, utf-32, utf-32le, utf-32be, iso-8859-1 to iso-8859-15 (except 12), windows-1250 to windows-1258, shift_jis, euc-jp, iso-2022-jp, gb2312, gbk, gb18030, big5, euc-kr, koi8-r, koi8-u, ascii, us-ascii; case-insensitive and _ counts as - when checking (not with --verify)
   --cleanup <mode>       Clean up the merge commit message, like git commit --cleanup; also --cleanup=<mode>, once only. Modes, exactly in lower case: default and whitespace keep # comment lines, strip removes them, verbatim keeps the message exactly as given, scissors cuts everything from the scissors line down and strips the rest. Trailing spaces and tabs, repeated blank lines, and blank lines at the edges are tidied except in verbatim; trailers hiji appends are never removed (not with --verify)
   --log[=<n>]            Add a Hiji-Log block to the merge commit message body: the newest <n> commits of each source, newest first, in source order (default 20, from 1 to 100). Only --log and --log=<n> are supported; a separate number after --log is read as a repository. An empty source is recorded as empty instead of failing. The block replaces the source list and sits before the trailers (not with --verify)
-  --config <key=value>   Set a local git config entry in the merged repository after the merge commit is created, repeatable, also --config=<key=value>; at most 32 entries, values at most 1024 characters. Section and key names are case-insensitive (shown lower-cased in JSON), subsections keep their case, and a repeated key keeps the last value. Keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused (for example alias.*, core.hookspath, core.fsmonitor, core.pager, core.sshcommand, core.gitproxy, credential.helper and credential.*.helper, include.path, includeif.*.path, protocol.allow and protocol.*.allow, diff.*.command, diff.*.textconv, merge.*.driver, filter.*.clean, filter.*.smudge, filter.*.process, remote.*.url, url.*.insteadof, extensions.*); the full list is in the README. Explicit hiji flags still win for the merge commit itself, because the config is written after it; a bare --signoff may take its identity from --config user.name/user.email when neither --committer nor the environment provides one (not with --verify)
+  --config <key=value>   Set a local git config entry in the merged repository after the merge commit is created, repeatable, also --config=<key=value>; at most 32 entries, values at most 1024 characters. Section and key names are case-insensitive (shown lower-cased in JSON), subsections keep their case, and a repeated key keeps the last value. Keys that run commands, include other files, redirect remotes or URLs, weaken transport security, or break the repository are refused (for example alias.*, core.hookspath, core.fsmonitor, core.pager, core.sshcommand, core.gitproxy, credential.helper and credential.*.helper, include.path, includeif.*.path, protocol.allow and protocol.*.allow, diff.*.command, diff.*.textconv, merge.*.driver, filter.*.clean, filter.*.smudge, filter.*.process, remote.*.url, url.*.insteadof, extensions.*); the full list is in the README. Explicit hiji flags still win for the merge commit itself, because the config is written after it; a bare --signoff may take its identity from --config user.name/user.email when neither --author nor GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL provides one (not with --verify)
   --description <text>   Description of the merged repository, written to .git/description after the merge succeeds; also --description=<text>, once only. At most 4096 characters, may span multiple lines, must not be empty or whitespace only, no control characters except newline and tab, and no line may start with a trailer pattern (key: value, including the Hiji- namespace). Text starting with a dash uses the --description=<text> form. It is not part of the merge commit message or trailers, --verify does not check it, and without the flag the default .git/description is left untouched (not with --verify)\n  --object-format <sha1|sha256>  Object format of the merged repository, like git init --object-format; also --object-format=<sha1|sha256>, once only. Without the flag the format follows the local sources when they all agree; mixing sha1 and sha256 sources, or a flag that disagrees with a known local source, is refused before anything is written. A remote source format is not known before fetching, so without the flag sha1 is used and a mismatched remote fails at fetch time (not with --verify)\n  --bare                 Create the merged repository as a bare repository: the output folder itself is the bare repository (core.bare=true), with no working tree or checkout, HEAD pointing at the output branch (--output-branch, default main), ready to clone from. All companion flags still work: --description writes the description file at the root of the bare repository, --origin/--remote/--config write its local config, and --tag points at the merge commit. Once only and without a value; --bare=<anything>, repeating --bare, and combining it with --verify are refused with invalid_bare before anything is written. Verify a bare result without this flag, as usual (not with --verify)
   --template <folder>    Copy a template folder into the merged repository's git directory after the merge succeeds, like git init --template; also --template=<folder>, once only. The contents land in .git/ (or the root of a bare repository), so hooks/, info/, and description from the template apply to the result; file permissions are kept where the platform allows. Top-level entries named config, HEAD, objects, refs, packed-refs, reftable, index, shallow, commondir, gitdir, worktrees, or modules are refused, as are symlinks, special files, an empty or missing folder, more than 1000 files, a file over 4 MiB, over 16 MiB in total, nesting deeper than 16, and case-insensitive name collisions, all with invalid_template before anything is written. Explicit --description, --config, --origin, and --remote flags still win over template files; --verify does not check the template (not with --verify)
   --separate-git-dir <folder>  Keep the merged repository's git directory in a separate folder, like git init --separate-git-dir; also --separate-git-dir=<folder>, once only. The output folder is the working tree with the merged checkout, and its .git is a small file pointing at the separate git directory, where HEAD, objects, refs, config, description, template files, remotes, and tags live; --template, --description, --config, --origin, --remote, and --tag all apply there, and explicit flags still win over template files. The folder must not exist yet (its parent folder must exist) or must be an existing empty folder, and it must not be the output folder, inside it, contain it, or be the same as or inside a local source folder. Relative paths are taken from the current directory; spaces and unicode are fine. Combining it with --bare or --verify, repeating it, or any of those folder problems is refused with invalid_separate_git_dir before anything is written. Verify a separate result without this flag, as usual (not with --verify)
@@ -5038,24 +5038,28 @@ fn validasi_trailer(mentah: &[String]) -> Result<Vec<(String, String)>, String> 
     Ok(hasil)
 }
 
-/// Identitas committer yang berlaku buat --signoff telanjang
-/// (kontrak Aegir/Poseidon): sepasang utuh per tingkat, tidak
-/// dicampur per field. Urutan: flag --committer, environment
-/// GIT_COMMITTER_NAME+EMAIL, --config user.name+user.email
-/// run ini, lalu config git yang berlaku user.name+user.email.
-/// Tingkat yang sebagian terisi gagal menyebut field yang
-/// kurang dan tidak turun ke tingkat bawahnya, termasuk
-/// --config yang cuma memasok satu dari pasangan. --author
-/// tidak menentukan. Ok(None) = tidak ada identitas sama sekali.
+/// Identitas author yang berlaku buat --signoff telanjang
+/// (run 29 Des 17.01, Hephaestus/Nuwa): sepasang utuh per
+/// tingkat, tidak dicampur per field supaya nama satu orang
+/// tidak berpasangan dengan email orang lain. Urutan: flag
+/// --author, environment GIT_AUTHOR_NAME+EMAIL, --config
+/// user.name+user.email run ini, lalu config git yang
+/// berlaku user.name+user.email. Tingkat yang sebagian
+/// terisi gagal menyebut field yang kurang dan tidak turun
+/// ke tingkat bawahnya, termasuk --config yang cuma memasok
+/// satu dari pasangan. --committer dan identitas bawaan
+/// hiji@localhost tidak menentukan: signoff pernyataan
+/// orang yang menggabungkan, bukan alatnya.
+/// Ok(None) = tidak ada identitas sama sekali.
 fn identitas_berlaku(
-    committer: Option<&str>,
+    author: Option<&str>,
     env_nama: Option<String>,
     env_email: Option<String>,
     config_flag: (Option<String>, Option<String>),
     config: impl Fn(&str) -> Option<String>,
 ) -> Result<Option<String>, String> {
-    if let Some(c) = committer {
-        let (nama, email) = validasi_identitas("--committer", c)?;
+    if let Some(a) = author {
+        let (nama, email) = validasi_identitas("--author", a)?;
         return Ok(Some(format!("{nama} <{email}>")));
     }
     let pasangan = |nama: Option<String>,
@@ -5117,35 +5121,42 @@ fn config_git(kunci: &str) -> Option<String> {
 }
 
 /// Baris Signed-off-by commit gabungan dari --signoff berulang
-/// (kontrak kepala Aegir): format sama seperti author/committer,
-/// maks 16 signoff dan 256 karakter per signoff, nama mengandung
+/// (kontrak kepala Aegir, kode galat run 29 Des 17.01
+/// Persephone): format sama seperti author/committer, maks 16
+/// signoff dan 256 karakter per signoff, nama mengandung
 /// Hiji-Source: ditolak supaya trailer internal tidak bisa
 /// dipalsukan, duplikat persis jadi satu baris urutan pertama
 /// dipertahankan. Semua pelanggaran ditolak sebelum menulis.
+/// Galatnya membawa kode: identitas hilang/rusak berkode
+/// invalid_signoff_identity sejajar invalid_author/
+/// invalid_committer, batas jumlah/panjang invalid_signoff.
 fn validasi_signoff(
     mentah: &[Option<String>],
     identitas_berlaku: Option<&str>,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, (&'static str, String)> {
     if mentah.len() > 16 {
-        return Err("waduh, --signoff maks 16 signoff".to_string());
+        return Err(("invalid_signoff", "waduh, --signoff maks 16 signoff".to_string()));
     }
     let mut hasil: Vec<String> = Vec::new();
     for t in mentah {
         let t = match t {
             Some(t) => t.as_str(),
-            None => identitas_berlaku.ok_or(
-                "waduh, --signoff tanpa nilai butuh identitas yang berlaku: atur --committer, GIT_COMMITTER_NAME dan GIT_COMMITTER_EMAIL, --config user.name dan user.email, atau git config user.name dan user.email; atau pakai --signoff=\"Nama <email>\"",
-            )?,
+            None => identitas_berlaku.ok_or((
+                "invalid_signoff_identity",
+                "waduh, --signoff tanpa nilai butuh identitas author yang berlaku: atur --author, GIT_AUTHOR_NAME dan GIT_AUTHOR_EMAIL, --config user.name dan user.email, atau git config user.name dan user.email; atau pakai --signoff=\"Nama <email>\"".to_string(),
+            ))?,
         };
         if t.chars().count() > 256 {
-            return Err("waduh, --signoff maks 256 karakter per signoff".to_string());
+            return Err(("invalid_signoff", "waduh, --signoff maks 256 karakter per signoff".to_string()));
         }
-        let (nama, email) = validasi_identitas("--signoff", t)?;
+        let (nama, email) = validasi_identitas("--signoff", t)
+            .map_err(|e| ("invalid_signoff_identity", e))?;
         if nama.to_ascii_lowercase().contains("hiji-source:") {
-            return Err(
+            return Err((
+                "invalid_signoff_identity",
                 "waduh, nama --signoff tidak boleh mengandung Hiji-Source:, trailer itu ditempel hiji otomatis"
                     .to_string(),
-            );
+            ));
         }
         let baris = format!("{nama} <{email}>");
         if !hasil.contains(&baris) {
@@ -5155,11 +5166,56 @@ fn validasi_signoff(
     Ok(hasil)
 }
 
+/// Buang trailer kustom manual yang persis sama dengan baris
+/// --signoff (run 29 Des 17.01, Ares): kunci Signed-off-by
+/// kapitalisasi apa pun dan nilai yang sama sesudah spasi
+/// dinormalkan adalah duplikat, disisakan baris --signoff di
+/// akhir blok trailer, perintah tidak ditolak. Nama sama
+/// email beda adalah penandatangan lain, keduanya
+/// dipertahankan. Tanpa --signoff trailer manual utuh persis
+/// perilaku lama.
+fn buang_duplikat_signoff_manual(
+    trailers: Vec<(String, String)>,
+    signoffs: &[String],
+) -> Vec<(String, String)> {
+    if signoffs.is_empty() {
+        return trailers;
+    }
+    trailers
+        .into_iter()
+        .filter(|(kunci, nilai)| {
+            !(kunci.eq_ignore_ascii_case("signed-off-by")
+                && signoffs
+                    .iter()
+                    .any(|s| s == &nilai.split_whitespace().collect::<Vec<_>>().join(" ")))
+        })
+        .collect()
+}
+
 /// Field "signoffs" buat JSON dry-run dan gabung: urutan sama
 /// seperti flag sesudah dedupe, [] tanpa flag (kontrak Aegir).
 fn signoffs_json(signoffs: &[String]) -> String {
     let isi: Vec<String> = signoffs.iter().map(|v| json_str(v)).collect();
     format!("[{}]", isi.join(","))
+}
+
+/// Field "signoff" buat JSON dry-run dan gabung (run 29 Des
+/// 17.01, Ran): baris trailer persis seperti yang masuk
+/// commit, "Signed-off-by: Nama <email>", beberapa signoff
+/// digabung baris baru dalam satu string; null tanpa flag.
+/// Field "signoffs" lama dipertahankan apa adanya.
+fn signoff_json(signoffs: &[String]) -> String {
+    if signoffs.is_empty() {
+        "null".to_string()
+    } else {
+        json_str(
+            &signoffs
+                .iter()
+                .map(|v| format!("Signed-off-by: {v}"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
+    }
 }
 
 /// Baris Co-authored-by dari --co-author berulang (kontrak
@@ -7351,9 +7407,11 @@ fn kerjakan(
         .map(|(kunci, nilai)| format!("{kunci}: {nilai}"))
         .collect();
     // Co-authored-by sesudah trailer kustom, sebelum
-    // Signed-off-by; Hiji-Source selalu penutup (Zeus/Aegir).
+    // Hiji-Source (Zeus/Aegir). Signed-off-by ditempel
+    // paling akhir blok trailer sesudah semua trailer
+    // Hiji- di bawah (run 29 Des 17.01, Hephaestus), jadi
+    // git interpret-trailers membacanya di blok terakhir.
     footer.extend(co_authors.iter().map(|v| format!("Co-authored-by: {v}")));
-    footer.extend(signoffs.iter().map(|v| format!("Signed-off-by: {v}")));
     footer.extend(trailer);
     // Trailer Hiji-Depth dicatat hanya bila
     // --depth benar-benar diterapkan ke fetch
@@ -7433,6 +7491,7 @@ fn kerjakan(
             ip_version_efektif(args).expect("ip diterapkan berarti flag ada")
         ));
     }
+    footer.extend(signoffs.iter().map(|v| format!("Signed-off-by: {v}")));
     // Dengan --cleanup pesan dibersihkan menurut mode
     // (pesan kustom sudah dibersihkan di real_main,
     // pengulangan di sini idempoten dan menutup pesan
@@ -7443,7 +7502,7 @@ fn kerjakan(
     // Urutan badan (Aegir): pesan sesudah cleanup, baris
     // kosong, blok Hiji-Log (menggantikan daftar sumber
     // lama), baris kosong, lalu footer trailer kustom,
-    // Co-authored-by, Signed-off-by, Hiji-Source. Blok
+    // Co-authored-by, Hiji-Source, Signed-off-by. Blok
     // ditempel sesudah cleanup, jadi cleanup tidak
     // pernah menghapus blok log maupun trailer.
     let badan = match log_efektif(args) {
@@ -7454,7 +7513,7 @@ fn kerjakan(
     // (kontrak kepala Aegir): commit hanya berisi blok/
     // trailer otomatis, yaitu blok Hiji-Log bila --log
     // lalu footer trailer kustom, Co-authored-by,
-    // Signed-off-by, Hiji-Source. Daftar sumber polos
+    // Hiji-Source, Signed-off-by. Daftar sumber polos
     // tidak ditempel, supaya subjeknya tidak diam-diam
     // jadi baris sumber pertama; trailer Hiji-Source
     // tetap acuan verify seperti biasa. Tanpa
@@ -8185,7 +8244,7 @@ fn kerjakan(
             })
             .collect();
         return Ok(format!(
-            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
+            "{{\"ok\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[]}}",
             json_str(&args.output.display().to_string()),
             json_str(output_branch_efektif(args)),
             origin_json(args),
@@ -8235,6 +8294,7 @@ fn kerjakan(
                 .unwrap_or_else(|| "null".to_string()),
             trailers_json(trailers),
             signoffs_json(signoffs),
+            signoff_json(signoffs),
             co_authors_json(co_authors),
             notes_json(notes),
             reflog_message_json(args),
@@ -8965,7 +9025,7 @@ fn dry_run_json(
     peringatan_ip_lokal(args);
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&args.output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -9014,6 +9074,7 @@ fn dry_run_json(
             .unwrap_or_else(|| "null".to_string()),
         trailers_json(trailers),
         signoffs_json(signoffs),
+        signoff_json(signoffs),
         co_authors_json(co_authors),
         notes_json(notes),
         reflog_message_json(args),
@@ -13480,7 +13541,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
     // belum disentuh), dan semua pelanggaran format juga gagal
     // sebelum menulis apa pun. Dengan --json kegagalannya satu
     // objek bersih berkode invalid_trailer, termasuk mode verify.
-    let trailers = if args.verify && !args.trailers.is_empty() {
+    let mut trailers = if args.verify && !args.trailers.is_empty() {
         let pesan =
             "waduh, --trailer cuma buat gabung atau --dry-run, bukan --verify".to_string();
         return Err(gagal_awal(&*args, "invalid_trailer", pesan));
@@ -13492,8 +13553,9 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
     };
 
     // --signoff cuma buat gabung/dry-run; bareng --verify ditolak
-    // invalid_signoff sebelum memeriksa apa pun, format rusak juga
-    // gagal sebelum menulis (kontrak Aegir).
+    // invalid_signoff sebelum memeriksa apa pun, identitas
+    // hilang/rusak invalid_signoff_identity sebelum menulis
+    // (kontrak Aegir, run 29 Des 17.01 Persephone/Poseidon).
     let signoffs = if args.verify && !args.signoffs.is_empty() {
         let pesan =
             "waduh, --signoff cuma buat gabung atau --dry-run, bukan --verify".to_string();
@@ -13502,11 +13564,20 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         // Identitas berlaku hanya dicari kalau ada --signoff
         // telanjang; tanpa itu perilaku lama persis dan config
         // git yang rusak tidak ikut menggagalkan gabungan.
+        // --author rusak tetap invalid_author walau --signoff
+        // telanjang memakainya, bukan invalid_signoff_identity.
+        if args.signoffs.iter().any(|s| s.is_none()) {
+            if let Some(a) = &args.author {
+                if let Err(e) = validasi_identitas("--author", a) {
+                    return Err(gagal_awal(&*args, "invalid_author", e));
+                }
+            }
+        }
         let berlaku = if args.signoffs.iter().any(|s| s.is_none()) {
             match identitas_berlaku(
-                args.committer.as_deref(),
-                env::var("GIT_COMMITTER_NAME").ok(),
-                env::var("GIT_COMMITTER_EMAIL").ok(),
+                args.author.as_deref(),
+                env::var("GIT_AUTHOR_NAME").ok(),
+                env::var("GIT_AUTHOR_EMAIL").ok(),
                 (
                     config_nilai(&configs, "user.name").map(str::to_string),
                     config_nilai(&configs, "user.email").map(str::to_string),
@@ -13514,16 +13585,19 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
                 config_git,
             ) {
                 Ok(v) => v,
-                Err(e) => return Err(gagal_awal(&*args, "invalid_signoff", e)),
+                Err(e) => return Err(gagal_awal(&*args, "invalid_signoff_identity", e)),
             }
         } else {
             None
         };
         match validasi_signoff(&args.signoffs, berlaku.as_deref()) {
             Ok(v) => v,
-            Err(e) => return Err(gagal_awal(&*args, "invalid_signoff", e)),
+            Err((kode, e)) => return Err(gagal_awal(&*args, kode, e)),
         }
     };
+    // Duplikat persis --trailer Signed-off-by manual dengan
+    // --signoff disisakan satu baris --signoff (Ares).
+    trailers = buang_duplikat_signoff_manual(trailers, &signoffs);
 
     // --co-author cuma buat gabung/dry-run; bareng --verify
     // ditolak invalid_co_author sebelum memeriksa apa pun.
@@ -14459,8 +14533,8 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
     // field message JSON yang sama: badan pesan
     // sebelum blok otomatis/trailer), jadi blok
     // --log, daftar sumber, trailer kustom,
-    // Co-authored-by, Signed-off-by, dan
-    // Hiji-Source ditempel sesudahnya seperti
+    // Co-authored-by, Hiji-Source, dan
+    // Signed-off-by ditempel sesudahnya seperti
     // biasa. Editor gagal berkode edit_failed,
     // pesan hasil edit rusak berkode
     // invalid_message, keduanya tanpa output.
@@ -14562,7 +14636,8 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::{
-        baca_trailer, json_escape, nama_default, signoffs_json, trailers_json,
+        baca_trailer, buang_duplikat_signoff_manual, json_escape, nama_default, signoff_json,
+        signoffs_json, trailers_json,
         co_authors_json, identitas_berlaku, validasi_co_author, validasi_identitas,
         validasi_pesan, validasi_signoff,
         validasi_tanggal,
@@ -15145,6 +15220,46 @@ mod tests {
             signoffs_json(&["Penulis <penulis@example.com>".to_string()]),
             "[\"Penulis <penulis@example.com>\"]"
         );
+        // field signoff: baris trailer persis, null tanpa flag
+        assert_eq!(signoff_json(&[]), "null");
+        assert_eq!(
+            signoff_json(&["Penulis <penulis@example.com>".to_string()]),
+            "\"Signed-off-by: Penulis <penulis@example.com>\""
+        );
+        assert_eq!(
+            signoff_json(&[
+                "Penulis <penulis@example.com>".to_string(),
+                "Peninjau <peninjau@example.com>".to_string(),
+            ]),
+            "\"Signed-off-by: Penulis <penulis@example.com>\\nSigned-off-by: Peninjau <peninjau@example.com>\""
+        );
+        // identitas rusak berkode invalid_signoff_identity,
+        // batas jumlah invalid_signoff
+        assert_eq!(
+            validasi_signoff(&mentah(&["Penulis <>"]), None).unwrap_err().0,
+            "invalid_signoff_identity"
+        );
+        assert_eq!(
+            validasi_signoff(&[None], None).unwrap_err().0,
+            "invalid_signoff_identity"
+        );
+        // duplikat manual persis dibuang, email beda dipertahankan
+        let manual = vec![
+            ("Rilis".to_string(), "1.0".to_string()),
+            ("signed-off-by".to_string(), "Penulis  <penulis@example.com>".to_string()),
+            ("Signed-off-by".to_string(), "Penulis <lain@example.com>".to_string()),
+        ];
+        assert_eq!(
+            buang_duplikat_signoff_manual(
+                manual.clone(),
+                &["Penulis <penulis@example.com>".to_string()],
+            ),
+            vec![
+                ("Rilis".to_string(), "1.0".to_string()),
+                ("Signed-off-by".to_string(), "Penulis <lain@example.com>".to_string()),
+            ]
+        );
+        assert_eq!(buang_duplikat_signoff_manual(manual.clone(), &[]), manual);
         for buruk in [
             "",
             "   ",
@@ -15203,7 +15318,7 @@ mod tests {
     #[test]
     fn signoff_telanjang_identitas_berlaku() {
         let tanpa_config = |_: &str| None;
-        // flag committer menang lawan environment dan config
+        // flag author menang lawan environment dan config
         assert_eq!(
             identitas_berlaku(
                 Some("Flag <flag@example.com>"),

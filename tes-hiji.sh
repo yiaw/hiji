@@ -384,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -540,11 +540,12 @@ grep -q '"code":"gpg_sign_failed"' "$TMP/out26g.json" || gagal "gagal tengah tid
 [ ! -e "$TMP/hasil-gpg-gagal" ] || gagal "gagal tengah meninggalkan output setengah jadi"
 unset GNUPGHOME
 
-# 27. --signoff: Signed-off-by berulang sesudah trailer kustom dan
-# sebelum blok Hiji-Source, duplikat persis jadi satu, signoffs []
-# tanpa flag, bentuk rusak invalid_signoff sebelum menulis, bareng
-# --verify ditolak sebelum memeriksa, verify hasil ber-signoff dan
-# hasil lama sama-sama lolos
+# 27. --signoff: Signed-off-by berulang baris terakhir blok
+# trailer sesudah trailer kustom dan blok Hiji-Source, duplikat
+# persis jadi satu, signoff null/signoffs [] tanpa flag,
+# identitas rusak invalid_signoff_identity sebelum menulis,
+# bareng --verify ditolak invalid_signoff sebelum memeriksa,
+# verify hasil ber-signoff dan hasil lama sama-sama lolos
 grep -q -- "--signoff" "$TMP/help.txt" || gagal "help tidak menyebut --signoff"
 "$BIN" --output "$TMP/hasil-signoff" "$TMP/repo-a" "$TMP/repo-b" --dry-run --json \
   --trailer "Rilis=0.14.0" \
@@ -558,6 +559,8 @@ d = json.load(open(sys.argv[1]))
 assert d["ok"] is True and d["dry_run"] is True, d
 assert d["signoffs"] == ["Penulis <penulis@example.com>",
                          "Peninjau <peninjau@example.com>"], d
+assert d["signoff"] == ("Signed-off-by: Penulis <penulis@example.com>\n"
+                        "Signed-off-by: Peninjau <peninjau@example.com>"), d
 PYEOF5
 [ ! -e "$TMP/hasil-signoff" ] || gagal "dry-run --signoff menulis folder output"
 "$BIN" --output "$TMP/hasil-signoff" "$TMP/repo-a" "$TMP/repo-b" --json \
@@ -572,6 +575,7 @@ d = json.load(open(sys.argv[1]))
 assert d["ok"] is True and len(d["merge_commit"]) == 40, d
 assert d["signoffs"] == ["Penulis <penulis@example.com>",
                          "Peninjau <peninjau@example.com>"], d
+assert d["signoff"].startswith("Signed-off-by: Penulis "), d
 PYEOF5
 git -C "$TMP/hasil-signoff" log -1 --format=%B > "$TMP/pesan-signoff.txt"
 python3 - "$TMP/pesan-signoff.txt" <<'PYEOF5' || gagal "Signed-off-by tidak urut di commit gabungan"
@@ -584,14 +588,17 @@ posisi = [baris.index(k) for k in urutan]
 assert posisi == sorted(posisi), baris
 assert baris.count("Signed-off-by: Penulis <penulis@example.com>") == 1, baris
 hiji = [i for i, l in enumerate(baris) if l.startswith("Hiji-Source: ")]
-assert len(hiji) == 2 and max(posisi) < min(hiji), baris
-assert hiji == [len(baris) - 2, len(baris) - 1], baris
+assert len(hiji) == 2 and baris.index("Rilis: 0.14.0") < min(hiji), baris
+assert max(hiji) < posisi[1], baris
+assert baris[-2:] == urutan[1:], baris
 PYEOF5
 "$BIN" --verify "$TMP/hasil-signoff" "$TMP/repo-a" "$TMP/repo-b" --json > "$TMP/out27c.json" \
   || gagal "verify hasil ber-signoff harusnya lolos"
 grep -q '"ok":true' "$TMP/out27c.json" || gagal "verify ber-signoff tidak ok"
 grep -q '"signoffs":\[\]' "$TMP/out19d.json" || gagal "gabung --json tanpa --signoff harusnya signoffs []"
 grep -q '"signoffs":\[\]' "$TMP/out20.json" || gagal "dry-run --json tanpa --signoff harusnya signoffs []"
+grep -q '"signoff":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --signoff harusnya signoff null"
+grep -q '"signoff":null' "$TMP/out20.json" || gagal "dry-run --json tanpa --signoff harusnya signoff null"
 for buruk in "" "   " "Penulis" "Penulis penulis@example.com" \
   "<penulis@example.com>" "Penulis <>" \
   "Hiji-Source: a <a@example.com>" $'Penulis\nBaru <penulis@example.com>'; do
@@ -600,7 +607,7 @@ for buruk in "" "   " "Penulis" "Penulis penulis@example.com" \
   if [ "$buruk" = "Penulis" ]; then ARGS_BURUK=(--signoff=Penulis); else ARGS_BURUK=(--signoff "$buruk"); fi
   "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-buruk" --json "${ARGS_BURUK[@]}" > "$TMP/out27d.json" 2>/dev/null \
     && gagal "--signoff rusak harusnya gagal: $buruk"
-  grep -q '"code":"invalid_signoff"' "$TMP/out27d.json" || gagal "--signoff rusak tidak berkode invalid_signoff: $buruk"
+  grep -q '"code":"invalid_signoff_identity"' "$TMP/out27d.json" || gagal "--signoff rusak tidak berkode invalid_signoff_identity: $buruk"
   [ ! -e "$TMP/hasil-signoff-buruk" ] || gagal "--signoff rusak menulis folder output: $buruk"
 done
 ARGS_SIGNOFF=()
@@ -615,53 +622,60 @@ grep -q '"code":"invalid_signoff"' "$TMP/out27e.json" || gagal "17 signoff tidak
 grep -q '"code":"invalid_signoff"' "$TMP/out27f.json" || gagal "--signoff bareng verify tidak berkode invalid_signoff"
 
 
-# 28. --signoff telanjang: identitas committer yang berlaku
-# (flag --committer > environment sepasang > config sepasang,
-# sebagian gagal tidak dicampur, kontrak Aegir/Poseidon/Sol)
+# 28. --signoff telanjang: identitas author yang berlaku
+# (flag --author > GIT_AUTHOR sepasang > config sepasang,
+# sebagian gagal tidak dicampur, --committer tidak menentukan,
+# run 29 Des 17.01 Hephaestus/Nuwa/Persephone)
 "$BIN" --output "$TMP/hasil-signoff-telanjang" "$TMP/repo-a" "$TMP/repo-b" \
   --dry-run --json -s > "$TMP/out28.json" \
   || gagal "dry-run -s telanjang harusnya lolos"
 grep -q '"signoffs":\["Tes <tes@contoh.id>"\]' "$TMP/out28.json" \
-  || gagal "-s telanjang tidak memakai environment committer"
+  || gagal "-s telanjang tidak memakai environment author"
+grep -q '"signoff":"Signed-off-by: Tes <tes@contoh.id>"' "$TMP/out28.json" \
+  || gagal "field signoff dry-run bukan baris trailer persis"
 [ ! -e "$TMP/hasil-signoff-telanjang" ] || gagal "dry-run -s menulis folder output"
+# flag --author menang lawan environment author; --committer
+# beda tidak ikut menentukan signoff
 "$BIN" -s "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-telanjang" --json \
-  --committer "Flag <flag@example.com>" \
+  --author "Flag <flag@example.com>" \
+  --committer "Lain <lain@example.com>" \
   --signoff "Flag <flag@example.com>" > "$TMP/out28b.json" \
   || gagal "gabung -s telanjang di depan repo harusnya lolos"
 grep -q '"signoffs":\["Flag <flag@example.com>"\]' "$TMP/out28b.json" \
-  || gagal "--committer tidak menang atau dedupe campuran gagal"
+  || gagal "--author tidak menang atau dedupe campuran gagal"
 git -C "$TMP/hasil-signoff-telanjang" log -1 --format=%B \
   | grep -qx "Signed-off-by: Flag <flag@example.com>" \
   || gagal "Signed-off-by telanjang tidak ada di commit gabungan"
 mkdir -p "$TMP/home-config"
 printf '[user]\n\tname = Config\n\temail = config@example.com\n' > "$TMP/home-config/.gitconfig"
-env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL \
   GIT_CONFIG_GLOBAL="$TMP/home-config/.gitconfig" GIT_CONFIG_NOSYSTEM=1 \
   "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-config" \
   --dry-run --json --signoff > "$TMP/out28c.json" \
   || gagal "--signoff telanjang dari config harusnya lolos"
 grep -q '"signoffs":\["Config <config@example.com>"\]' "$TMP/out28c.json" \
   || gagal "--signoff telanjang tidak memakai config git"
-env -u GIT_COMMITTER_EMAIL GIT_CONFIG_GLOBAL="$TMP/home-config/.gitconfig" GIT_CONFIG_NOSYSTEM=1 \
+env -u GIT_AUTHOR_EMAIL GIT_CONFIG_GLOBAL="$TMP/home-config/.gitconfig" GIT_CONFIG_NOSYSTEM=1 \
   "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-sebagian" \
   --json -s > "$TMP/out28d.json" 2>/dev/null \
-  && gagal "environment committer sebagian harusnya gagal"
-grep -q '"code":"invalid_signoff"' "$TMP/out28d.json" \
-  || gagal "environment sebagian tidak berkode invalid_signoff"
+  && gagal "environment author sebagian harusnya gagal"
+grep -q '"code":"invalid_signoff_identity"' "$TMP/out28d.json" \
+  || gagal "environment sebagian tidak berkode invalid_signoff_identity"
 [ ! -e "$TMP/hasil-signoff-sebagian" ] || gagal "environment sebagian menulis output"
 mkdir -p "$TMP/home-kosong"
-env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+# --committer saja tidak memasok identitas signoff
+env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL \
   GIT_CONFIG_GLOBAL="$TMP/home-kosong/.gitconfig" GIT_CONFIG_NOSYSTEM=1 \
   "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-sebagian" \
-  --json --signoff > "$TMP/out28e.json" 2>/dev/null \
-  && gagal "--signoff telanjang tanpa identitas harusnya gagal"
-grep -q '"code":"invalid_signoff"' "$TMP/out28e.json" \
-  || gagal "tanpa identitas tidak berkode invalid_signoff"
+  --json --signoff --committer "Bot <bot@example.com>" > "$TMP/out28e.json" 2>/dev/null \
+  && gagal "--signoff telanjang tanpa identitas author harusnya gagal"
+grep -q '"code":"invalid_signoff_identity"' "$TMP/out28e.json" \
+  || gagal "tanpa identitas author tidak berkode invalid_signoff_identity"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-sebagian" \
   --json --signoff= > "$TMP/out28f.json" 2>/dev/null \
   && gagal "--signoff= kosong harusnya gagal"
-grep -q '"code":"invalid_signoff"' "$TMP/out28f.json" \
-  || gagal "--signoff= kosong tidak berkode invalid_signoff"
+grep -q '"code":"invalid_signoff_identity"' "$TMP/out28f.json" \
+  || gagal "--signoff= kosong tidak berkode invalid_signoff_identity"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-sebagian" \
   -sNama > /dev/null 2>&1 \
   && gagal "-sNama harusnya ditolak"
@@ -672,6 +686,58 @@ grep -q '"code":"invalid_signoff"' "$TMP/out28f.json" \
 grep -q '"code":"invalid_signoff"' "$TMP/out28g.json" \
   || gagal "-s bareng verify tidak berkode invalid_signoff"
 
+
+# 28b. --signoff lanjutan run 29 Des 17.01: duplikat manual
+# --trailer disisakan satu (Ares), email beda dipertahankan,
+# unicode utuh, gagal tengah membersihkan output (Jord),
+# verify hasil lama tanpa signoff tetap lolos (Fuxi), paritas
+# completion/man (Bestla/Sekhmet)
+"$BIN" --output "$TMP/hasil-signoff-manual" "$TMP/repo-a" "$TMP/repo-b" --json \
+  --trailer "Signed-off-by=Sinta 🌸 <sinta+rilis@example.com>" \
+  --trailer "signed-off-by=Orang Lain <lain@example.com>" \
+  --signoff "Sinta 🌸 <sinta+rilis@example.com>" > "$TMP/out28h.json" \
+  || gagal "gabung duplikat manual --signoff harusnya lolos"
+python3 - "$TMP/out28h.json" <<'PYEOF5' || gagal "json duplikat manual --signoff salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["signoff"] == "Signed-off-by: Sinta 🌸 <sinta+rilis@example.com>", d
+assert d["trailers"] == [{"key": "signed-off-by",
+                          "value": "Orang Lain <lain@example.com>"}], d
+PYEOF5
+git -C "$TMP/hasil-signoff-manual" log -1 --format=%B > "$TMP/pesan-manual.txt"
+python3 - "$TMP/pesan-manual.txt" <<'PYEOF5' || gagal "duplikat manual tidak disisakan satu"
+import sys
+baris = [l for l in open(sys.argv[1], encoding="utf-8").read().splitlines() if l.strip()]
+assert baris.count("Signed-off-by: Sinta 🌸 <sinta+rilis@example.com>") == 1, baris
+assert baris[-1] == "Signed-off-by: Sinta 🌸 <sinta+rilis@example.com>", baris
+assert "signed-off-by: Orang Lain <lain@example.com>" in baris, baris
+PYEOF5
+"$BIN" --verify "$TMP/hasil-signoff-manual" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out28i.json" || gagal "verify hasil signoff manual harusnya lolos"
+# hasil lama tanpa signoff: verify tetap lolos, tidak dipaksa
+"$BIN" --output "$TMP/hasil-tanpa-signoff" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out28j.json" || gagal "gabung tanpa signoff harusnya lolos"
+grep -q '"signoff":null' "$TMP/out28j.json" || gagal "tanpa flag signoff bukan null"
+git -C "$TMP/hasil-tanpa-signoff" log -1 --format=%B | grep -q "Signed-off-by" \
+  && gagal "tanpa flag ada Signed-off-by diam-diam"
+"$BIN" --verify "$TMP/hasil-tanpa-signoff" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out28k.json" || gagal "verify hasil lama tanpa signoff harusnya lolos"
+# gagal tengah dengan --signoff: output dibersihkan, kode sejajar
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-signoff-gagal-tengah" \
+  --branch-a tidak-ada --signoff --json > "$TMP/out28l.json" 2>/dev/null \
+  && gagal "gagal tengah --signoff harusnya gagal"
+grep -q '"code":"branch_not_found"' "$TMP/out28l.json" \
+  || gagal "gagal tengah --signoff tidak berkode branch_not_found"
+[ ! -e "$TMP/hasil-signoff-gagal-tengah" ] \
+  || gagal "gagal tengah --signoff meninggalkan output setengah jadi"
+for shell in bash zsh fish; do
+  "$BIN" --completion "$shell" > "$TMP/completion-$shell.txt" \
+    || gagal "--completion $shell gagal"
+  grep -q -- "--signoff" "$TMP/completion-$shell.txt" \
+    || gagal "completion $shell tidak menyebut --signoff"
+done
+"$BIN" --man > "$TMP/hiji.1" || gagal "--man gagal"
+grep -q -- "signoff" "$TMP/hiji.1" || gagal "man tidak menyebut signoff"
 
 # 29. --output-branch: nama branch hasil (kontrak Aegir,
 # kasus Artemis/Mani/Tefnut)
@@ -970,7 +1036,7 @@ grep -q '"message":null,"message_file":null' "$TMP/out34g.json" \
 
 
 # 35. --co-author: Co-authored-by berulang sesudah trailer kustom,
-# sebelum Signed-off-by dan Hiji-Source, duplikat persis jadi satu,
+# sebelum Hiji-Source dan Signed-off-by, duplikat persis jadi satu,
 # co_authors [] tanpa flag, bentuk rusak invalid_co_author sebelum
 # menulis, trailer mentah Co-authored-by ditolak, bareng --verify
 # ditolak, verify hasil ber-co-author lolos, unicode utuh.
@@ -995,7 +1061,7 @@ grep -q '"co_authors":\["Siti Nuraïni <siti@example.com>","Bima <bima@example.c
   || gagal "co_authors gabung salah"
 PESAN35=$(git -C "$TMP/hasil-coauthor" log -1 --format=%B)
 URUT35=$(printf '%s\n' "$PESAN35" | grep -E '^(Rilis|Co-authored-by|Signed-off-by|Hiji-Source):' | cut -d: -f1 | tr '\n' '|')
-[ "$URUT35" = "Rilis|Co-authored-by|Co-authored-by|Signed-off-by|Hiji-Source|Hiji-Source|" ] \
+[ "$URUT35" = "Rilis|Co-authored-by|Co-authored-by|Hiji-Source|Hiji-Source|Signed-off-by|" ] \
   || gagal "urutan trailer co-author salah: $URUT35"
 printf '%s\n' "$PESAN35" | grep -q '^Co-authored-by: Siti Nuraïni <siti@example.com>$' \
   || gagal "nama unicode co-author tidak utuh"
@@ -1513,8 +1579,8 @@ subjek = re.fullmatch(r"  - [0-9a-f]+ (.*)", panjang[0]).group(1)
 assert subjek == "x" * 120 + "…", repr(subjek)
 PYEOF
 # cleanup strip tidak menghapus blok log/trailer; urutan
-# pesan -> blok -> trailer kustom -> co-author -> signoff
-# -> Hiji-Source; subjek # di blok ikut utuh
+# pesan -> blok -> trailer kustom -> co-author
+# -> Hiji-Source -> signoff; subjek # di blok ikut utuh
 "$BIN" --output "$TMP/hasil-log-cleanup" "$TMP/repo-subjek" "$TMP/repo-b" \
   --log=10 --cleanup strip \
   --message "$(printf '# komentar pesan\njudul log strip\n')" \
@@ -1530,7 +1596,7 @@ assert "komentar pesan" not in body, body
 assert body.startswith("judul log strip\n\nHiji-Log:\n- repo-subjek (main, "), body
 assert "# bukan komentar" in body, body
 urutan = ["Hiji-Log:", "Rilis: 0.27.0", "Co-authored-by: Kawan <kawan@contoh.id>",
-          "Signed-off-by: Penanda <penanda@contoh.id>", "Hiji-Source: repo-subjek main "]
+          "Hiji-Source: repo-subjek main ", "Signed-off-by: Penanda <penanda@contoh.id>"]
 posisi = [body.index(u) for u in urutan]
 assert posisi == sorted(posisi), (urutan, posisi)
 assert "\n\nRilis: 0.27.0\n" in body, body
@@ -1647,9 +1713,9 @@ grep -q '"config":{"user.name":"Terakhir"}' "$TMP/out41e.json" \
   || gagal "duplikat --config JSON bukan hasil akhir saja"
 [ "$(git -C "$TMP/hasil-config-dobel" config --get user.name)" = "Terakhir" ] \
   || gagal "duplikat --config terakhir tidak menang di repo"
-# signoff telanjang dari --config: tanpa flag committer
-# dan tanpa environment identitas, pasangan --config dipakai
-env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+# signoff telanjang dari --config: tanpa flag author
+# dan tanpa environment author, pasangan --config dipakai
+env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL \
   "$BIN" --output "$TMP/hasil-config-signoff" "$TMP/repo-a" "$TMP/repo-b" \
   --config user.name="Dari Config" --config user.email=dari@config.id \
   --signoff --json > "$TMP/out41f.json" \
@@ -1665,26 +1731,26 @@ git -C "$TMP/hasil-config-signoff" log -1 --format=%B \
 git -C "$TMP/hasil-config-signoff-env" log -1 --format=%B \
   | grep -qx "Signed-off-by: Tes <tes@contoh.id>" \
   || gagal "environment tidak menang lawan --config buat signoff"
-# flag committer menang lawan --config
-env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+# flag author menang lawan --config
+env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL \
   "$BIN" --output "$TMP/hasil-config-signoff-flag" "$TMP/repo-a" "$TMP/repo-b" \
-  --committer "Flag <flag@contoh.id>" \
+  --author "Flag <flag@contoh.id>" \
   --config user.name="Dari Config" --config user.email=dari@config.id \
   --signoff --json > "$TMP/out41h.json" \
-  || gagal "signoff flag committer lawan --config harusnya lolos"
+  || gagal "signoff flag author lawan --config harusnya lolos"
 git -C "$TMP/hasil-config-signoff-flag" log -1 --format=%B \
   | grep -qx "Signed-off-by: Flag <flag@contoh.id>" \
-  || gagal "flag committer tidak menang lawan --config buat signoff"
+  || gagal "flag author tidak menang lawan --config buat signoff"
 # --config sebagian + signoff telanjang: gagal sepasang
-# utuh invalid_signoff, output tidak dibuat
-env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+# utuh invalid_signoff_identity, output tidak dibuat
+env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL \
   "$BIN" --output "$TMP/hasil-config-signoff-sebagian" \
   "$TMP/repo-a" "$TMP/repo-b" \
   --config user.name="Dari Config" --signoff --json \
   > "$TMP/out41i.json" 2>/dev/null \
   && gagal "--config sebagian + signoff telanjang harusnya gagal"
-grep -q '"code":"invalid_signoff"' "$TMP/out41i.json" \
-  || gagal "--config sebagian signoff tidak berkode invalid_signoff"
+grep -q '"code":"invalid_signoff_identity"' "$TMP/out41i.json" \
+  || gagal "--config sebagian signoff tidak berkode invalid_signoff_identity"
 [ ! -e "$TMP/hasil-config-signoff-sebagian" ] \
   || gagal "--config sebagian signoff menulis output"
 # kunci berbahaya: ditolak invalid_config, output tidak
@@ -3435,9 +3501,9 @@ pesan = raw.split("\n\n", 1)[1]
 baris = pesan.rstrip("\n").split("\n")
 assert baris[0] == "Rilis: 0.39.0", baris
 assert baris[1] == "Co-authored-by: Sinta <sinta@example.com>", baris
-assert baris[2] == "Signed-off-by: Tes <tes@contoh.id>", baris
-assert re.fullmatch(r"Hiji-Source: repo-a main [0-9a-f]{40}", baris[3]), baris
-assert re.fullmatch(r"Hiji-Source: repo-b main [0-9a-f]{40}", baris[4]), baris
+assert re.fullmatch(r"Hiji-Source: repo-a main [0-9a-f]{40}", baris[2]), baris
+assert re.fullmatch(r"Hiji-Source: repo-b main [0-9a-f]{40}", baris[3]), baris
+assert baris[4] == "Signed-off-by: Tes <tes@contoh.id>", baris
 assert len(baris) == 5, baris
 assert "Hiji: gabung" not in pesan and "repo-a:" not in pesan
 PYEOF
@@ -4471,7 +4537,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4719,7 +4785,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4904,7 +4970,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5142,7 +5208,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5355,7 +5421,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5459,7 +5525,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5538,7 +5604,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5624,7 +5690,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5691,7 +5757,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5826,7 +5892,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 
 
 
@@ -5936,7 +6002,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6126,7 +6192,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6291,7 +6357,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 cd "$TMP"
 
 
@@ -7615,7 +7681,7 @@ CONTOH77="$AKAR/examples/ci.sh"
 [ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
 grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
   || gagal "README tidak menautkan examples/ci.sh"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 buat_repo ci77-a "isi CI A"
 buat_repo ci77-b "isi CI B"
 buat_repo ci77-c "isi CI C"
@@ -7679,7 +7745,7 @@ mkdir -p "$TMP/ci77-shim"
 cat > "$TMP/ci77-shim/hiji-gagal-gabung" <<'SHIM77'
 #!/bin/sh
 case " $* " in
-  *" --dry-run "*) echo '{"ok":true,"dry_run":true,"sources":[1,2,3],"merge_parent_count":3,"failures":[]}' ;;
+  *" --dry-run "*) echo '{"ok":true,"dry_run":true,"sources":[1,2,3],"merge_parent_count":3,"signoff":null,"failures":[]}' ;;
   *" --verify "*) echo '{"ok":true,"sources":[1,2,3],"failures":[]}' ;;
   *) echo '{"ok":false,"sources":[],"failures":[{"code":"contoh_gagal_gabung","message":"gagal contoh"}]}'; exit 1 ;;
 esac
@@ -7687,9 +7753,10 @@ SHIM77
 cat > "$TMP/ci77-shim/hiji-gagal-verify" <<'SHIM77'
 #!/bin/sh
 case " $* " in
-  *" --dry-run "*) echo '{"ok":true,"dry_run":true,"sources":[1,2,3],"merge_parent_count":3,"failures":[]}' ;;
+  *" --dry-run "*) echo '{"ok":true,"dry_run":true,"sources":[1,2,3],"merge_parent_count":3,"signoff":null,"failures":[]}' ;;
   *" --verify "*) echo '{"ok":false,"sources":[],"failures":[{"code":"contoh_gagal_verify","message":"gagal contoh"}]}'; exit 1 ;;
-  *) echo '{"ok":true,"sources":[1,2,3],"merge_commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","failures":[]}' ;;
+  *) prev=""; for a in "$@"; do [ "$prev" = "--archive" ] && : > "$a"; prev="$a"; done
+     echo '{"ok":true,"sources":[1,2,3],"merge_commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","signoff":"Signed-off-by: Hiji CI Example <ci-example@hiji.invalid>","archive":"merged.zip","failures":[]}' ;;
 esac
 SHIM77
 chmod +x "$TMP/ci77-shim/hiji-gagal-gabung" "$TMP/ci77-shim/hiji-gagal-verify"
@@ -7843,10 +7910,10 @@ grep -qF "hiji --completion zsh > _hiji" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion zsh"
 grep -qF "hiji --completion fish >" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion fish"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 cd "$TMP"
 
-# halaman manual --man (0.55.14, tim Zeus+Aegir+Ra,
+# halaman manual --man (0.55.15, tim Zeus+Aegir+Ra,
 # kontrak Hephaestus/Loki/Heimdall/Thoth/Bestla/Set/
 # Nanna/Gna/Fuxi/Shu/Vor/Izanagi): mode tunggal,
 # roff hiji.1 ke stdout saja, tanpa repo/git, tidak
@@ -7875,7 +7942,7 @@ cmp -s "$TMP/man79.txt" "$TMP/man79-nogit.txt" \
 # struktur roff: .TH versi crate + tanggal tetap,
 # section wajib, murni ASCII tanpa ANSI/NUL,
 # newline akhir, tidak ada baris makro asing
-head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-29" "hiji 0.55.14" "User Commands"' \
+head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-29" "hiji 0.55.15" "User Commands"' \
   || gagal "--man baris .TH salah: $(head -1 "$TMP/man79.txt")"
 for bagian79 in ".SH NAME" ".SH SYNOPSIS" ".SH DESCRIPTION" ".SH OPTIONS" \
     ".SH EXAMPLES" ".EX" ".EE" '.SH "EXIT STATUS"' '.SH "SEE ALSO"'; do
@@ -7981,7 +8048,7 @@ grep -qF "hiji --man > hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh hiji --man > hiji.1"
 grep -qF "hiji --man > ~/.local/share/man/man1/hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang man page"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 cd "$TMP"
 
 
@@ -8052,7 +8119,7 @@ grep -q 'invalid_message_template' "$TMP/out80j.json" \
   || gagal "template stdin tidak berkode invalid_message_template"
 grep -qF -- "--message-file - --json" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pipe stdin"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 cd "$TMP"
 
 
@@ -8299,7 +8366,7 @@ grep -qF -- '\-\-archive\-prefix' "$TMP/man81.txt" \
   || gagal "man tidak memuat --archive-prefix"
 grep -qF "hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 cd "$TMP"
 
 
@@ -8562,7 +8629,7 @@ grep -qF "not proof of source origin or authenticity" "$AKAR/README.md" \
   || gagal "README tidak menyebut arsip bukan bukti asal"
 grep -qF "gzip bytes are not promised identical" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte gzip tidak dijanjikan identik"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 cd "$TMP"
 
 
@@ -8861,7 +8928,7 @@ grep -qF "zip bytes are likewise not" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte zip tidak dijanjikan identik"
 grep -qF 'merged.zip' "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut merged.zip"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 cd "$TMP"
 
 # 84. --archive <berkas.tgz>: alias pendek tar+gzip
@@ -9141,7 +9208,7 @@ grep -qF "an alias, not a different format" "$AKAR/README.md" \
   || gagal "README tidak menyebut .tgz alias bukan format baru"
 grep -qF ".tgz, or .zip" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut keempat akhiran arsip"
-[ "$("$BIN" --version)" = "hiji 0.55.14" ] || gagal "version bukan hiji 0.55.14"
+[ "$("$BIN" --version)" = "hiji 0.55.15" ] || gagal "version bukan hiji 0.55.15"
 cd "$TMP"
 
 
