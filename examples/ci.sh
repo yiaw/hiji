@@ -1,8 +1,8 @@
 #!/bin/sh
 # Official Hiji CI example: merge three repositories and prove the
-# result, in three checked stages plus fourth .tar.br and
-# fifth .tar.lzma archive stages that run when this machine
-# can write those formats:
+# result, in three checked stages plus fourth .tar.br,
+# fifth .tar.lzma, and sixth .tar.7z archive stages that
+# run when this machine can write those formats:
 #
 #   1. dry-run   hiji --output <merged> <a> <b> <c> --dry-run --json
 #   2. gabung    hiji --output <merged> <a> <b> <c> --json
@@ -13,8 +13,8 @@
 #                output folder; the archive ending may be
 #                .tar, .tar.gz, .tgz, .zip,
 #                .tar.xz, .tar.zst, .tar.bz2,
-#                .tar.lz4, .tar.br, or
-#                .tar.lzma, in
+#                .tar.lz4, .tar.br,
+#                .tar.lzma, or .tar.7z, in
 #                any capitalisation, because
 #                archive endings are case-insensitive and
 #                .ZIP, .Tar.Gz, and .TGZ are equivalent to
@@ -51,6 +51,23 @@
 #                archive_format_unsupported before creating
 #                the archive file, never writing another
 #                format under a .tar.lzma name.
+#   6. archive-7z  a fourth merge writing merged.tar.7z,
+#                checked in the JSON and, when a 7zz, 7z, or
+#                7za tool is on PATH, by testing the archive
+#                and listing the tar entries inside it. This
+#                stage runs only when the local git provides
+#                a tar.7z archive format or the first of
+#                7zz, 7z, or 7za is on PATH (hiji pipes the
+#                tar through that tool without a shell at
+#                the pinned arguments a -t7z -sihiji.tar -so
+#                -mx=6 -mmt=1 -mtm=off -y -bso0 -bsp0 then);
+#                without either it is skipped with a note
+#                instead of failing, and hiji itself would
+#                fail that merge with
+#                archive_format_unsupported before creating
+#                the archive file, never writing another
+#                format under a .tar.7z name. The recipient
+#                also needs a 7z-compatible extractor.
 #
 # Three sources, not two: three is the smallest example that proves
 # histories accumulate and the merge commit gets one parent per
@@ -68,14 +85,15 @@
 #                    HIJI_WORK_DIR           (default: $HIJI_WORK_DIR/merged)
 #
 # Prerequisites: git, jq, and hiji (or HIJI_BIN) on PATH;
-# brotli and xz are optional and only enable the archive-br
-# and archive-lzma stages. This is a
+# brotli, xz, and a 7zz/7z/7za tool are optional and only
+# enable the archive-br, archive-lzma, and archive-7z
+# stages. This is a
 # POSIX shell script, tested on Linux and macOS shells; on Windows
 # run it from Git Bash or WSL, not from cmd or PowerShell.
 #
 # The script stops at the first failing stage, exits non-zero, and
-# names the stage (dry-run, gabung, verify, archive-br, or
-# archive-lzma) on
+# names the stage (dry-run, gabung, verify, archive-br,
+# archive-lzma, or archive-7z) on
 # stderr together
 # with that stage's JSON, including its failures list verbatim.
 # That includes a failed --stat count: the summary is requested
@@ -225,6 +243,39 @@ if git archive --list 2>/dev/null | grep -qx 'tar.lzma' \
   fi
 else
   echo "ci example note: archive-lzma stage skipped, no tar.lzma format in the local git and no xz on PATH"
+fi
+
+# Stage 6: .tar.7z archive, only when this machine can write
+# it (a tar.7z format from the local git, or 7zz/7z/7za on
+# PATH, in that order).
+SEVENZ=""
+for tool in 7zz 7z 7za; do
+  if command -v "$tool" >/dev/null 2>&1; then
+    SEVENZ="$tool"
+    break
+  fi
+done
+if git archive --list 2>/dev/null | grep -qx 'tar.7z' \
+  || [ -n "$SEVENZ" ]; then
+  run_stage archive-7z "$WORK/archive-7z.json" \
+    '.ok == true and (.sources | length) == 3 and (.archive | endswith("merged.tar.7z")) and (.failures | length) == 0' \
+    "$HIJI_BIN" --output "$WORK/merged-7z" "$REPO_A" "$REPO_B" "$REPO_C" \
+    --archive "$WORK/merged.tar.7z" --json
+  [ -s "$WORK/merged.tar.7z" ] \
+    || fail_setup "merged.tar.7z archive was not written"
+  if [ -n "$SEVENZ" ]; then
+    "$SEVENZ" t "$WORK/merged.tar.7z" >/dev/null \
+      || fail_setup "merged.tar.7z failed the $SEVENZ archive test"
+    "$SEVENZ" x -so "$WORK/merged.tar.7z" | tar -tf - \
+      > "$WORK/archive-7z-entries.txt" \
+      || fail_setup "merged.tar.7z could not be opened and listed"
+    grep -q '^merged-7z/' "$WORK/archive-7z-entries.txt" \
+      || fail_setup "merged.tar.7z entries do not sit under merged-7z/"
+  else
+    echo "ci example note: merged.tar.7z written via the local git tar.7z format; no 7zz/7z/7za on PATH to list its entries"
+  fi
+else
+  echo "ci example note: archive-7z stage skipped, no tar.7z format in the local git and no 7zz/7z/7za on PATH"
 fi
 
 echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.Tar.Gz"
