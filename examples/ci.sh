@@ -11,7 +11,9 @@
 #                the archive ending may be .tar, .tar.gz,
 #                .tgz, or .zip; --stat summarizes the
 #                merged tree against the empty tree)
-#   3. verify    hiji --verify <merged> <a> <b> <c> --json
+#   3. verify    hiji --verify --stat <merged> <a> <b> <c> --json
+#                (proof plus merged-tree summary, basis
+#                empty_tree, in one run)
 #
 # Three sources, not two: three is the smallest example that proves
 # histories accumulate and the merge commit gets one parent per
@@ -132,7 +134,7 @@ run_stage gabung "$WORK/gabung.json" \
 [ -f "$WORK/merged.zip" ] || fail_setup "merged.zip archive was not written"
 
 run_stage verify "$WORK/verify.json" \
-  '.ok == true and (.sources | length) == 3 and all(.sources[]; .status == "ok") and (.failures | length) == 0' \
-  "$HIJI_BIN" --verify "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" --json
+  '.ok == true and (.sources | length) == 3 and all(.sources[]; .status == "ok") and .stat.basis == "empty_tree" and .stat.tree_source == "verified_merge" and .stat.tree_commit == .merge_commit and .stat.total.files == 3 and .stat.total.deletions == 0 and (.stat.per_source | length) == 3 and (.failures | length) == 0' \
+  "$HIJI_BIN" --verify --stat "$OUTPUT" "$REPO_A" "$REPO_B" "$REPO_C" --json
 
 echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.zip"
