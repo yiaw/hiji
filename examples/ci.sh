@@ -1,8 +1,9 @@
 #!/bin/sh
 # Official Hiji CI example: merge three repositories and prove the
 # result, in three checked stages plus fourth .tar.br,
-# fifth .tar.lzma, and sixth .tar.7z archive stages that
-# run when this machine can write those formats:
+# fifth .tar.lzma, sixth .tar.7z, and seventh .tar.zpaq
+# archive stages that run when this machine can write
+# those formats:
 #
 #   1. dry-run   hiji --output <merged> <a> <b> <c> --dry-run --json
 #   2. gabung    hiji --output <merged> <a> <b> <c> --json
@@ -14,7 +15,8 @@
 #                .tar, .tar.gz, .tgz, .zip,
 #                .tar.xz, .tar.zst, .tar.bz2,
 #                .tar.lz4, .tar.br,
-#                .tar.lzma, or .tar.7z, in
+#                .tar.lzma, .tar.7z, or
+#                .tar.zpaq, in
 #                any capitalisation, because
 #                archive endings are case-insensitive and
 #                .ZIP, .Tar.Gz, and .TGZ are equivalent to
@@ -68,6 +70,23 @@
 #                the archive file, never writing another
 #                format under a .tar.7z name. The recipient
 #                also needs a 7z-compatible extractor.
+#   7. archive-zpaq  a fifth merge writing
+#                merged.tar.zpaq, checked in the JSON.
+#                This stage runs only when the local git
+#                provides a tar.zpaq archive format or
+#                zpaq is on PATH (hiji pipes the tar
+#                through zpaq without a shell at the
+#                pinned arguments add - - -method 3
+#                -threads 1 then, tar on stdin and the
+#                archive on stdout); without either it
+#                is skipped with a note instead of
+#                failing, and hiji itself would fail
+#                that merge with
+#                archive_format_unsupported before
+#                creating the archive file, never
+#                writing another format under a
+#                .tar.zpaq name. The recipient also
+#                needs a ZPAQ-compatible extractor.
 #
 # Three sources, not two: three is the smallest example that proves
 # histories accumulate and the merge commit gets one parent per
@@ -85,15 +104,15 @@
 #                    HIJI_WORK_DIR           (default: $HIJI_WORK_DIR/merged)
 #
 # Prerequisites: git, jq, and hiji (or HIJI_BIN) on PATH;
-# brotli, xz, and a 7zz/7z/7za tool are optional and only
-# enable the archive-br, archive-lzma, and archive-7z
-# stages. This is a
+# brotli, xz, a 7zz/7z/7za tool, and zpaq are optional
+# and only enable the archive-br, archive-lzma,
+# archive-7z, and archive-zpaq stages. This is a
 # POSIX shell script, tested on Linux and macOS shells; on Windows
 # run it from Git Bash or WSL, not from cmd or PowerShell.
 #
 # The script stops at the first failing stage, exits non-zero, and
 # names the stage (dry-run, gabung, verify, archive-br,
-# archive-lzma, or archive-7z) on
+# archive-lzma, archive-7z, or archive-zpaq) on
 # stderr together
 # with that stage's JSON, including its failures list verbatim.
 # That includes a failed --stat count: the summary is requested
@@ -276,6 +295,21 @@ if git archive --list 2>/dev/null | grep -qx 'tar.7z' \
   fi
 else
   echo "ci example note: archive-7z stage skipped, no tar.7z format in the local git and no 7zz/7z/7za on PATH"
+fi
+
+# Stage 7: .tar.zpaq archive, only when this machine can
+# write it (a tar.zpaq format from the local git, or zpaq
+# on PATH).
+if git archive --list 2>/dev/null | grep -qx 'tar.zpaq' \
+  || command -v zpaq >/dev/null 2>&1; then
+  run_stage archive-zpaq "$WORK/archive-zpaq.json" \
+    '.ok == true and (.sources | length) == 3 and (.archive | endswith("merged.tar.zpaq")) and (.failures | length) == 0' \
+    "$HIJI_BIN" --output "$WORK/merged-zpaq" "$REPO_A" "$REPO_B" "$REPO_C" \
+    --archive "$WORK/merged.tar.zpaq" --json
+  [ -s "$WORK/merged.tar.zpaq" ] \
+    || fail_setup "merged.tar.zpaq archive was not written"
+else
+  echo "ci example note: archive-zpaq stage skipped, no tar.zpaq format in the local git and no zpaq on PATH"
 fi
 
 echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.Tar.Gz"
