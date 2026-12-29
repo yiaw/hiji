@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.55.11](https://img.shields.io/badge/version-0.55.11-blueviolet)
+![Version: 0.55.12](https://img.shields.io/badge/version-0.55.12-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -1769,35 +1769,53 @@ the bundle contents are consistent; it does not prove who
 made the bundle, because the trailers are claims inside the
 commit.
 
-## Write a .tar archive of the merged tree
+## Write a .tar or .tar.gz archive of the merged tree
 
 Pass `--archive <file.tar>` to also write a plain `.tar`
 archive of the merged file tree after the merge commit is
-created, for sharing the final files without the `.git`
-folder. The equals form works too, and the flag may be
+created, or `--archive <file.tar.gz>` for the same archive
+gzip-compressed, for sharing the final files without the
+`.git` folder. The ending picks the format; there is no
+format flag. The equals form works too, and the flag may be
 given once only:
 
 ```bash
 hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b
+hiji repo-a repo-b merged --archive merged.tar.gz --json
+gzip -t merged.tar.gz
+tar -tzf merged.tar.gz
 ```
 
 That command merges the repositories into `hasil-gabungan`,
 then archives the file tree of the merge commit for sharing
 without the `.git` folder. The archive holds no commit
-history and is not encrypted, so anyone who receives the
-file can read its contents. Unlike `--bundle`, which carries
-the Git objects and the merged history for cloning or
-checking with `--verify`, an archive is only a snapshot of
-the final file tree and proves nothing about the history or
-where the source repositories came from.
+history. The archive is a convenience snapshot of the merged
+tree, not proof of source origin or authenticity, and it is
+not encrypted; anyone who can read the file can read its
+contents. Publish a checksum or signature through a trusted
+channel if recipients need to verify integrity, and do not
+include secrets in the archived tree. Unlike `--bundle`,
+which carries the Git objects and the merged history for
+cloning or checking with `--verify`, an archive is only a
+snapshot of the final file tree and proves nothing about the
+history or where the source repositories came from.
 
-Only a file name ending in `.tar` exactly, in lower case,
-with something before that ending, is accepted. `.tar.gz`,
-`.tgz`, `.zip`, any other ending, no ending, `.TAR`, a
-trailing dot after `.tar`, and a file named exactly `.tar`
-are refused with `invalid_archive` before anything is
-written; there is no format flag. The archive is made with
-`git archive` from the merge commit itself, so extracting it
+Only a file name ending in `.tar` or `.tar.gz` exactly, in
+lower case, with something before that ending, is accepted.
+`.tgz`, `.zip`, `.gz` alone, any other ending, no ending,
+`.TAR`, `.TAR.GZ`, a trailing dot after the ending, and a
+file named exactly `.tar` or `.tar.gz` are refused with
+`invalid_archive` before anything is written; there is no
+format flag. A `.tar.gz` archive holds exactly the same tar
+as `.tar` would, gzip-compressed on the outside, so it is
+usually smaller to share; no size or ratio is promised, and
+the gzip bytes are not promised identical between runs or
+git versions even for the same tree. If the git on the
+machine does not support the `tar.gz` archive format, the
+merge fails clearly with `archive_format_unsupported` and
+never silently falls back to a plain tar under a `.tar.gz`
+name; use a `.tar` name there instead. The archive is
+made with `git archive` from the merge commit itself, so extracting it
 gives the merged tree as of that commit, with entries under
 a folder prefix by default: the output folder name plus
 `/`, so `hasil-gabungan/repo-a/...` above. Pass
@@ -1842,8 +1860,9 @@ trailers, so a local path never leaks into the history.
 In `--json` output the dry-run plan and the merge result
 always carry a top-level `archive` field: the path exactly
 as given, as a plain string, when `--archive` was given,
-and `null` without the flag. Verify JSON reports
-`archive:null`, because the archive is not recorded in the
+and `null` without the flag; there is no separate format
+field, because the ending in the path already names it.
+Verify JSON reports `archive:null`, because the archive is not recorded in the
 history and the flag itself is refused with `--verify`.
 `--dry-run` shows the planned path and final prefix and
 never creates the file. If writing the archive fails
@@ -2107,7 +2126,9 @@ yourself to install the script. The script is deterministic (the
 same bytes every run) and covers every official flag, including
 repeatable flags and flags that take a value, with the fixed value
 choices where a flag has them (for example the shell names after
-`--completion` itself).
+`--completion` itself). After `--archive`, only `.tar` and
+`.tar.gz` files are suggested (folders still are, for
+navigation), matching the endings the flag accepts.
 
 Install it per shell — the exact configuration locations differ
 between systems and setups, so adjust the paths to yours:
@@ -2374,7 +2395,7 @@ history (see "Limit remote history depth" above).
 
 - Sources can be fetched in parallel with `--jobs <n>` (also `--jobs=<n>`, once only, 1 to 16, default 1): at most `n` sources are fetched at once into temporary staging repositories and then imported in input order, so merge-commit parents, `Hiji-Source:` trailers, folders, and message order are identical to `--jobs 1`, never completion order. Parallel fetching mainly helps with several slow remote sources; local sources may not get any faster, no time saving is promised, and temporary disk space for the staging copies is needed on top of the result. One failing source names itself in the error, cleans the half-made output up, and exits non-zero. `--dry-run` records the plan and fetches nothing; dry-run and merge JSON always carry a `jobs` integer (1 without the flag) with stdout staying one pure JSON object, and `--verbose` stays on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with `--verify` are refused with `invalid_jobs` before anything is written, and a parallel result is verified without the flag.
 
-- A plain `.tar` archive of the merged tree can be written with `--archive <file.tar>` (also `--archive=<file.tar>`, once only; only a lower-case `.tar` ending with a name before it is accepted), made with `git archive` from the merge commit itself under a folder prefix that defaults to the output folder name plus `/` and can be changed with `--archive-prefix <prefix>` or removed with `--archive-prefix=`. It is a snapshot of the final files only: no `.git`, no history, and no proof of origin, unlike `--bundle`. `export-ignore` and `export-subst` from `.gitattributes` are honoured, submodule contents, symlink targets, and Git LFS objects do not travel (only the gitlink, the link, and the pointer file), and the archive is not encrypted. Merge and dry-run JSON carry `archive` as the path exactly as given or `null`, verify JSON reports `archive:null`, `--dry-run` never creates the file, a partway failure is `archive_failed` with the partial file and half-made output cleaned up, and a repeated, missing, misplaced, or `--verify` combination is refused with `invalid_archive` before anything is written. See "Write a .tar archive of the merged tree" above.
+- A `.tar` or gzip-compressed `.tar.gz` archive of the merged tree can be written with `--archive <file.tar>` or `--archive <file.tar.gz>` (also the equals form, once only; only a lower-case `.tar` or `.tar.gz` ending with a name before it is accepted, and the ending picks the format with no format flag), made with `git archive` from the merge commit itself under a folder prefix that defaults to the output folder name plus `/` and can be changed with `--archive-prefix <prefix>` or removed with `--archive-prefix=`. It is a snapshot of the final files only: no `.git`, no history, and no proof of origin or authenticity, unlike `--bundle`. `export-ignore` and `export-subst` from `.gitattributes` are honoured, submodule contents, symlink targets, and Git LFS objects do not travel (only the gitlink, the link, and the pointer file), and the archive is not encrypted. The gzip bytes are not promised identical between runs, and a git without `tar.gz` archive support fails with `archive_format_unsupported` instead of silently writing a plain tar. Merge and dry-run JSON carry `archive` as the path exactly as given or `null` with no format field, verify JSON reports `archive:null`, `--dry-run` never creates the file, a partway failure is `archive_failed` with the partial file and half-made output cleaned up, and a repeated, missing, misplaced, or `--verify` combination is refused with `invalid_archive` before anything is written. See "Write a .tar or .tar.gz archive of the merged tree" above.
 - An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --json`) over three repositories, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
 - Shell completion scripts for bash, zsh, and fish print to stdout with `hiji --completion <bash|zsh|fish>` (exactly, lower case; equals form too), covering every official flag including repeatable and value-taking ones with their fixed choices, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument or naming another shell is refused with `invalid_completion`. See "Shell completion" above.
 - The manual page (roff, `hiji.1`) prints to stdout with `hiji --man`, generated from the same official flag table as `--help` and the completion scripts, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument, repeating it, or giving it a value is refused with `invalid_man`. See "Manual page" above.
