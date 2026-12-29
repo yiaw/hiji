@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.64.0](https://img.shields.io/badge/version-0.64.0-blueviolet)
+![Version: 0.65.0](https://img.shields.io/badge/version-0.65.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -61,14 +61,16 @@ instead of copied. Run it as-is:
 
 Prerequisites: `git`, `jq`, and `hiji` on `PATH` (or point
 `HIJI_BIN` at the binary); `brotli`, `xz`, a
-`7zz`/`7z`/`7za` tool, and `zpaq` are optional and only
-enable the fourth, fifth, sixth, and seventh stages below. The script runs three checked
+`7zz`/`7z`/`7za` tool, `zpaq`, and `rzip` are optional and
+only enable the fourth, fifth, sixth, seventh, and eighth
+stages below. The script runs three checked
 stages over three repositories — `--dry-run --json`, then the
 merge itself with `--json` (also writing a `merged.Tar.Gz`
 archive of the merged tree next to the output, checked in the
 JSON; the archive ending may be `.tar`, `.tar.gz`, `.tgz`,
 `.zip`, `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.tar.lz4`,
-`.tar.br`, `.tar.lzma`, `.tar.7z`, or `.tar.zpaq`, in any capitalisation — archive endings are
+`.tar.br`, `.tar.lzma`, `.tar.7z`, `.tar.zpaq`, or
+`.tar.rz`, in any capitalisation — archive endings are
 case-insensitive, so `.ZIP`, `.Tar.Gz`, and `.TGZ` are
 equivalent to their lower-case forms), then
 `--verify --stat --json`, proving the result and summarizing
@@ -95,7 +97,11 @@ skipped with a note otherwise — plus a seventh
 `merged.tar.zpaq` and checks it in the JSON; that stage
 runs only when the local git provides a `tar.zpaq` archive
 format or `zpaq` is on `PATH`, and is skipped with a note
-otherwise — checking
+otherwise — plus an eighth `archive-rz` stage that merges
+again writing `merged.tar.rz` and checks it in the JSON;
+that stage runs only when the local git provides a
+`tar.rz` archive format or `rzip` is on `PATH`, and is
+skipped with a note otherwise — checking
 each stage's JSON with `jq` and stopping at the first failure with a
 non-zero exit code that names the stage. With no arguments it
 creates three small example repositories; pass three repository
@@ -1844,7 +1850,7 @@ the bundle contents are consistent; it does not prove who
 made the bundle, because the trailers are claims inside the
 commit.
 
-## Write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, or .tar.zpaq archive of the merged tree
+## Write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, or .tar.rz archive of the merged tree
 
 Pass `--archive <file.tar>` to also write a plain `.tar`
 archive of the merged file tree after the merge commit is
@@ -1868,7 +1874,9 @@ archive as a single `hiji.tar` entry (available since
 0.63.0, and older versions refuse the ending), or
 `--archive <file.tar.zpaq>` for the same tar inside a ZPAQ
 archive (available since 0.64.0, and older versions refuse
-the ending), for sharing the
+the ending), or `--archive <file.tar.rz>` for the same tar
+rzip-compressed (available since 0.65.0, and older versions
+refuse the ending), for sharing the
 final files without the `.git` folder. The ending picks the format;
 there is no format flag. The equals form works too, and the
 flag may be given once only:
@@ -1899,6 +1907,8 @@ hiji repo-a repo-b merged --archive merged.tar.7z --json
 7z x -so merged.tar.7z | tar -tf -
 hiji repo-a repo-b merged --archive merged.tar.zpaq --json
 zpaq list merged.tar.zpaq
+hiji repo-a repo-b merged --archive merged.tar.rz --json
+rzip -d - < merged.tar.rz | tar -tf -
 ```
 
 That command merges the repositories into `hasil-gabungan`,
@@ -1919,10 +1929,11 @@ Archive endings are case-insensitive; `.ZIP`, `.Tar.Gz`,
 and `.TGZ` are equivalent to their lower-case forms, and
 so are `.TAR`, `.TAR.GZ`, `.tar.XZ`, `.tar.ZST`,
 `.tar.BZ2`, `.tar.LZ4`, `.tar.BR`, `.tar.LZMA`,
-`.tar.7Z`, and `.tar.ZPAQ` for the other endings.
+`.tar.7Z`, `.tar.ZPAQ`, and `.tar.RZ` for the other endings.
 Only a file name ending in `.tar`, `.tar.gz`, `.tgz`,
 `.zip`, `.tar.xz`, `.tar.zst`, `.tar.bz2`,
-`.tar.lz4`, `.tar.br`, `.tar.lzma`, `.tar.7z`, or `.tar.zpaq` in any
+`.tar.lz4`, `.tar.br`, `.tar.lzma`, `.tar.7z`, `.tar.zpaq`,
+or `.tar.rz` in any
 capitalisation, with a name before that ending, is
 accepted, and the file is written and reported exactly
 as given, capitalisation included. Stacked endings such
@@ -1932,11 +1943,12 @@ as `.tar.tgz`, `.tgz.zip`, `.tar.gz.zip`, `.tar.gz.tgz`,
 `.tar.lz4.zip`, `.tar.lz4.tgz`, `.tar.br.zip`,
 `.tar.br.tgz`, `.tar.lzma.zip`, `.tar.lzma.tgz`,
 `.tar.7z.zip`, `.tar.7z.tgz`, `.tar.tar.7z`,
-`.tar.zpaq.zip`, `.tar.zpaq.tgz`, and `.tar.tar.zpaq` (in
+`.tar.zpaq.zip`, `.tar.zpaq.tgz`, `.tar.tar.zpaq`,
+`.tar.rz.zip`, `.tar.rz.tgz`, and `.tar.tar.rz` (in
 any capitalisation), `.zip.gz`,
 `.gz` alone, `.xz`, `.zst`, `.bz2`, `.lz4`, `.br`,
-`.lzma`, `.7z`, or `.zpaq` alone, `.zip.xz`, `.tar.xz.gz`, `.tar.bz2.gz`,
-`.tar.lz4.gz`, `.tar.br.gz`, `.tar.lzma.gz`, `.tar.7z.gz`, `.tar.zpaq.gz`, any other ending, no ending, a trailing
+`.lzma`, `.7z`, `.zpaq`, or `.rz` alone, `.zip.xz`, `.tar.xz.gz`, `.tar.bz2.gz`,
+`.tar.lz4.gz`, `.tar.br.gz`, `.tar.lzma.gz`, `.tar.7z.gz`, `.tar.zpaq.gz`, `.tar.rz.gz`, any other ending, no ending, a trailing
 dot or space after the ending, and a file named exactly
 one of those endings or with only dots before it (such
 as `.ZIP` or `..zip`) are refused with `invalid_archive`
@@ -1951,8 +1963,8 @@ likewise not promised identical between runs or git
 versions even for the same tree; only the entry paths,
 contents, and prefix match a `.tar.gz` of the same tree.
 A `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.tar.lz4`,
-`.tar.br`, `.tar.lzma`, `.tar.7z`, or `.tar.zpaq` archive
-likewise holds exactly the same tar entries, contents, and prefix as the other
+`.tar.br`, `.tar.lzma`, `.tar.7z`, `.tar.zpaq`, or
+`.tar.rz` archive likewise holds exactly the same tar entries, contents, and prefix as the other
 endings, with only the outer compression different; the
 compressed bytes, size, and speed are not promised
 identical or better between runs, machines, git versions,
@@ -1965,10 +1977,11 @@ tooling, `.tar.xz` when the recipient has XZ tooling,
 `.tar.br` when the recipient has Brotli tooling,
 `.tar.lzma` when the recipient has an LZMA-capable
 extractor, `.tar.7z` when the recipient has a
-7z-compatible extractor, and `.tar.zpaq` when the
-recipient has a ZPAQ-compatible extractor — neither a
-`.tar.7z` nor a `.tar.zpaq` archive is promised to open
-with a built-in tar alone;
+7z-compatible extractor, `.tar.zpaq` when the recipient
+has a ZPAQ-compatible extractor, and `.tar.rz` when the
+recipient has rzip tooling — none of a `.tar.7z`,
+`.tar.zpaq`, or `.tar.rz` archive is promised to open with
+a built-in tar alone;
 the actual size and speed depend on the contents and are
 not promised. A `.zip` archive holds
 the same entries with the same prefix, `export-ignore`, and
@@ -1991,10 +2004,10 @@ with `archive_format_unsupported` and never silently
 falls back to another format under that name; use a
 `.tar` name there instead. Git does not provide `tar.xz`,
 `tar.zst`, `tar.bz2`, `tar.lz4`, `tar.br`, `tar.lzma`,
-`tar.7z`, or `tar.zpaq` archive formats by itself, so for
-those eight endings hiji uses the `tar.xz`, `tar.zst`,
-`tar.bz2`, `tar.lz4`, `tar.br`, `tar.lzma`, `tar.7z`, or
-`tar.zpaq` format when
+`tar.7z`, `tar.zpaq`, or `tar.rz` archive formats by
+itself, so for those nine endings hiji uses the `tar.xz`,
+`tar.zst`, `tar.bz2`, `tar.lz4`, `tar.br`, `tar.lzma`,
+`tar.7z`, `tar.zpaq`, or `tar.rz` format when
 the local git provides one (a custom
 `tar.<format>.command`, visible in `git archive --list`),
 and otherwise pipes the same tar through the `xz`, `zstd`,
@@ -2019,12 +2032,23 @@ arguments `add - - -method 3 -threads 1` with the tar on
 stdin and the archive on stdout, so the destination name
 and prefix never become tool arguments (CI that uses the
 `.tar.zpaq` ending should pin hiji 0.64.0 or newer and
-provide `zpaq` on `PATH`). When neither is available, the
+provide `zpaq` on `PATH`), or for `.tar.rz` through the
+`rzip` command found on `PATH`, run without a shell at the
+pinned arguments `-6 -` with the tar on stdin and the
+archive on stdout and `RZIP` cleared from its environment,
+so the destination name and prefix never become tool
+arguments (CI that uses the `.tar.rz` ending should pin
+hiji 0.65.0 or newer and provide `rzip` on `PATH`; rzip
+itself was not available on the machine that added this
+ending, so that path is covered by a controlled stub in
+the test suite rather than a real rzip run). When neither
+is available, the
 merge fails with
 `archive_format_unsupported` before the archive file is
 created and never writes another format under that name;
 install `xz`, `zstd`, `bzip2`, `lz4`, `brotli`, a
-`7zz`/`7z`/`7za` tool, or `zpaq`, or use a `.tar` name
+`7zz`/`7z`/`7za` tool, `zpaq`, or `rzip`, or use a `.tar`
+name
 there instead. The archive is
 made with `git archive` from the merge commit itself, so extracting it
 gives the merged tree as of that commit, with entries under
@@ -2465,7 +2489,8 @@ repeatable flags and flags that take a value, with the fixed value
 choices where a flag has them (for example the shell names after
 `--completion` itself). After `--archive`, only `.tar`, `.tar.gz`,
 `.tgz`, `.zip`, `.tar.xz`, `.tar.zst`, `.tar.bz2`,
-`.tar.lz4`, `.tar.br`, `.tar.lzma`, `.tar.7z`, and `.tar.zpaq` files
+`.tar.lz4`, `.tar.br`, `.tar.lzma`, `.tar.7z`, `.tar.zpaq`,
+and `.tar.rz` files
 are suggested, in any capitalisation (folders still are, for
 navigation), matching the endings the flag accepts.
 
@@ -2750,9 +2775,9 @@ history (see "Limit remote history depth" above).
 
 - Sources can be fetched in parallel with `--jobs <n>` (also `--jobs=<n>`, once only, 1 to 16, default 1): at most `n` sources are fetched at once into temporary staging repositories and then imported in input order, so merge-commit parents, `Hiji-Source:` trailers, folders, and message order are identical to `--jobs 1`, never completion order. Parallel fetching mainly helps with several slow remote sources; local sources may not get any faster, no time saving is promised, and temporary disk space for the staging copies is needed on top of the result. One failing source names itself in the error, cleans the half-made output up, and exits non-zero. `--dry-run` records the plan and fetches nothing; dry-run and merge JSON always carry a `jobs` integer (1 without the flag) with stdout staying one pure JSON object, and `--verbose` stays on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with `--verify` are refused with `invalid_jobs` before anything is written, and a parallel result is verified without the flag.
 
-- A `.tar`, gzip-compressed `.tar.gz`, `.tgz` (the same gzip-compressed tar under a shorter alias, not a different format), `.zip`, XZ-compressed `.tar.xz`, Zstandard-compressed `.tar.zst`, bzip2-compressed `.tar.bz2`, LZ4-compressed `.tar.lz4`, Brotli-compressed `.tar.br`, legacy LZMA-Alone-compressed `.tar.lzma`, 7z-wrapped `.tar.7z`, or ZPAQ-wrapped `.tar.zpaq` archive of the merged tree can be written with `--archive <file.tar>`, `--archive <file.tar.gz>`, `--archive <file.tgz>`, `--archive <file.zip>`, `--archive <file.tar.xz>`, `--archive <file.tar.zst>`, `--archive <file.tar.bz2>`, `--archive <file.tar.lz4>`, `--archive <file.tar.br>`, `--archive <file.tar.lzma>`, `--archive <file.tar.7z>`, or `--archive <file.tar.zpaq>` (also the equals form, once only; only a `.tar`, `.tar.gz`, `.tgz`, `.zip`, `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.tar.lz4`, `.tar.br`, `.tar.lzma`, `.tar.7z`, or `.tar.zpaq` ending in any capitalisation (archive endings are case-insensitive; `.ZIP`, `.Tar.Gz`, and `.TGZ` are equivalent to their lower-case forms) with a name before it is accepted, and the ending picks the format with no format flag), made with `git archive` from the merge commit itself under a folder prefix that defaults to the output folder name plus `/` and can be changed with `--archive-prefix <prefix>` or removed with `--archive-prefix=`. It is a snapshot of the final files only: no `.git`, no history, and no proof of origin or authenticity, unlike `--bundle`. `export-ignore` and `export-subst` from `.gitattributes` are honoured, submodule contents, symlink targets, and Git LFS objects do not travel (only the gitlink, the link, and the pointer file; a symlink in a `.zip` opened on Windows is not guaranteed to be recreated as a symlink), and the archive is not encrypted. The gzip, tgz, zip, xz, zstd, bzip2, lz4, brotli, lzma, 7z, and zpaq bytes are not promised identical between runs and no size or speed is promised, an empty tree still produces a valid archive, a git without `tar.gz`, `tgz`, or `zip` archive support fails with `archive_format_unsupported` instead of silently writing another format, and `.tar.xz`/`.tar.zst`/`.tar.bz2`/`.tar.lz4`/`.tar.br`/`.tar.lzma`/`.tar.7z`/`.tar.zpaq` use a local git `tar.xz`/`tar.zst`/`tar.bz2`/`tar.lz4`/`tar.br`/`tar.lzma`/`tar.7z`/`tar.zpaq` format when one is provided and otherwise the `xz`/`zstd`/`bzip2`/`lz4`/`brotli`/`xz` command on `PATH` (bzip2 at the pinned level 6, brotli at the pinned quality 6, and for `.tar.lzma` xz at the pinned `--format=lzma -6 --compress --stdout --threads=1` with `XZ_DEFAULTS`/`XZ_OPT` cleared), for `.tar.7z` the first of `7zz`/`7z`/`7za` on `PATH` at the pinned arguments `a -t7z -sihiji.tar -so -mx=6 -mmt=1 -mtm=off -y -bso0 -bsp0` without a shell, or for `.tar.zpaq` the `zpaq` command on `PATH` at the pinned arguments `add - - -method 3 -threads 1` without a shell, failing with `archive_format_unsupported` before the archive file is created when neither is available. Merge and dry-run JSON carry `archive` as the path exactly as given or `null` with no format field, verify JSON reports `archive:null`, `--dry-run` never creates the file, a partway failure is `archive_failed` with the partial file and half-made output cleaned up, and a repeated, missing, misplaced, or `--verify` combination is refused with `invalid_archive` before anything is written. See "Write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, or .tar.zpaq archive of the merged tree" above.
+- A `.tar`, gzip-compressed `.tar.gz`, `.tgz` (the same gzip-compressed tar under a shorter alias, not a different format), `.zip`, XZ-compressed `.tar.xz`, Zstandard-compressed `.tar.zst`, bzip2-compressed `.tar.bz2`, LZ4-compressed `.tar.lz4`, Brotli-compressed `.tar.br`, legacy LZMA-Alone-compressed `.tar.lzma`, 7z-wrapped `.tar.7z`, ZPAQ-wrapped `.tar.zpaq`, or rzip-compressed `.tar.rz` archive of the merged tree can be written with `--archive <file.tar>`, `--archive <file.tar.gz>`, `--archive <file.tgz>`, `--archive <file.zip>`, `--archive <file.tar.xz>`, `--archive <file.tar.zst>`, `--archive <file.tar.bz2>`, `--archive <file.tar.lz4>`, `--archive <file.tar.br>`, `--archive <file.tar.lzma>`, `--archive <file.tar.7z>`, `--archive <file.tar.zpaq>`, or `--archive <file.tar.rz>` (also the equals form, once only; only a `.tar`, `.tar.gz`, `.tgz`, `.zip`, `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.tar.lz4`, `.tar.br`, `.tar.lzma`, `.tar.7z`, `.tar.zpaq`, or `.tar.rz` ending in any capitalisation (archive endings are case-insensitive; `.ZIP`, `.Tar.Gz`, and `.TGZ` are equivalent to their lower-case forms) with a name before it is accepted, and the ending picks the format with no format flag), made with `git archive` from the merge commit itself under a folder prefix that defaults to the output folder name plus `/` and can be changed with `--archive-prefix <prefix>` or removed with `--archive-prefix=`. It is a snapshot of the final files only: no `.git`, no history, and no proof of origin or authenticity, unlike `--bundle`. `export-ignore` and `export-subst` from `.gitattributes` are honoured, submodule contents, symlink targets, and Git LFS objects do not travel (only the gitlink, the link, and the pointer file; a symlink in a `.zip` opened on Windows is not guaranteed to be recreated as a symlink), and the archive is not encrypted. The gzip, tgz, zip, xz, zstd, bzip2, lz4, brotli, lzma, 7z, zpaq, and rzip bytes are not promised identical between runs and no size or speed is promised, an empty tree still produces a valid archive, a git without `tar.gz`, `tgz`, or `zip` archive support fails with `archive_format_unsupported` instead of silently writing another format, and `.tar.xz`/`.tar.zst`/`.tar.bz2`/`.tar.lz4`/`.tar.br`/`.tar.lzma`/`.tar.7z`/`.tar.zpaq`/`.tar.rz` use a local git `tar.xz`/`tar.zst`/`tar.bz2`/`tar.lz4`/`tar.br`/`tar.lzma`/`tar.7z`/`tar.zpaq`/`tar.rz` format when one is provided and otherwise the `xz`/`zstd`/`bzip2`/`lz4`/`brotli`/`xz` command on `PATH` (bzip2 at the pinned level 6, brotli at the pinned quality 6, and for `.tar.lzma` xz at the pinned `--format=lzma -6 --compress --stdout --threads=1` with `XZ_DEFAULTS`/`XZ_OPT` cleared), for `.tar.7z` the first of `7zz`/`7z`/`7za` on `PATH` at the pinned arguments `a -t7z -sihiji.tar -so -mx=6 -mmt=1 -mtm=off -y -bso0 -bsp0` without a shell, for `.tar.zpaq` the `zpaq` command on `PATH` at the pinned arguments `add - - -method 3 -threads 1` without a shell, or for `.tar.rz` the `rzip` command on `PATH` at the pinned arguments `-6 -` without a shell and with `RZIP` cleared, failing with `archive_format_unsupported` before the archive file is created when neither is available. Merge and dry-run JSON carry `archive` as the path exactly as given or `null` with no format field, verify JSON reports `archive:null`, `--dry-run` never creates the file, a partway failure is `archive_failed` with the partial file and half-made output cleaned up, and a repeated, missing, misplaced, or `--verify` combination is refused with `invalid_archive` before anything is written. See "Write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, or .tar.rz archive of the merged tree" above.
 - The merged tree can be summarized with `--stat` (once only, no value) after a merge or in the same run as `--verify` (`hiji --verify --stat --json merged repo-a repo-b`, one CI step for proof plus size): total and per-source-folder files, insertions, deletions, and binary files counted from the merge commit's tree against the empty tree (`basis: empty_tree`, never against one source, so deletions are 0), in text below the verdict or as the same top-level `stat` JSON object in both modes, naming `tree_commit` and `tree_source` (`merge_commit`, `verified_merge`, `head_unproven`, or `trailer_unproven`); without the flag JSON carries `stat:null`, a failed verify still shows the summary when the tree can be read and keeps its failure exit code, a counting failure exits 1 with a `stat_failed`/`stat_failed_after_merge` failure entry and `total:null` in the stat object while the merged result, any bundle/archive companions, and the verify verdict are kept (both failures reported, verify first, when verify also fails), and repeating it or giving it a value is refused with `invalid_stat`, `--verify --stat --dry-run` with `invalid_verify_dry_run`, `--verify --stat --archive` with `invalid_archive`, and `--verify --bundle --stat` with `invalid_bundle`. The numbers describe the whole resulting tree and by themselves prove neither origin nor completeness. See "Summarize the merged tree with --stat" above.
-- An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --stat --json`) over three repositories plus optional `archive-br`, `archive-lzma`, `archive-7z`, and `archive-zpaq` stages when the machine can write those formats, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
+- An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --stat --json`) over three repositories plus optional `archive-br`, `archive-lzma`, `archive-7z`, `archive-zpaq`, and `archive-rz` stages when the machine can write those formats, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
 - Shell completion scripts for bash, zsh, and fish print to stdout with `hiji --completion <bash|zsh|fish>` (exactly, lower case; equals form too), covering every official flag including repeatable and value-taking ones with their fixed choices, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument or naming another shell is refused with `invalid_completion`. See "Shell completion" above.
 - The manual page (roff, `hiji.1`) prints to stdout with `hiji --man`, generated from the same official flag table as `--help` and the completion scripts, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument, repeating it, or giving it a value is refused with `invalid_man`. See "Manual page" above.
 

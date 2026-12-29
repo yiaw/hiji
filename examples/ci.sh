@@ -1,9 +1,9 @@
 #!/bin/sh
 # Official Hiji CI example: merge three repositories and prove the
 # result, in three checked stages plus fourth .tar.br,
-# fifth .tar.lzma, sixth .tar.7z, and seventh .tar.zpaq
-# archive stages that run when this machine can write
-# those formats:
+# fifth .tar.lzma, sixth .tar.7z, seventh .tar.zpaq, and
+# eighth .tar.rz archive stages that run when this
+# machine can write those formats:
 #
 #   1. dry-run   hiji --output <merged> <a> <b> <c> --dry-run --json
 #   2. gabung    hiji --output <merged> <a> <b> <c> --json
@@ -15,8 +15,8 @@
 #                .tar, .tar.gz, .tgz, .zip,
 #                .tar.xz, .tar.zst, .tar.bz2,
 #                .tar.lz4, .tar.br,
-#                .tar.lzma, .tar.7z, or
-#                .tar.zpaq, in
+#                .tar.lzma, .tar.7z,
+#                .tar.zpaq, or .tar.rz, in
 #                any capitalisation, because
 #                archive endings are case-insensitive and
 #                .ZIP, .Tar.Gz, and .TGZ are equivalent to
@@ -87,6 +87,23 @@
 #                writing another format under a
 #                .tar.zpaq name. The recipient also
 #                needs a ZPAQ-compatible extractor.
+#   8. archive-rz  a sixth merge writing
+#                merged.tar.rz, checked in the JSON.
+#                This stage runs only when the local git
+#                provides a tar.rz archive format or
+#                rzip is on PATH (hiji pipes the tar
+#                through rzip without a shell at the
+#                pinned arguments -6 - then, tar on
+#                stdin and the archive on stdout, with
+#                RZIP cleared); without either it is
+#                skipped with a note instead of
+#                failing, and hiji itself would fail
+#                that merge with
+#                archive_format_unsupported before
+#                creating the archive file, never
+#                writing another format under a
+#                .tar.rz name. The recipient also needs
+#                rzip tooling.
 #
 # Three sources, not two: three is the smallest example that proves
 # histories accumulate and the merge commit gets one parent per
@@ -104,15 +121,17 @@
 #                    HIJI_WORK_DIR           (default: $HIJI_WORK_DIR/merged)
 #
 # Prerequisites: git, jq, and hiji (or HIJI_BIN) on PATH;
-# brotli, xz, a 7zz/7z/7za tool, and zpaq are optional
-# and only enable the archive-br, archive-lzma,
-# archive-7z, and archive-zpaq stages. This is a
+# brotli, xz, a 7zz/7z/7za tool, zpaq, and rzip are
+# optional and only enable the archive-br,
+# archive-lzma, archive-7z, archive-zpaq, and
+# archive-rz stages. This is a
 # POSIX shell script, tested on Linux and macOS shells; on Windows
 # run it from Git Bash or WSL, not from cmd or PowerShell.
 #
 # The script stops at the first failing stage, exits non-zero, and
 # names the stage (dry-run, gabung, verify, archive-br,
-# archive-lzma, archive-7z, or archive-zpaq) on
+# archive-lzma, archive-7z, archive-zpaq, or
+# archive-rz) on
 # stderr together
 # with that stage's JSON, including its failures list verbatim.
 # That includes a failed --stat count: the summary is requested
@@ -310,6 +329,21 @@ if git archive --list 2>/dev/null | grep -qx 'tar.zpaq' \
     || fail_setup "merged.tar.zpaq archive was not written"
 else
   echo "ci example note: archive-zpaq stage skipped, no tar.zpaq format in the local git and no zpaq on PATH"
+fi
+
+# Stage 8: .tar.rz archive, only when this machine can
+# write it (a tar.rz format from the local git, or rzip
+# on PATH).
+if git archive --list 2>/dev/null | grep -qx 'tar.rz' \
+  || command -v rzip >/dev/null 2>&1; then
+  run_stage archive-rz "$WORK/archive-rz.json" \
+    '.ok == true and (.sources | length) == 3 and (.archive | endswith("merged.tar.rz")) and (.failures | length) == 0' \
+    "$HIJI_BIN" --output "$WORK/merged-rz" "$REPO_A" "$REPO_B" "$REPO_C" \
+    --archive "$WORK/merged.tar.rz" --json
+  [ -s "$WORK/merged.tar.rz" ] \
+    || fail_setup "merged.tar.rz archive was not written"
+else
+  echo "ci example note: archive-rz stage skipped, no tar.rz format in the local git and no rzip on PATH"
 fi
 
 echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.Tar.Gz"
