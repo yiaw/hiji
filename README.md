@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.72.0](https://img.shields.io/badge/version-0.72.0-blueviolet)
+![Version: 0.73.0](https://img.shields.io/badge/version-0.73.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -61,18 +61,19 @@ instead of copied. Run it as-is:
 
 Prerequisites: `git`, `jq`, and `hiji` on `PATH` (or point
 `HIJI_BIN` at the binary); `brotli`, `xz`, a
-`7zz`/`7z`/`7za` tool, `zpaq`, `rzip`, `lzop`, and `lzip` are
-optional: the first six only enable the fourth, fifth,
-sixth, seventh, eighth, and ninth stages below, and `lzip`
-switches the tenth stage from its labelled stub to a real
-lzip archive. The script runs three checked
+`7zz`/`7z`/`7za` tool, `zpaq`, `rzip`, `lzop`, `lzip`, and
+`lrzip` are optional: the first six only enable the fourth,
+fifth, sixth, seventh, eighth, and ninth stages below,
+`lzip` switches the tenth stage from its labelled stub to a
+real lzip archive, and `lrzip` switches the eleventh stage
+from its labelled stub to a real lrzip archive. The script runs three checked
 stages over three repositories — `--dry-run --json`, then the
 merge itself with `--json` (also writing a `merged.Tar.Gz`
 archive of the merged tree next to the output, checked in the
 JSON; the archive ending may be `.tar`, `.tar.gz`, `.tgz`,
 `.zip`, `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.tar.lz4`,
 `.tar.br`, `.tar.lzma`, `.tar.7z`, `.tar.zpaq`,
-`.tar.rz`, `.tar.lzo`, `.tar.lz`, `.txz`, `.tbz2`, `.tzst`, `.tlz`, or `.tbz`, in any capitalisation —
+`.tar.rz`, `.tar.lzo`, `.tar.lz`, `.tar.lrz`, `.txz`, `.tbz2`, `.tzst`, `.tlz`, or `.tbz`, in any capitalisation —
 archive endings are case-insensitive, so `.ZIP`, `.Tar.Gz`, `.TGZ`, `.TXZ`, `.TBZ2`, `.TZST`, `.TLZ`, and `.TBZ` are
 equivalent to their lower-case forms), then
 `--verify --stat --json`, proving the result and summarizing
@@ -116,7 +117,16 @@ clearly labelled controlled stub `lzip` created inside the
 work folder (the stub only passes the tar through, so the
 stub archive is not lzip-compressed and is removed after
 the check; it proves the stage plumbing, not a real lzip
-run) — checking
+run) — plus an eleventh `archive-lrz` stage that merges
+again writing `merged.tar.lrz` and checks it in the JSON;
+that stage runs with the real tool when the local git
+provides a `tar.lrz` archive format or `lrzip` is on
+`PATH`, and otherwise runs against a clearly labelled
+controlled stub `lrzip` created inside the work folder
+(the stub only passes the tar through, so the stub archive
+is not lrzip-compressed and is removed after the check; it
+proves the stage plumbing, not a real lrzip run) —
+checking
 each stage's JSON with `jq` and stopping at the first failure with a
 non-zero exit code that names the stage. With no arguments it
 creates three small example repositories; pass three repository
@@ -1865,7 +1875,7 @@ the bundle contents are consistent; it does not prove who
 made the bundle, because the trailers are claims inside the
 commit.
 
-## Write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, .tzst, .tlz, or .tbz archive of the merged tree
+## Write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .tar.lrz, .txz, .tbz2, .tzst, .tlz, or .tbz archive of the merged tree
 
 Pass `--archive <file.tar>` to also write a plain `.tar`
 archive of the merged file tree after the merge commit is
@@ -1896,7 +1906,9 @@ same tar LZO-compressed with `lzop` (available since
 0.66.0, and older versions refuse the ending), or
 `--archive <file.tar.lz>` for the same tar lzip-compressed
 (available since 0.67.0, and older versions refuse the
-ending), or `--archive <file.txz>` for that same
+ending), or `--archive <file.tar.lrz>` for the same tar
+lrzip-compressed (available since 0.73.0, and older
+versions refuse the ending), or `--archive <file.txz>` for that same
 XZ-compressed tar under the shorter `.txz` alias — an
 alias of `.tar.xz`, not a different format (available
 since 0.68.0, and older versions refuse the ending), or
@@ -1965,6 +1977,8 @@ hiji repo-a repo-b merged --archive merged.tar.lzo --json
 lzop -dc merged.tar.lzo | tar -tf -
 hiji repo-a repo-b merged --archive merged.tar.lz --json
 lzip -dc merged.tar.lz | tar -tf -
+hiji repo-a repo-b merged --archive merged.tar.lrz --json
+lrzip -d -Q -o - merged.tar.lrz | tar -tf -
 hiji repo-a repo-b merged --archive merged.txz --json
 tar -tJf merged.txz
 hiji repo-a repo-b merged --archive merged.tbz2 --json
@@ -1995,11 +2009,11 @@ Archive endings are case-insensitive; `.ZIP`, `.Tar.Gz`,
 and `.TGZ` are equivalent to their lower-case forms, and
 so are `.TAR`, `.TAR.GZ`, `.tar.XZ`, `.tar.ZST`,
 `.tar.BZ2`, `.tar.LZ4`, `.tar.BR`, `.tar.LZMA`,
-`.tar.7Z`, `.tar.ZPAQ`, `.tar.RZ`, `.tar.LZO`, `.tar.LZ`, `.TXZ`, `.TBZ2`, `.TZST`, `.TLZ`, and `.TBZ` for the
+`.tar.7Z`, `.tar.ZPAQ`, `.tar.RZ`, `.tar.LZO`, `.tar.LZ`, `.tar.LRZ`, `.TXZ`, `.TBZ2`, `.TZST`, `.TLZ`, and `.TBZ` for the
 other endings. Only a file name ending in `.tar`,
 `.tar.gz`, `.tgz`, `.zip`, `.tar.xz`, `.tar.zst`,
 `.tar.bz2`, `.tar.lz4`, `.tar.br`, `.tar.lzma`, `.tar.7z`,
-`.tar.zpaq`, `.tar.rz`, `.tar.lzo`, `.tar.lz`, `.txz`, `.tbz2`, `.tzst`, `.tlz`, or `.tbz` in any
+`.tar.zpaq`, `.tar.rz`, `.tar.lzo`, `.tar.lz`, `.tar.lrz`, `.txz`, `.tbz2`, `.tzst`, `.tlz`, or `.tbz` in any
 capitalisation, with a name before that ending, is
 accepted, and the file is written and reported exactly
 as given, capitalisation included. Stacked endings such
@@ -2013,7 +2027,9 @@ as `.tar.tgz`, `.tgz.zip`, `.tar.gz.zip`, `.tar.gz.tgz`,
 `.tar.rz.zip`, `.tar.rz.tgz`, `.tar.tar.rz`,
 `.tar.lzo.zip`, `.tar.lzo.tgz`, `.tar.tar.lzo`,
 `.tar.lz.zip`, `.tar.lz.tgz`, `.tar.tar.lz`,
-`.tar.txz`, `.txz.zip`, `.txz.tgz`, `.txz.gz`,
+`.tar.lrz.zip`, `.tar.lrz.tgz`, `.tar.tar.lrz`,
+`.tar.lrz.txz`, `.tar.lrz.tbz2`, `.tar.lrz.tzst`,
+`.tar.lrz.tlz`, `.tar.lrz.tbz`, `.tar.txz`, `.txz.zip`, `.txz.tgz`, `.txz.gz`,
 `.tar.tbz2`, `.tbz2.zip`, `.tbz2.tgz`, `.tbz2.txz`,
 `.tbz2.gz`, `.tar.tzst`, `.tzst.zip`, `.tzst.tgz`,
 `.tzst.txz`, `.tzst.tbz2`, `.tzst.gz`, `.tar.tlz`,
@@ -2023,8 +2039,8 @@ as `.tar.tgz`, `.tgz.zip`, `.tar.gz.zip`, `.tar.gz.tgz`,
 `.tbz.tlz`, and `.tbz.gz` (in
 any capitalisation), `.zip.gz`,
 `.gz` alone, `.xz`, `.zst`, `.bz2`, `.lz4`, `.br`,
-`.lzma`, `.7z`, `.zpaq`, `.rz`, `.lzo`, or `.lz` alone, `.zip.xz`, `.tar.xz.gz`, `.tar.bz2.gz`,
-`.tar.lz4.gz`, `.tar.br.gz`, `.tar.lzma.gz`, `.tar.7z.gz`, `.tar.zpaq.gz`, `.tar.rz.gz`, `.tar.lzo.gz`, `.tar.lz.gz`, any other ending, no ending, a trailing
+`.lzma`, `.7z`, `.zpaq`, `.rz`, `.lzo`, `.lz`, or `.lrz` alone, `.zip.xz`, `.tar.xz.gz`, `.tar.bz2.gz`,
+`.tar.lz4.gz`, `.tar.br.gz`, `.tar.lzma.gz`, `.tar.7z.gz`, `.tar.zpaq.gz`, `.tar.rz.gz`, `.tar.lzo.gz`, `.tar.lz.gz`, `.tar.lrz.gz`, any other ending, no ending, a trailing
 dot or space after the ending, and a file named exactly
 one of those endings or with only dots before it (such
 as `.ZIP` or `..zip`) are refused with `invalid_archive`
@@ -2053,7 +2069,7 @@ different format, whose bytes are likewise not
 promised identical between runs or machines even for
 the same tree — and a `.tar.lz4`,
 `.tar.br`, `.tar.lzma`, `.tar.7z`, `.tar.zpaq`,
-`.tar.rz`, `.tar.lzo`, or `.tar.lz` archive likewise holds exactly
+`.tar.rz`, `.tar.lzo`, `.tar.lz`, or `.tar.lrz` archive likewise holds exactly
 the same tar entries, contents, and prefix as the other
 endings, with only the outer compression different; the
 compressed bytes, size, and speed are not promised
@@ -2070,9 +2086,10 @@ extractor, `.tar.7z` when the recipient has a
 7z-compatible extractor, `.tar.zpaq` when the recipient
 has a ZPAQ-compatible extractor, `.tar.rz` when the
 recipient has rzip tooling, `.tar.lzo` when the
-recipient has lzop tooling, and `.tar.lz` when the
-recipient has lzip tooling — none of a `.tar.7z`,
-`.tar.zpaq`, `.tar.rz`, `.tar.lzo`, `.tar.lz`, `.txz`,
+recipient has lzop tooling, `.tar.lz` when the
+recipient has lzip tooling, and `.tar.lrz` when the
+recipient has lrzip tooling — none of a `.tar.7z`,
+`.tar.zpaq`, `.tar.rz`, `.tar.lzo`, `.tar.lz`, `.tar.lrz`, `.txz`,
 `.tbz2`, `.tzst`, `.tlz`, or `.tbz` archive is promised
 to open with
 a built-in tar alone;
@@ -2098,14 +2115,15 @@ with `archive_format_unsupported` and never silently
 falls back to another format under that name; use a
 `.tar` name there instead. Git does not provide `tar.xz`,
 `tar.zst`, `tar.bz2`, `tar.lz4`, `tar.br`, `tar.lzma`,
-`tar.7z`, `tar.zpaq`, `tar.rz`, `tar.lzo`, or `tar.lz` archive
-formats by itself, so for those eleven endings (and the `.txz` alias of
+`tar.7z`, `tar.zpaq`, `tar.rz`, `tar.lzo`, `tar.lz`, or
+`tar.lrz` archive formats by itself, so for those twelve
+endings (and the `.txz` alias of
 `.tar.xz`, the `.tbz2` and `.tbz` aliases of
 `.tar.bz2`, the `.tzst` alias of `.tar.zst`, and the
 `.tlz` alias of `.tar.lzma`) hiji uses the
 `tar.xz`, `tar.zst`, `tar.bz2`, `tar.lz4`, `tar.br`,
-`tar.lzma`, `tar.7z`, `tar.zpaq`, `tar.rz`, `tar.lzo`, or `tar.lz`
-format when
+`tar.lzma`, `tar.7z`, `tar.zpaq`, `tar.rz`, `tar.lzo`,
+`tar.lz`, or `tar.lrz` format when
 the local git provides one (a custom
 `tar.<format>.command`, visible in `git archive --list`),
 and otherwise pipes the same tar through the `xz`, `zstd`,
@@ -2162,13 +2180,25 @@ or newer and provide `lzip` on `PATH`; lzip itself was not
 available on the machine that added this ending, so that
 path is covered by a controlled stub in the test suite and
 a labelled stub stage in the CI example rather than a real
-lzip run). When neither
+lzip run), or for `.tar.lrz` through the `lrzip`
+command found on `PATH`, run without a shell at the pinned
+arguments `-Q -L 6 -p 1 -` with the tar on stdin and the
+archive on stdout and `LRZIP` pinned to `NOCONFIG` in its
+environment, so no `lrzip.conf` can change the level or
+behaviour and the destination name and prefix never become
+tool arguments (CI that uses the `.tar.lrz` ending should
+pin hiji 0.73.0 or newer and provide `lrzip` on `PATH`;
+lrzip itself was not available on the machine that added
+this ending, so that path is covered by a controlled stub
+in the test suite and a labelled stub stage in the CI
+example rather than a real lrzip run). When neither
 is available, the
 merge fails with
 `archive_format_unsupported` before the archive file is
 created and never writes another format under that name;
 install `xz`, `zstd`, `bzip2`, `lz4`, `brotli`, a
-`7zz`/`7z`/`7za` tool, `zpaq`, `rzip`, `lzop`, or `lzip`, or use a
+`7zz`/`7z`/`7za` tool, `zpaq`, `rzip`, `lzop`, `lzip`, or
+`lrzip`, or use a
 `.tar`
 name
 there instead. The archive is
@@ -2612,7 +2642,7 @@ choices where a flag has them (for example the shell names after
 `--completion` itself). After `--archive`, only `.tar`, `.tar.gz`,
 `.tgz`, `.zip`, `.tar.xz`, `.tar.zst`, `.tar.bz2`,
 `.tar.lz4`, `.tar.br`, `.tar.lzma`, `.tar.7z`, `.tar.zpaq`,
-`.tar.rz`, `.tar.lzo`, `.tar.lz`, `.txz`, `.tbz2`, `.tzst`, `.tlz`, and `.tbz` files
+`.tar.rz`, `.tar.lzo`, `.tar.lz`, `.tar.lrz`, `.txz`, `.tbz2`, `.tzst`, `.tlz`, and `.tbz` files
 are suggested, in any capitalisation (folders still are, for
 navigation), matching the endings the flag accepts.
 
@@ -2897,9 +2927,9 @@ history (see "Limit remote history depth" above).
 
 - Sources can be fetched in parallel with `--jobs <n>` (also `--jobs=<n>`, once only, 1 to 16, default 1): at most `n` sources are fetched at once into temporary staging repositories and then imported in input order, so merge-commit parents, `Hiji-Source:` trailers, folders, and message order are identical to `--jobs 1`, never completion order. Parallel fetching mainly helps with several slow remote sources; local sources may not get any faster, no time saving is promised, and temporary disk space for the staging copies is needed on top of the result. One failing source names itself in the error, cleans the half-made output up, and exits non-zero. `--dry-run` records the plan and fetches nothing; dry-run and merge JSON always carry a `jobs` integer (1 without the flag) with stdout staying one pure JSON object, and `--verbose` stays on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with `--verify` are refused with `invalid_jobs` before anything is written, and a parallel result is verified without the flag.
 
-- A `.tar`, gzip-compressed `.tar.gz`, `.tgz` (the same gzip-compressed tar under a shorter alias, not a different format), `.zip`, XZ-compressed `.tar.xz`, Zstandard-compressed `.tar.zst`, bzip2-compressed `.tar.bz2`, LZ4-compressed `.tar.lz4`, Brotli-compressed `.tar.br`, legacy LZMA-Alone-compressed `.tar.lzma`, 7z-wrapped `.tar.7z`, ZPAQ-wrapped `.tar.zpaq`, rzip-compressed `.tar.rz`, LZO-compressed `.tar.lzo`, lzip-compressed `.tar.lz`, `.txz` (the same XZ-compressed tar as `.tar.xz` under a shorter alias, not a different format), `.tbz2` (the same bzip2-compressed tar as `.tar.bz2` under a shorter alias, not a different format; available since 0.69.0, and older versions refuse the ending), `.tzst` (the same Zstandard-compressed tar as `.tar.zst` under a shorter alias, not a different format, with bytes not promised identical between runs or machines even for the same tree; available since 0.70.0, and older versions refuse the ending), `.tlz` (the same LZMA-Alone-compressed tar as `.tar.lzma` under a shorter alias, not a different format, with bytes not promised identical between runs or machines even for the same tree; available since 0.71.0, and older versions refuse the ending), or `.tbz` (the same bzip2-compressed tar as `.tar.bz2` and `.tbz2` under the older shorter alias, not a different format, with bytes not promised identical between runs or machines even for the same tree; available since 0.72.0, and older versions refuse the ending; some recipient tools do not recognise the `.tbz` ending automatically, so open it by forcing bzip2, for example with `tar -tjf`, or choose `.tar.bz2` for the most explicit name) archive of the merged tree can be written with `--archive <file.tar>`, `--archive <file.tar.gz>`, `--archive <file.tgz>`, `--archive <file.zip>`, `--archive <file.tar.xz>`, `--archive <file.tar.zst>`, `--archive <file.tar.bz2>`, `--archive <file.tar.lz4>`, `--archive <file.tar.br>`, `--archive <file.tar.lzma>`, `--archive <file.tar.7z>`, `--archive <file.tar.zpaq>`, `--archive <file.tar.rz>`, `--archive <file.tar.lzo>`, `--archive <file.tar.lz>`, `--archive <file.txz>`, `--archive <file.tbz2>`, `--archive <file.tzst>`, `--archive <file.tlz>`, or `--archive <file.tbz>` (also the equals form, once only; only a `.tar`, `.tar.gz`, `.tgz`, `.zip`, `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.tar.lz4`, `.tar.br`, `.tar.lzma`, `.tar.7z`, `.tar.zpaq`, `.tar.rz`, `.tar.lzo`, `.tar.lz`, `.txz`, `.tbz2`, `.tzst`, `.tlz`, or `.tbz` ending in any capitalisation (archive endings are case-insensitive; `.ZIP`, `.Tar.Gz`, `.TGZ`, `.TXZ`, `.TBZ2`, `.TZST`, `.TLZ`, and `.TBZ` are equivalent to their lower-case forms) with a name before it is accepted, and the ending picks the format with no format flag), made with `git archive` from the merge commit itself under a folder prefix that defaults to the output folder name plus `/` and can be changed with `--archive-prefix <prefix>` or removed with `--archive-prefix=`. It is a snapshot of the final files only: no `.git`, no history, and no proof of origin or authenticity, unlike `--bundle`. `export-ignore` and `export-subst` from `.gitattributes` are honoured, submodule contents, symlink targets, and Git LFS objects do not travel (only the gitlink, the link, and the pointer file; a symlink in a `.zip` opened on Windows is not guaranteed to be recreated as a symlink), and the archive is not encrypted. The gzip, tgz, zip, xz, zstd, bzip2, lz4, brotli, lzma, 7z, zpaq, rzip, lzop, and lzip bytes are not promised identical between runs and no size or speed is promised, an empty tree still produces a valid archive, a git without `tar.gz`, `tgz`, or `zip` archive support fails with `archive_format_unsupported` instead of silently writing another format, and `.tar.xz`/`.tar.zst`/`.tar.bz2`/`.tar.lz4`/`.tar.br`/`.tar.lzma`/`.tar.7z`/`.tar.zpaq`/`.tar.rz`/`.tar.lzo`/`.tar.lz` use a local git `tar.xz`/`tar.zst`/`tar.bz2`/`tar.lz4`/`tar.br`/`tar.lzma`/`tar.7z`/`tar.zpaq`/`tar.rz`/`tar.lzo`/`tar.lz` format when one is provided and otherwise the `xz`/`zstd`/`bzip2`/`lz4`/`brotli`/`xz` command on `PATH` (zstd with `ZSTD_CLEVEL`/`ZSTD_NBTHREADS` cleared, bzip2 at the pinned level 6, brotli at the pinned quality 6, and for `.tar.lzma` xz at the pinned `--format=lzma -6 --compress --stdout --threads=1` with `XZ_DEFAULTS`/`XZ_OPT` cleared), for `.tar.7z` the first of `7zz`/`7z`/`7za` on `PATH` at the pinned arguments `a -t7z -sihiji.tar -so -mx=6 -mmt=1 -mtm=off -y -bso0 -bsp0` without a shell, for `.tar.zpaq` the `zpaq` command on `PATH` at the pinned arguments `add - - -method 3 -threads 1` without a shell, for `.tar.rz` the `rzip` command on `PATH` at the pinned arguments `-6 -` without a shell and with `RZIP` cleared, for `.tar.lzo` the `lzop` command on `PATH` at the pinned arguments `-6 -c -` without a shell and with `LZOP`/`LZOP_OPT` cleared, or for `.tar.lz` the `lzip` command on `PATH` at the pinned arguments `-c -q -6` without a shell and with `LZIP` cleared, failing with `archive_format_unsupported` before the archive file is created when neither is available. Merge and dry-run JSON carry `archive` as the path exactly as given or `null` with no format field, verify JSON reports `archive:null`, `--dry-run` never creates the file, a partway failure is `archive_failed` with the partial file and half-made output cleaned up, and a repeated, missing, misplaced, or `--verify` combination is refused with `invalid_archive` before anything is written. See "Write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, .tzst, .tlz, or .tbz archive of the merged tree" above.
+- A `.tar`, gzip-compressed `.tar.gz`, `.tgz` (the same gzip-compressed tar under a shorter alias, not a different format), `.zip`, XZ-compressed `.tar.xz`, Zstandard-compressed `.tar.zst`, bzip2-compressed `.tar.bz2`, LZ4-compressed `.tar.lz4`, Brotli-compressed `.tar.br`, legacy LZMA-Alone-compressed `.tar.lzma`, 7z-wrapped `.tar.7z`, ZPAQ-wrapped `.tar.zpaq`, rzip-compressed `.tar.rz`, LZO-compressed `.tar.lzo`, lzip-compressed `.tar.lz`, lrzip-compressed `.tar.lrz` (available since 0.73.0, and older versions refuse the ending), `.txz` (the same XZ-compressed tar as `.tar.xz` under a shorter alias, not a different format), `.tbz2` (the same bzip2-compressed tar as `.tar.bz2` under a shorter alias, not a different format; available since 0.69.0, and older versions refuse the ending), `.tzst` (the same Zstandard-compressed tar as `.tar.zst` under a shorter alias, not a different format, with bytes not promised identical between runs or machines even for the same tree; available since 0.70.0, and older versions refuse the ending), `.tlz` (the same LZMA-Alone-compressed tar as `.tar.lzma` under a shorter alias, not a different format, with bytes not promised identical between runs or machines even for the same tree; available since 0.71.0, and older versions refuse the ending), or `.tbz` (the same bzip2-compressed tar as `.tar.bz2` and `.tbz2` under the older shorter alias, not a different format, with bytes not promised identical between runs or machines even for the same tree; available since 0.72.0, and older versions refuse the ending; some recipient tools do not recognise the `.tbz` ending automatically, so open it by forcing bzip2, for example with `tar -tjf`, or choose `.tar.bz2` for the most explicit name) archive of the merged tree can be written with `--archive <file.tar>`, `--archive <file.tar.gz>`, `--archive <file.tgz>`, `--archive <file.zip>`, `--archive <file.tar.xz>`, `--archive <file.tar.zst>`, `--archive <file.tar.bz2>`, `--archive <file.tar.lz4>`, `--archive <file.tar.br>`, `--archive <file.tar.lzma>`, `--archive <file.tar.7z>`, `--archive <file.tar.zpaq>`, `--archive <file.tar.rz>`, `--archive <file.tar.lzo>`, `--archive <file.tar.lz>`, `--archive <file.tar.lrz>`, `--archive <file.txz>`, `--archive <file.tbz2>`, `--archive <file.tzst>`, `--archive <file.tlz>`, or `--archive <file.tbz>` (also the equals form, once only; only a `.tar`, `.tar.gz`, `.tgz`, `.zip`, `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.tar.lz4`, `.tar.br`, `.tar.lzma`, `.tar.7z`, `.tar.zpaq`, `.tar.rz`, `.tar.lzo`, `.tar.lz`, `.tar.lrz`, `.txz`, `.tbz2`, `.tzst`, `.tlz`, or `.tbz` ending in any capitalisation (archive endings are case-insensitive; `.ZIP`, `.Tar.Gz`, `.TGZ`, `.TXZ`, `.TBZ2`, `.TZST`, `.TLZ`, and `.TBZ` are equivalent to their lower-case forms) with a name before it is accepted, and the ending picks the format with no format flag), made with `git archive` from the merge commit itself under a folder prefix that defaults to the output folder name plus `/` and can be changed with `--archive-prefix <prefix>` or removed with `--archive-prefix=`. It is a snapshot of the final files only: no `.git`, no history, and no proof of origin or authenticity, unlike `--bundle`. `export-ignore` and `export-subst` from `.gitattributes` are honoured, submodule contents, symlink targets, and Git LFS objects do not travel (only the gitlink, the link, and the pointer file; a symlink in a `.zip` opened on Windows is not guaranteed to be recreated as a symlink), and the archive is not encrypted. The gzip, tgz, zip, xz, zstd, bzip2, lz4, brotli, lzma, 7z, zpaq, rzip, lzop, lzip, and lrzip bytes are not promised identical between runs and no size or speed is promised, an empty tree still produces a valid archive, a git without `tar.gz`, `tgz`, or `zip` archive support fails with `archive_format_unsupported` instead of silently writing another format, and `.tar.xz`/`.tar.zst`/`.tar.bz2`/`.tar.lz4`/`.tar.br`/`.tar.lzma`/`.tar.7z`/`.tar.zpaq`/`.tar.rz`/`.tar.lzo`/`.tar.lz`/`.tar.lrz` use a local git `tar.xz`/`tar.zst`/`tar.bz2`/`tar.lz4`/`tar.br`/`tar.lzma`/`tar.7z`/`tar.zpaq`/`tar.rz`/`tar.lzo`/`tar.lz`/`tar.lrz` format when one is provided and otherwise the `xz`/`zstd`/`bzip2`/`lz4`/`brotli`/`xz` command on `PATH` (zstd with `ZSTD_CLEVEL`/`ZSTD_NBTHREADS` cleared, bzip2 at the pinned level 6, brotli at the pinned quality 6, and for `.tar.lzma` xz at the pinned `--format=lzma -6 --compress --stdout --threads=1` with `XZ_DEFAULTS`/`XZ_OPT` cleared), for `.tar.7z` the first of `7zz`/`7z`/`7za` on `PATH` at the pinned arguments `a -t7z -sihiji.tar -so -mx=6 -mmt=1 -mtm=off -y -bso0 -bsp0` without a shell, for `.tar.zpaq` the `zpaq` command on `PATH` at the pinned arguments `add - - -method 3 -threads 1` without a shell, for `.tar.rz` the `rzip` command on `PATH` at the pinned arguments `-6 -` without a shell and with `RZIP` cleared, for `.tar.lzo` the `lzop` command on `PATH` at the pinned arguments `-6 -c -` without a shell and with `LZOP`/`LZOP_OPT` cleared, for `.tar.lz` the `lzip` command on `PATH` at the pinned arguments `-c -q -6` without a shell and with `LZIP` cleared, or for `.tar.lrz` the `lrzip` command on `PATH` at the pinned arguments `-Q -L 6 -p 1 -` without a shell and with `LRZIP` pinned to `NOCONFIG`, failing with `archive_format_unsupported` before the archive file is created when neither is available. Merge and dry-run JSON carry `archive` as the path exactly as given or `null` with no format field, verify JSON reports `archive:null`, `--dry-run` never creates the file, a partway failure is `archive_failed` with the partial file and half-made output cleaned up, and a repeated, missing, misplaced, or `--verify` combination is refused with `invalid_archive` before anything is written. See "Write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .tar.lrz, .txz, .tbz2, .tzst, .tlz, or .tbz archive of the merged tree" above.
 - The merged tree can be summarized with `--stat` (once only, no value) after a merge or in the same run as `--verify` (`hiji --verify --stat --json merged repo-a repo-b`, one CI step for proof plus size): total and per-source-folder files, insertions, deletions, and binary files counted from the merge commit's tree against the empty tree (`basis: empty_tree`, never against one source, so deletions are 0), in text below the verdict or as the same top-level `stat` JSON object in both modes, naming `tree_commit` and `tree_source` (`merge_commit`, `verified_merge`, `head_unproven`, or `trailer_unproven`); without the flag JSON carries `stat:null`, a failed verify still shows the summary when the tree can be read and keeps its failure exit code, a counting failure exits 1 with a `stat_failed`/`stat_failed_after_merge` failure entry and `total:null` in the stat object while the merged result, any bundle/archive companions, and the verify verdict are kept (both failures reported, verify first, when verify also fails), and repeating it or giving it a value is refused with `invalid_stat`, `--verify --stat --dry-run` with `invalid_verify_dry_run`, `--verify --stat --archive` with `invalid_archive`, and `--verify --bundle --stat` with `invalid_bundle`. The numbers describe the whole resulting tree and by themselves prove neither origin nor completeness. See "Summarize the merged tree with --stat" above.
-- An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --stat --json`) over three repositories plus optional `archive-br`, `archive-lzma`, `archive-7z`, `archive-zpaq`, `archive-rz`, and `archive-lzo` stages when the machine can write those formats and an `archive-lz` stage that uses a labelled controlled stub when no real `lzip` or git `tar.lz` format is available, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
+- An official CI example lives at [examples/ci.sh](examples/ci.sh): three checked stages (`--dry-run --json`, merge `--json`, `--verify --stat --json`) over three repositories plus optional `archive-br`, `archive-lzma`, `archive-7z`, `archive-zpaq`, `archive-rz`, and `archive-lzo` stages when the machine can write those formats an `archive-lz` stage that uses a labelled controlled stub when no real `lzip` or git `tar.lz` format is available, and an `archive-lrz` stage that uses a labelled controlled stub when no real `lrzip` or git `tar.lrz` format is available, each stage's JSON checked with `jq`, stopping at the first failure with a non-zero exit code naming the stage. `HIJI_BIN`, `HIJI_WORK_DIR`, and `HIJI_OUTPUT_DIR` adapt it to a CI workspace, and nothing is written outside the work folder. See "CI example" above.
 - Shell completion scripts for bash, zsh, and fish print to stdout with `hiji --completion <bash|zsh|fish>` (exactly, lower case; equals form too), covering every official flag including repeatable and value-taking ones with their fixed choices, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument or naming another shell is refused with `invalid_completion`. See "Shell completion" above.
 - The manual page (roff, `hiji.1`) prints to stdout with `hiji --man`, generated from the same official flag table as `--help` and the completion scripts, deterministically and without writing any file, needing no repository or git; combining it with any other flag or argument, repeating it, or giving it a value is refused with `invalid_man`. See "Manual page" above.
 
