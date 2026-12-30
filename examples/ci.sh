@@ -20,10 +20,10 @@
 #                .tar.lz4, .tar.br,
 #                .tar.lzma, .tar.7z,
 #                .tar.zpaq, .tar.rz,
-#                .tar.lzo, or .tar.lz, in
+#                .tar.lzo, .tar.lz, or .txz, in
 #                any capitalisation, because
 #                archive endings are case-insensitive and
-#                .ZIP, .Tar.Gz, and .TGZ are equivalent to
+#                .ZIP, .Tar.Gz, .TGZ, and .TXZ are equivalent to
 #                their lower-case forms; --stat
 #                summarizes the
 #                merged tree against the empty tree)
