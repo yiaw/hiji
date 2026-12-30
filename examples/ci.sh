@@ -2,8 +2,11 @@
 # Official Hiji CI example: merge three repositories and prove the
 # result, in three checked stages plus fourth .tar.br,
 # fifth .tar.lzma, sixth .tar.7z, seventh .tar.zpaq,
-# eighth .tar.rz, and ninth .tar.lzo archive stages that
-# run when this machine can write those formats:
+# eighth .tar.rz, ninth .tar.lzo, and tenth .tar.lz
+# archive stages; the .tar.br through .tar.lzo stages run
+# when this machine can write those formats, and the
+# .tar.lz stage uses a labelled controlled stub when no
+# real lzip is available (see stage 10 below):
 #
 #   1. dry-run   hiji --output <merged> <a> <b> <c> --dry-run --json
 #   2. gabung    hiji --output <merged> <a> <b> <c> --json
@@ -16,8 +19,8 @@
 #                .tar.xz, .tar.zst, .tar.bz2,
 #                .tar.lz4, .tar.br,
 #                .tar.lzma, .tar.7z,
-#                .tar.zpaq, .tar.rz, or
-#                .tar.lzo, in
+#                .tar.zpaq, .tar.rz,
+#                .tar.lzo, or .tar.lz, in
 #                any capitalisation, because
 #                archive endings are case-insensitive and
 #                .ZIP, .Tar.Gz, and .TGZ are equivalent to
@@ -122,6 +125,31 @@
 #                writing another format under a
 #                .tar.lzo name. The recipient also
 #                needs lzop tooling.
+#  10. archive-lz   an eighth merge writing
+#                merged.tar.lz, checked in the JSON.
+#                With a real tar.lz format from the
+#                local git or lzip on PATH this stage
+#                writes a real lzip archive (hiji
+#                pipes the tar through lzip without a
+#                shell at the pinned arguments -c -q -6
+#                then, tar on stdin and the archive on
+#                stdout, with LZIP cleared). Without
+#                either, instead of skipping, this
+#                stage creates a clearly labelled
+#                controlled stub lzip inside the work
+#                folder and runs against it: the stub
+#                only passes the tar through, so the
+#                stub archive is NOT lzip-compressed,
+#                proves only the stage plumbing, and
+#                is removed after the check. hiji
+#                itself, without the stub, would fail
+#                that merge with
+#                archive_format_unsupported before
+#                creating the archive file, never
+#                writing another format under a
+#                .tar.lz name. The recipient also
+#                needs lzip tooling; no built-in tar
+#                opener, size, or speed is promised.
 #
 # Three sources, not two: three is the smallest example that proves
 # histories accumulate and the merge commit gets one parent per
@@ -139,17 +167,19 @@
 #                    HIJI_WORK_DIR           (default: $HIJI_WORK_DIR/merged)
 #
 # Prerequisites: git, jq, and hiji (or HIJI_BIN) on PATH;
-# brotli, xz, a 7zz/7z/7za tool, zpaq, rzip, and lzop are
-# optional and only enable the archive-br,
-# archive-lzma, archive-7z, archive-zpaq, archive-rz, and
-# archive-lzo stages. This is a
+# brotli, xz, a 7zz/7z/7za tool, zpaq, rzip, lzop, and
+# lzip are optional: the first six only enable the
+# archive-br, archive-lzma, archive-7z, archive-zpaq,
+# archive-rz, and archive-lzo stages, and lzip switches
+# the archive-lz stage from its labelled stub to a real
+# lzip archive. This is a
 # POSIX shell script, tested on Linux and macOS shells; on Windows
 # run it from Git Bash or WSL, not from cmd or PowerShell.
 #
 # The script stops at the first failing stage, exits non-zero, and
 # names the stage (dry-run, gabung, verify, archive-br,
-# archive-lzma, archive-7z, archive-zpaq, archive-rz, or
-# archive-lzo) on
+# archive-lzma, archive-7z, archive-zpaq, archive-rz,
+# archive-lzo, or archive-lz) on
 # stderr together
 # with that stage's JSON, including its failures list verbatim.
 # That includes a failed --stat count: the summary is requested
@@ -377,6 +407,48 @@ if git archive --list 2>/dev/null | grep -qx 'tar.lzo' \
     || fail_setup "merged.tar.lzo archive was not written"
 else
   echo "ci example note: archive-lzo stage skipped, no tar.lzo format in the local git and no lzop on PATH"
+fi
+
+# Stage 10: .tar.lz archive. Real when this machine can
+# write it (a tar.lz format from the local git, or lzip on
+# PATH); otherwise a clearly labelled controlled stub lzip
+# inside the work folder proves the stage plumbing. The
+# stub only passes the tar through, so its archive is not
+# lzip-compressed and is removed after the check.
+if git archive --list 2>/dev/null | grep -qx 'tar.lz' \
+  || command -v lzip >/dev/null 2>&1; then
+  run_stage archive-lz "$WORK/archive-lz.json" \
+    '.ok == true and (.sources | length) == 3 and (.archive | endswith("merged.tar.lz")) and (.failures | length) == 0' \
+    "$HIJI_BIN" --output "$WORK/merged-lz" "$REPO_A" "$REPO_B" "$REPO_C" \
+    --archive "$WORK/merged.tar.lz" --json
+  [ -s "$WORK/merged.tar.lz" ] \
+    || fail_setup "merged.tar.lz archive was not written"
+else
+  echo "ci example note: archive-lz stage uses a controlled stub lzip (no tar.lz format in the local git and no real lzip on PATH); the stub archive is not lzip-compressed and will be removed after the check"
+  mkdir -p "$WORK/lzip-stub" \
+    || fail_setup "cannot create stub folder: $WORK/lzip-stub"
+  cat > "$WORK/lzip-stub/lzip" <<'STUB'
+#!/bin/sh
+# Controlled stub lzip for the Hiji CI example only: it
+# records nothing and compresses nothing, it only passes
+# stdin to stdout so the archive-lz stage plumbing can be
+# checked on machines without a real lzip.
+cat
+STUB
+  chmod +x "$WORK/lzip-stub/lzip" \
+    || fail_setup "cannot make stub lzip executable"
+  PATH="$WORK/lzip-stub:$PATH" run_stage archive-lz "$WORK/archive-lz.json" \
+    '.ok == true and (.sources | length) == 3 and (.archive | endswith("merged.tar.lz")) and (.failures | length) == 0' \
+    "$HIJI_BIN" --output "$WORK/merged-lz" "$REPO_A" "$REPO_B" "$REPO_C" \
+    --archive "$WORK/merged.tar.lz" --json
+  [ -s "$WORK/merged.tar.lz" ] \
+    || fail_setup "merged.tar.lz stub archive was not written"
+  tar -tf "$WORK/merged.tar.lz" > "$WORK/archive-lz-entries.txt" \
+    || fail_setup "merged.tar.lz stub pass-through is not the plain tar the stub should produce"
+  grep -q '^merged-lz/' "$WORK/archive-lz-entries.txt" \
+    || fail_setup "merged.tar.lz stub entries do not sit under merged-lz/"
+  rm -f "$WORK/merged.tar.lz"
+  echo "ci example note: stub merged.tar.lz removed; install lzip or provide a git tar.lz format for a real .tar.lz archive"
 fi
 
 echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.Tar.Gz"
