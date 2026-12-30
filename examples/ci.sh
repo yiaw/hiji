@@ -2,8 +2,9 @@
 # Official Hiji CI example: merge three repositories and prove the
 # result, in three checked stages plus fourth .tar.br,
 # fifth .tar.lzma, sixth .tar.7z, seventh .tar.zpaq,
-# eighth .tar.rz, ninth .tar.lzo, tenth .tar.lz, and
-# eleventh .tar.lrz archive stages; the .tar.br through
+# eighth .tar.rz, ninth .tar.lzo, tenth .tar.lz,
+# eleventh .tar.lrz archive stages, and a twelfth
+# archive-sha256 companion stage; the .tar.br through
 # .tar.lzo stages run when this machine can write those
 # formats, and the .tar.lz and .tar.lrz stages use a
 # labelled controlled stub when no real lzip or lrzip is
@@ -180,6 +181,19 @@
 #                .tar.lrz name. The recipient also
 #                needs lrzip tooling; no built-in tar
 #                opener, size, or speed is promised.
+#  12. archive-sha256  a tenth merge writing
+#                merged-sha.tar together with
+#                --archive-sha256, checked in the JSON
+#                (archive_sha256 names the companion
+#                path derived exactly from the archive
+#                path), and the companion itself is
+#                checked with the standard checksum
+#                tool from the archive folder:
+#                sha256sum -c merged-sha.tar.sha256
+#                (or shasum -a 256 -c where sha256sum
+#                is absent). Available since hiji
+#                0.74.0; older versions refuse the flag
+#                as unknown before writing anything.
 #
 # Three sources, not two: three is the smallest example that proves
 # histories accumulate and the merge commit gets one parent per
@@ -529,6 +543,28 @@ STUB
     || fail_setup "merged.tar.lrz stub entries do not sit under merged-lrz/"
   rm -f "$WORK/merged.tar.lrz"
   echo "ci example note: stub merged.tar.lrz removed; install lrzip or provide a git tar.lrz format for a real .tar.lrz archive"
+fi
+
+# Stage 12: --archive-sha256 companion (since 0.74.0).
+# The companion is one standard sha256sum line naming the
+# archive file only, so the standard checker runs from the
+# archive folder and proves the pair the recipient gets.
+run_stage archive-sha256 "$WORK/archive-sha256.json" \
+  '.ok == true and (.sources | length) == 3 and (.archive | endswith("merged-sha.tar")) and (.archive_sha256 | endswith("merged-sha.tar.sha256")) and (.failures | length) == 0' \
+  "$HIJI_BIN" --output "$WORK/merged-sha" "$REPO_A" "$REPO_B" "$REPO_C" \
+  --archive "$WORK/merged-sha.tar" --archive-sha256 --json
+[ -s "$WORK/merged-sha.tar" ] \
+  || fail_setup "merged-sha.tar archive was not written"
+[ -s "$WORK/merged-sha.tar.sha256" ] \
+  || fail_setup "merged-sha.tar.sha256 companion was not written"
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "$WORK" && sha256sum -c merged-sha.tar.sha256 >/dev/null) \
+    || fail_setup "sha256sum -c rejected merged-sha.tar.sha256"
+elif command -v shasum >/dev/null 2>&1; then
+  (cd "$WORK" && shasum -a 256 -c merged-sha.tar.sha256 >/dev/null) \
+    || fail_setup "shasum -a 256 -c rejected merged-sha.tar.sha256"
+else
+  fail_setup "no sha256sum or shasum tool to check the archive-sha256 companion"
 fi
 
 echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.Tar.Gz"

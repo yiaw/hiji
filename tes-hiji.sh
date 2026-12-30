@@ -384,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4537,7 +4537,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4785,7 +4785,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4970,7 +4970,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5208,7 +5208,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5421,7 +5421,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5525,7 +5525,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5604,7 +5604,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5690,7 +5690,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5757,7 +5757,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5892,7 +5892,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 
 
 
@@ -6002,7 +6002,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6192,7 +6192,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6357,7 +6357,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 cd "$TMP"
 
 
@@ -7688,7 +7688,7 @@ CONTOH77="$AKAR/examples/ci.sh"
 [ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
 grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
   || gagal "README tidak menautkan examples/ci.sh"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 buat_repo ci77-a "isi CI A"
 buat_repo ci77-b "isi CI B"
 buat_repo ci77-c "isi CI C"
@@ -7917,7 +7917,7 @@ grep -qF "hiji --completion zsh > _hiji" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion zsh"
 grep -qF "hiji --completion fish >" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion fish"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 cd "$TMP"
 
 # halaman manual --man (0.56.0, tim Zeus+Aegir+Ra,
@@ -7949,7 +7949,7 @@ cmp -s "$TMP/man79.txt" "$TMP/man79-nogit.txt" \
 # struktur roff: .TH versi crate + tanggal tetap,
 # section wajib, murni ASCII tanpa ANSI/NUL,
 # newline akhir, tidak ada baris makro asing
-head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.73.0" "User Commands"' \
+head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.74.0" "User Commands"' \
   || gagal "--man baris .TH salah: $(head -1 "$TMP/man79.txt")"
 for bagian79 in ".SH NAME" ".SH SYNOPSIS" ".SH DESCRIPTION" ".SH OPTIONS" \
     ".SH EXAMPLES" ".EX" ".EE" '.SH "EXIT STATUS"' '.SH "SEE ALSO"'; do
@@ -8055,7 +8055,7 @@ grep -qF "hiji --man > hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh hiji --man > hiji.1"
 grep -qF "hiji --man > ~/.local/share/man/man1/hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang man page"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 cd "$TMP"
 
 
@@ -8126,7 +8126,7 @@ grep -q 'invalid_message_template' "$TMP/out80j.json" \
   || gagal "template stdin tidak berkode invalid_message_template"
 grep -qF -- "--message-file - --json" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pipe stdin"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 cd "$TMP"
 
 
@@ -8372,7 +8372,7 @@ grep -qF -- '\-\-archive\-prefix' "$TMP/man81.txt" \
   || gagal "man tidak memuat --archive-prefix"
 grep -qF "hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 cd "$TMP"
 
 
@@ -8633,7 +8633,7 @@ grep -qF "not proof of source origin or authenticity" "$AKAR/README.md" \
   || gagal "README tidak menyebut arsip bukan bukti asal"
 grep -qF "gzip bytes are not promised identical" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte gzip tidak dijanjikan identik"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 cd "$TMP"
 
 
@@ -8930,7 +8930,7 @@ grep -qF "zip bytes are likewise not" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte zip tidak dijanjikan identik"
 grep -qF 'merged.Tar.Gz' "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut merged.Tar.Gz"
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 cd "$TMP"
 
 # 84. --archive <berkas.tgz>: alias pendek tar+gzip
@@ -16494,8 +16494,181 @@ grep -qF ".tbz, in" "$AKAR/examples/ci.sh" \
 grep -qF "archive-lrz" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak punya tahap archive-lrz .tar.lrz"
 
-[ "$("$BIN" --version)" = "hiji 0.73.0" ] || gagal "version bukan hiji 0.73.0"
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
 cd "$TMP"
 
+
+# 106. --archive-sha256 pendamping sha256sum
+# (0.74.0, run 30 Des 17.01, tim Zeus+Aegir+Ra):
+# flag tanpa nilai cuma sah bareng --archive,
+# sekali saja, bukan --verify; pendamping
+# <arsip>.sha256 satu baris format sha256sum
+# standar "<hex>  <nama berkas saja>" yang lolos
+# sha256sum -c dari folder arsip dan gagal sesudah
+# arsip diubah; tujuan pendamping yang sudah ada
+# (berkas/symlink putus/folder) dan tabrakan
+# bundle ditolak invalid_archive_sha256 sebelum
+# menulis; dry-run cuma rencana; JSON
+# archive_sha256 path turunan persis atau null
+# (verify selalu null).
+mkdir -p "$TMP/sha106"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil106" \
+  --archive "$TMP/sha106/hasil106.tar" --archive-sha256 --json \
+  > "$TMP/out106.json" || gagal "gabung --archive-sha256 gagal"
+[ -s "$TMP/sha106/hasil106.tar" ] || gagal "arsip 106 tidak tertulis"
+[ -s "$TMP/sha106/hasil106.tar.sha256" ] \
+  || gagal "pendamping 106 tidak tertulis"
+python3 - "$TMP/out106.json" "$TMP/sha106/hasil106.tar" <<'PYEOF' || gagal "json 106 archive_sha256 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True, d
+assert d["archive"] == sys.argv[2], d
+assert d["archive_sha256"] == sys.argv[2] + ".sha256", d
+assert d["failures"] == [], d
+PYEOF
+# satu baris persis: hex 64, dua spasi, nama saja
+python3 - "$TMP/sha106/hasil106.tar.sha256" <<'PYEOF' || gagal "format baris pendamping 106 salah"
+import re, sys
+isi = open(sys.argv[1], "rb").read().decode()
+assert re.fullmatch(r"[0-9a-f]{64}  hasil106\.tar\n", isi), repr(isi)
+PYEOF
+( cd "$TMP/sha106" && sha256sum -c hasil106.tar.sha256 > /dev/null ) \
+  || gagal "sha256sum -c pendamping 106 gagal"
+# arsip diubah: pemeriksa standar harus gagal
+cp "$TMP/sha106/hasil106.tar" "$TMP/sha106/salinan106.tar"
+cp "$TMP/sha106/hasil106.tar.sha256" "$TMP/sha106/salinan106.tar.sha256"
+sed -i 's/hasil106\.tar/salinan106.tar/' "$TMP/sha106/salinan106.tar.sha256"
+printf 'x' >> "$TMP/sha106/salinan106.tar"
+( cd "$TMP/sha106" && sha256sum -c salinan106.tar.sha256 > /dev/null 2>&1 ) \
+  && gagal "sha256sum -c harus gagal sesudah arsip diubah"
+# ringkasan teks menyebut pendamping
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil106-teks" \
+  --archive "$TMP/sha106/teks106.tar" --archive-sha256 \
+  > "$TMP/out106-teks.txt" || gagal "gabung teks 106 gagal"
+grep -qF "pendamping sha256: $TMP/sha106/teks106.tar.sha256" \
+  "$TMP/out106-teks.txt" || gagal "ringkasan teks 106 tidak menyebut pendamping"
+# tanpa flag: JSON archive_sha256 null, tidak ada pendamping
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil106-tanpa" \
+  --archive "$TMP/sha106/tanpa106.tar" --json \
+  > "$TMP/out106-tanpa.json" || gagal "gabung tanpa flag 106 gagal"
+grep -q '"archive_sha256":null' "$TMP/out106-tanpa.json" \
+  || gagal "json tanpa flag 106 archive_sha256 harus null"
+[ ! -e "$TMP/sha106/tanpa106.tar.sha256" ] \
+  || gagal "pendamping 106 tercipta tanpa flag"
+# dry-run: rencana tampil, JSON path turunan, tidak ada berkas
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil106-dry" \
+  --archive "$TMP/sha106/dry106.tar" --archive-sha256 --dry-run --json \
+  > "$TMP/out106-dry.json" || gagal "dry-run 106 gagal"
+python3 - "$TMP/out106-dry.json" "$TMP/sha106/dry106.tar" <<'PYEOF' || gagal "json dry-run 106 salah"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["dry_run"] is True, d
+assert d["archive"] == sys.argv[2], d
+assert d["archive_sha256"] == sys.argv[2] + ".sha256", d
+PYEOF
+[ ! -e "$TMP/hasil106-dry" ] && [ ! -e "$TMP/sha106/dry106.tar" ] \
+  && [ ! -e "$TMP/sha106/dry106.tar.sha256" ] \
+  || gagal "dry-run 106 menulis berkas"
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil106-dryteks" \
+  --archive "$TMP/sha106/dryteks106.tar" --archive-sha256 --dry-run \
+  > "$TMP/out106-dryteks.txt" || gagal "dry-run teks 106 gagal"
+grep -qF "pendamping sha256: $TMP/sha106/dryteks106.tar.sha256" \
+  "$TMP/out106-dryteks.txt" || gagal "dry-run teks 106 tidak menampilkan rencana pendamping"
+[ ! -e "$TMP/sha106/dryteks106.tar.sha256" ] \
+  || gagal "dry-run teks 106 menulis pendamping"
+# verify hasil berpendamping tanpa flag lolos, JSON null
+"$BIN" --verify "$TMP/hasil106" "$TMP/repo-a" "$TMP/repo-b" --json \
+  > "$TMP/out106-verify.json" || gagal "verify 106 gagal"
+grep -q '"archive":null' "$TMP/out106-verify.json" \
+  || gagal "verify json 106 archive harus null"
+grep -q '"archive_sha256":null' "$TMP/out106-verify.json" \
+  || gagal "verify json 106 archive_sha256 harus null"
+# penolakan berkode invalid_archive_sha256 sebelum menulis:
+# tanpa --archive, berulang, bernilai, bareng --verify
+for kasus106 in tanpa berulang bernilai verify; do
+  case "$kasus106" in
+    tanpa) set -- "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil106-kasus-$kasus106" --archive-sha256 ;;
+    berulang) set -- "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil106-kasus-$kasus106" \
+      --archive "$TMP/sha106/$kasus106.tar" --archive-sha256 --archive-sha256 ;;
+    bernilai) set -- "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil106-kasus-$kasus106" \
+      --archive "$TMP/sha106/$kasus106.tar" --archive-sha256=x ;;
+    verify) set -- --verify "$TMP/hasil106" "$TMP/repo-a" "$TMP/repo-b" \
+      --archive "$TMP/sha106/$kasus106.tar" --archive-sha256 ;;
+  esac
+  "$BIN" "$@" --json > "$TMP/out106-$kasus106.json" 2>/dev/null \
+    && gagal "kasus $kasus106 106 harusnya ditolak"
+  grep -q '"code":"invalid_archive_sha256"' "$TMP/out106-$kasus106.json" \
+    || gagal "kasus $kasus106 106 kodenya bukan invalid_archive_sha256"
+  [ ! -e "$TMP/hasil106-kasus-$kasus106" ] \
+    || gagal "kasus $kasus106 106 meninggalkan output"
+  [ ! -e "$TMP/sha106/$kasus106.tar" ] \
+    || gagal "kasus $kasus106 106 meninggalkan arsip"
+  [ ! -e "$TMP/sha106/$kasus106.tar.sha256" ] \
+    || gagal "kasus $kasus106 106 meninggalkan pendamping"
+done
+# tujuan pendamping sudah ada: berkas, symlink putus,
+# folder — ditolak sebelum menulis, isi lama utuh
+echo "pendamping lama" > "$TMP/sha106/ada106.tar.sha256"
+ln -s "$TMP/sha106/tidak-ada106" "$TMP/sha106/putus106.tar.sha256"
+mkdir -p "$TMP/sha106/folder106.tar.sha256"
+for nama106 in ada106 putus106 folder106; do
+  "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil106-$nama106" \
+    --archive "$TMP/sha106/$nama106.tar" --archive-sha256 --json \
+    > "$TMP/out106-$nama106.json" 2>/dev/null \
+    && gagal "pendamping $nama106 yang sudah ada harusnya ditolak"
+  grep -q '"code":"invalid_archive_sha256"' "$TMP/out106-$nama106.json" \
+    || gagal "pendamping $nama106 kodenya bukan invalid_archive_sha256"
+  [ ! -e "$TMP/hasil106-$nama106" ] \
+    || gagal "pendamping $nama106 meninggalkan output"
+  [ ! -e "$TMP/sha106/$nama106.tar" ] \
+    || gagal "pendamping $nama106 meninggalkan arsip"
+done
+[ "$(cat "$TMP/sha106/ada106.tar.sha256")" = "pendamping lama" ] \
+  || gagal "pendamping lama 106 berubah"
+[ -L "$TMP/sha106/putus106.tar.sha256" ] \
+  || gagal "symlink putus pendamping 106 berubah"
+[ -d "$TMP/sha106/folder106.tar.sha256" ] \
+  || gagal "folder pendamping 106 berubah"
+# tabrakan dengan tujuan bundle ditolak sebelum menulis
+"$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil106-bundle" \
+  --archive "$TMP/sha106/bundle106.tar" --archive-sha256 \
+  --bundle "$TMP/sha106/bundle106.tar.sha256" --json \
+  > "$TMP/out106-bundle.json" 2>/dev/null \
+  && gagal "pendamping tabrakan bundle 106 harusnya ditolak"
+grep -q '"code":"invalid_archive_sha256"' "$TMP/out106-bundle.json" \
+  || gagal "tabrakan bundle 106 kodenya bukan invalid_archive_sha256"
+[ ! -e "$TMP/hasil106-bundle" ] && [ ! -e "$TMP/sha106/bundle106.tar" ] \
+  && [ ! -e "$TMP/sha106/bundle106.tar.sha256" ] \
+  || gagal "tabrakan bundle 106 meninggalkan berkas"
+# permukaan: help, usage, completion, man, README, CI
+"$BIN" --help > "$TMP/help106.txt" || gagal "help 106 gagal"
+grep -qF -- '--archive-sha256' "$TMP/help106.txt" \
+  || gagal "help tidak menyebut --archive-sha256"
+grep -qF 'Available since 0.74.0, and older versions refuse this flag as unknown' \
+  "$TMP/help106.txt" || gagal "help tidak menyebut sejak 0.74.0"
+grep -qF '[--archive-sha256]' "$TMP/help106.txt" \
+  || gagal "usage tidak menyebut [--archive-sha256]"
+for shell106 in bash zsh fish; do
+  "$BIN" --completion "$shell106" > "$TMP/completion106.txt" \
+    || gagal "completion $shell106 106 gagal"
+  grep -qF -- '--archive-sha256' "$TMP/completion106.txt" \
+    || gagal "completion $shell106 tidak menyebut --archive-sha256"
+done
+"$BIN" --man > "$TMP/man106.txt" || gagal "man 106 gagal"
+grep -qF -- 'archive\-sha256' "$TMP/man106.txt" \
+  || gagal "man tidak menyebut --archive-sha256"
+grep -q 'merged\.tar \\-\\-archive\\-sha256$' "$TMP/man106.txt" \
+  || gagal "man tidak memuat contoh --archive-sha256"
+grep -qF "hiji repo-a repo-b merged --archive merged.tar --archive-sha256 --json" \
+  "$AKAR/README.md" || gagal "README tidak memuat contoh --archive-sha256"
+grep -qF "sha256sum -c merged.tar.sha256" "$AKAR/README.md" \
+  || gagal "README tidak memuat sha256sum -c pendamping"
+grep -qF "archive-sha256" "$AKAR/examples/ci.sh" \
+  || gagal "contoh CI tidak punya tahap archive-sha256"
+grep -qF "sha256sum -c merged-sha.tar.sha256" "$AKAR/examples/ci.sh" \
+  || gagal "contoh CI tidak menjalankan sha256sum -c pendamping"
+
+[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+cd "$TMP"
 
 echo "SEMUA TES LULUS"

@@ -861,6 +861,28 @@ struct Args {
     archive_prefix: Option<String>,
     archive_prefix_dobel: bool,
     archive_prefix_hilang: bool,
+    /// Pendamping pemeriksa arsip
+    /// (--archive-sha256, sejak 0.74.0): tanpa
+    /// nilai, cuma sah bareng --archive, sekali
+    /// saja, bukan --verify. Sesudah arsip jadi,
+    /// tulis <path arsip>.sha256 satu baris
+    /// format sha256sum standar
+    /// "<hex>  <nama berkas arsip saja>" supaya
+    /// sha256sum -c jalan dari folder arsip.
+    /// Tujuan pendamping yang sudah ada
+    /// (berkas/symlink termasuk putus/folder)
+    /// dan tabrakan bundle/output/git-dir
+    /// terpisah/template/sumber lokal ditolak
+    /// invalid_archive_sha256 sebelum menulis.
+    /// Dry-run cuma menampilkan rencana. JSON
+    /// archive_sha256 path turunan persis atau
+    /// null (verify selalu null). Gagal tengah
+    /// menulis pendamping: pendamping sebagian,
+    /// arsip run ini, dan output dibersihkan
+    /// berkode archive_failed.
+    archive_sha256: bool,
+    archive_sha256_dobel: bool,
+    archive_sha256_nilai: bool,
     /// Ringkasan isi pohon gabungan (--stat,
     /// run 29 Des 18.01, tim Zeus+Aegir+Ra):
     /// sekali saja tanpa nilai. Angka dihitung
@@ -999,6 +1021,7 @@ const FLAG_RESIMI: &[FlagResmi] = &[
     fr("--bundle", None, Wajib, false, "file", "", true, "Also write a git bundle of the merged repository"),
     fr("--archive", None, Wajib, false, "file", "", true, "Also write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .tar.lrz, .txz, .tbz2, .tzst, .tlz, or .tbz archive of the merged tree without .git; archive endings are case-insensitive, so .ZIP, .Tar.Gz, .TGZ, .TXZ, .TBZ2, .TZST, .TLZ, and .TBZ are equivalent to their lower-case forms"),
     fr("--archive-prefix", None, Wajib, false, "prefix", "", false, "Folder prefix inside the archive, empty for none"),
+    fr("--archive-sha256", None, Tanpa, false, "", "", false, "Also write a <archive>.sha256 companion file next to the --archive file, one standard sha256sum line naming the archive file only, so sha256sum -c works from the archive folder; only together with --archive, once only, without a value, and not with verify mode, refused with invalid_archive_sha256 otherwise; the companion destination must not exist yet and must not collide with the bundle, output, separate git directory, template, or a local source; a dry run only shows the planned companion path; available since 0.74.0, and older versions refuse this flag as unknown"),
     fr("--stat", None, Tanpa, false, "", "", false, "Print a summary of the merged tree against the empty tree (basis empty_tree), after a merge or while verifying in one run; if counting fails the command exits 1 with stat_failed (stat_failed_after_merge after a merge) while the merged result and the verify verdict are kept; repeated or valued use is refused with invalid_stat"),
     fr("--quiet", Some("-q"), Tanpa, false, "", "", false, "Suppress the human success summary; failures, including a failed --stat count, still go to stderr"),
     fr("--verbose", Some("-v"), Tanpa, false, "", "", false, "Print extra diagnostics to stderr only"),
@@ -1425,6 +1448,7 @@ const CONTOH_MAN: &[&str] = &[
     "hiji repo-a repo-b merged --archive merged.tzst",
     "hiji repo-a repo-b merged --archive merged.tlz",
     "hiji repo-a repo-b merged --archive merged.tbz",
+    "hiji repo-a repo-b merged --archive merged.tar --archive-sha256",
     "hiji repo-a repo-b merged --archive merged.Tar.Gz --json",
     "hiji repo-a repo-b merged --stat --json",
     "hiji --verify merged repo-a repo-b",
@@ -1563,7 +1587,7 @@ fn man_dari_argumen() -> Option<ExitCode> {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--archive-sha256] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--archive-sha256] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
        hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--stat] [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --verify --bundle <file> [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --completion <bash|zsh|fish>\n       hiji --man\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - reads the message from stdin once, also under --dry-run; stdin is consumed)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -1594,8 +1618,9 @@ fn usage() -> &'static str {
   --reflog-message <text>  Reflog message for the merge commit entry on the output branch and HEAD in the merged repository, the manual-git equivalent of setting GIT_REFLOG_ACTION for the merge; also --reflog-message=<text>, once only. One line, at most 1024 characters after trimming, must not be empty or whitespace only, and no control characters (including newline, carriage return, and tab); leading and trailing whitespace is trimmed and the trimmed text is what is stored and shown. Text starting with a dash uses the --reflog-message=<text> form. Read it back with git reflog show --format=%gs in the merged repository. The explicit flag wins over a GIT_REFLOG_ACTION already set in the environment, and only the merge commit reflog entry gets this message: tag and notes reflogs do not. With --bare the branch and HEAD reflog entries are still created with this message (without the flag a bare result keeps git's default of no reflogs), with --separate-git-dir the reflog lives in the separate git directory, and --tag and --note still work. --dry-run shows the planned message and writes nothing. Without the flag behaviour is exactly as before, except merge and dry-run JSON gain a reflog_message:null field. Repeating it, an empty or over-long or control-character text, a dash-leading text in the separate-word form, and combining it with --verify are refused with invalid_reflog_message before anything is written: hiji --reflog-message \"merge for release\", hiji --reflog-message=-penting, hiji --dry-run --reflog-message \"merge for release\" are all fine. --verify does not check the reflog (not with --verify)\n
   --depth <n>            Limit how much history is fetched from remote sources, like git clone --depth: also --depth=<n>, once only, a positive whole number from 1 to 2147483647, so --depth 50 fetches the newest 50 levels of history from each remote source head. Only remote sources are limited: a local source is fetched in full, is not cut, and is not turned shallow, and hiji warns on stderr that --depth does not apply to it. The result of a depth-limited remote fetch is shallow and is NOT a complete history: older commits that were not fetched are simply not in the merged repository, and no size or percentage saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Depth: <n> trailer, and --verify then reports the result honestly as shallow (dangkal) instead of claiming complete history; a shallow output without that trailer still fails verification as before. If a remote or protocol cannot serve a shallow fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a depth:null field; with it, merge and dry-run JSON carry the positive integer. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with --verify or --unshallow are refused with invalid_depth before anything is written: hiji --depth 50, hiji --depth=50, and hiji --dry-run --depth 50 are all fine. Hiji has no --unshallow flag: deepen a shallow source in the source repository first (git fetch --unshallow there), then merge without --depth for full history. Verify a depth result without this flag, as usual (not with --verify)\n
   --filter <spec>        Fetch remote sources as a partial clone, like git clone --filter: also --filter=<spec>, once only. Supported specs are exactly blob:none (no blobs up front), tree:0 (no trees or blobs up front), and blob:limit=<size> (skip blobs larger than <size>, a positive whole number with an optional k, m, or g suffix, for example blob:limit=1m); anything else is refused with invalid_filter before anything is written, and the spec is never passed to git unchecked. The same spec applies to every remote source; a local source is fetched in full and hiji warns on stderr that --filter does not apply to it. A filtered result is partial and is NOT complete: objects that were filtered out are missing until something needs them, and then git fetches them lazily from the promisor remote hiji records for each filtered source, so checkout and history browsing can need network access to that source and can fail offline. No size or time saving is promised. When the filter was actually applied to a remote fetch, the merge commit records a Hiji-Filter: <spec> trailer and --verify reports the result honestly as partial instead of claiming completeness. If a remote or protocol cannot serve a filtered fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a filter:null field; with it, merge and dry-run JSON carry the spec string. A missing, empty, unknown, or repeated value, and combining it with --verify, are refused with invalid_filter before anything is written: hiji --filter=blob:none, hiji --filter blob:none, and hiji --dry-run --filter=blob:none are all fine. Verify a filtered result without this flag, as usual (not with --verify)\n  --jobs <n>             Fetch or copy the sources in parallel, at most <n> at a time; also --jobs=<n>, once only, a whole number from 1 to 16, so --jobs 4 fetches up to four sources at once. The default is 1, which fetches one source at a time exactly as before. The merged result is identical whatever <n> is: merge-commit parents, Hiji-Source trailers, folders, and message order all follow the order the sources were given, never the order they finished in. Each source is fetched into its own temporary staging repository inside the output git directory and then imported into the output in input order, and the staging copies are removed before the merge finishes, so a parallel merge needs temporary disk space for those copies on top of the result itself. Parallel fetching mainly helps when several remote sources are slow to reach; local sources may not get any faster, and no time saving is promised. If one source fails, the error names that source, the half-made output is cleaned up, and the exit code is non-zero, with no fake success. --dry-run only records the planned number and fetches nothing. In --json output the dry-run plan and the merge result always carry a jobs integer (1 without the flag), and stdout stays one pure JSON object; --verbose diagnostics stay on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with --verify are refused with invalid_jobs before anything is written: hiji --jobs 4, hiji --jobs=4, and hiji --dry-run --jobs 4 are all fine. Relative source and output paths are resolved from the folder hiji is started in, whatever the --jobs value, and so are relative --message-file, --message-template, --template, --bundle, --archive, and --separate-git-dir paths: they are resolved once from that starting folder, never from a source repository or the output folder. Every one of those paths is shown in summaries and JSON exactly as given, not rewritten to an absolute path. A symlink given to --message-file or --message-template is followed and the file is read once before anything is written; --template and the --bundle and --archive destinations keep refusing symlinks. Verify a parallel merge result without this flag, as usual (not with --verify)\n  --timeout <seconds>    Limit how long fetching each remote source may take: also --timeout=<seconds>, once only, a whole number of seconds from 1 to 86400, so --timeout 30 gives each remote source at most 30 seconds, counted from when that source's fetch starts, not a total across sources, so it stays deterministic with --jobs. A fetch that runs past the limit is aborted, the error names the source and the limit, the half-made output is cleaned up, and hiji never silently retries without the limit. Local sources are not limited and hiji warns on stderr that --timeout does not apply to them. The timeout only aborts a fetch that takes too long; it does not make fetching faster and no time saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Timeout: <seconds> trailer. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a timeout:null field; with it, merge and dry-run JSON carry the integer. A missing, non-numeric, zero, negative, fractional, or over-86400 value, repeating the flag, and combining it with --verify are refused with invalid_timeout before anything is written: hiji --timeout 30, hiji --timeout=30, and hiji --dry-run --timeout 30 are all fine. Verify a timeout result without this flag, as usual (not with --verify)\n  --retry <n>            Retry fetching a remote source that fails temporarily: also --retry=<n>, once only, a whole number from 0 to 5, meaning n extra attempts after the first, so --retry 2 tries at most three times in total and --retry 0 is one attempt exactly as without the flag. Only temporary remote failures are retried (connection dropped, temporary DNS failure, fetch timeout, server error), with a rising wait of 1, 3, 7, 15, then 31 seconds between attempts, logged one line per retry on stderr so stdout JSON stays pure; --timeout still limits each attempt on its own. Failures that cannot succeed on a retry (authentication refused, repository or branch not found, shallow source) are never retried, and local sources are never retried either: hiji warns on stderr that --retry does not apply to them. Retrying does not make fetching faster and no time saving is promised; if every attempt fails, hiji fails naming the source and the number of attempts, the half-made output is cleaned up, and there is no fake success. The merged result is identical to a merge that succeeded first time: same parents, trailers, folders, and source order. When the flag was applied to a remote source, the merge commit records a Hiji-Retry: <n> trailer (including an explicit 0). Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a retry:null field; with it, merge and dry-run JSON carry the integer and verify JSON reads it back from the trailer. A missing, non-numeric, negative, fractional, over-5, or repeated value, and combining it with --verify, are refused with invalid_retry before anything is written: hiji --retry 2, hiji --retry=2, and hiji --dry-run --retry 2 are all fine. Verify a retry result without this flag, as usual (not with --verify)\n  -4, --ipv4 / -6, --ipv6  Fetch remote sources over IPv4 only (-4, --ipv4) or IPv6 only (-6, --ipv6), like git fetch -4/-6: exactly one of the four forms, once only, without a value, so hiji --ipv4 <remote-a> <remote-b> <output> and hiji -6 --json <remote-a> <remote-b> <output> are fine, while repeating it (including the alias, such as -4 --ipv4), combining both families, a value form such as --ipv4=true or -4=1, a combined short form such as -46, and combining it with --verify are refused with invalid_ip_version before anything is written. The limit applies to every fetch of a remote source and to resolving a remote source's branch and head before fetching: git ls-remote does not accept -4/-6, so hiji resolves those with a restricted fetch probe into a temporary repository instead of an unrestricted ls-remote, and --timeout, --retry, and --jobs keep applying to each attempt and source as usual. Local sources are not affected and are fetched as usual; when every source is local hiji warns once on stderr that the limit does not apply and carries on, and no Hiji-IP-Version trailer is recorded. When at least one remote source was actually fetched under the limit, the merge commit records a Hiji-IP-Version: 4 or Hiji-IP-Version: 6 trailer. Be honest about the limit: it only restricts how hiji itself fetches remote sources; it does not filter repository contents, history, or addresses written inside a repository, and a proxy, an external transport, a redirect, an SSH or credential helper, or lazy promisor fetching after a --filter merge can still resolve or connect outside this limit. If a remote has no address in the chosen family the fetch fails and hiji never silently falls back to the other family. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an ip_version:null field; with it, merge and dry-run JSON carry the integer 4 or 6, and verify JSON always reports ip_version:null because verify does not fetch under this flag. Verify an --ipv4/--ipv6 result without this flag, as usual (not with --verify)\n  --bundle <file>        Also write a git bundle of the merged repository to <file> after the merge commit is created, so the result can be moved or cloned without a server: also --bundle=<file>, once only. The bundle contains HEAD, the output branch, and the --tag tag when one is made, with the full history behind them, so git clone <file> gives a repository whose history reaches every source head. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside a local source, or inside the --template folder; anything else is refused with invalid_bundle before anything is written. The bundle path is not recorded in the merge commit message or trailers, so a local path never leaks into the history. Warning: a bundle is a copy of the repository history and is not encrypted; anyone who gets the file gets that history, so treat it like the repository itself. Without the flag behaviour is exactly as before, except merge, dry-run, and folder-verify JSON gain a bundle:null field; with it, merge and dry-run JSON carry the path exactly as given, bundle-verify JSON carries it too with output null, and --dry-run never creates the file. If writing the bundle fails, the partial bundle file is removed and the half-made output is cleaned up like other late failures, so the merge can simply be repeated. Repeating the flag and a missing value are refused with invalid_bundle before anything is written. With --verify and no positional arguments or --output, --bundle instead checks an existing bundle file directly, without a manual clone: hiji --verify --bundle <file> imports the bundle into a temporary bare repository (no checkout, no network, no hooks; the temporary repository is removed afterwards), proves the merge commit in the result ref history (HEAD when present, otherwise the single branch, otherwise the single tag), that its parents match the Hiji-Source trailers per source in order, that every source history is reachable, whether each source folder matches or changed, and that git fsck --full passes. The bundle file is only read and never changed, a symlink to it is followed like other explicit input files, and a relative path is resolved once from the starting folder while summaries and JSON show it exactly as given. Verify JSON keeps the usual verify shape with bundle set to that path and output null; each source entry carries folder, branch, and commit from the trailer with repo and moved null, because the bundle does not record where the sources live now. A missing file fails with bundle_not_found, a file that is not a git bundle (including a folder) with bundle_invalid, a damaged or truncated bundle with bundle_corrupt, a bundle that needs prerequisite commits outside the file with bundle_prerequisite_missing, and a sound bundle without Hiji-Source trailers (for example one made before trailers existed) with trailer_missing; none of them passes partially, and the exit code is the same non-zero as a failed folder verify. Positional arguments, --output, --dry-run, and --nama/--branch with this form are refused with invalid_bundle, and merge-only flags keep their usual verify refusals. Passing proves the bundle contents are consistent; it does not prove who made it, because trailers are claims inside the commit, and it does not cover submodule contents, the Git LFS objects behind any pointer files, or symlink targets: Git LFS pointer files, submodule entries (gitlinks), and symlinks (mode 120000) in the bundle tree are detected and reported exactly like folder verify (text warning with aggregate symlink counts per target kind, JSON lfs_pointers, submodules, and symlinks objects with path, target_kind, and target_sha256, raw targets never shown), but the objects and contents they reference are not downloaded or checked for existence or integrity and symlink targets are not followed, so a passing bundle is not proof its LFS objects, submodule contents, or symlink targets are available (see the README Limitations). The same 100-entry display limit, <name>_total/<name>_truncated JSON fields, and text summary lines apply here as in folder verify, with strict failures still from the full scan\n
-  --archive <file>       Also write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .tar.lrz, .txz, .tbz2, .tzst, .tlz, or .tbz archive of the merged tree to <file> after the merge commit is created, for sharing the final files without the .git folder: also --archive=<file>, once only. The ending picks the format and there is no format flag: a name ending in .tar writes a plain tar, a name ending in .tar.gz writes the same tar gzip-compressed (usually smaller to share, with no size or ratio promised, and the gzip bytes are not promised identical between runs or git versions even for the same tree), a name ending in .tgz writes that same gzip-compressed tar under the shorter .tgz alias (not a different format; the .tgz bytes are likewise not promised identical between runs or git versions even for the same tree), a name ending in .zip writes a zip archive of the same tree (the zip bytes are likewise not promised identical between runs, git versions, or time zones even for the same tree; only the entry paths, contents, and prefix are the same), a name ending in .tar.xz writes the same tar XZ-compressed, a name ending in .txz writes that same XZ-compressed tar under the shorter .txz alias (not a different format; available since 0.68.0, and older versions refuse the ending), a name ending in .tar.zst writes the same tar Zstandard-compressed, a name ending in .tzst writes that same Zstandard-compressed tar under the shorter .tzst alias (not a different format; available since 0.70.0, and older versions refuse the ending), a name ending in .tar.bz2 writes the same tar bzip2-compressed, a name ending in .tbz2 writes that same bzip2-compressed tar under the shorter .tbz2 alias (not a different format; available since 0.69.0, and older versions refuse the ending), a name ending in .tbz writes that same bzip2-compressed tar under the older shorter .tbz alias (not a different format; available since 0.72.0, and older versions refuse the ending; some recipient tools do not recognise the .tbz ending automatically even though the contents are the same tar+bzip2, so open it by forcing bzip2, for example with tar -tjf, or choose .tar.bz2 for the most explicit name), a name ending in .tar.lz4 writes the same tar LZ4-compressed, and a name ending in .tar.br writes the same tar Brotli-compressed, a name ending in .tar.lzma writes the same tar compressed in the legacy LZMA-Alone format (not the modern .xz container renamed), a name ending in .tlz writes that same LZMA-Alone-compressed tar under the shorter .tlz alias (not a different format; available since 0.71.0, and older versions refuse the ending), a name ending in .tar.7z writes the same tar inside a 7z archive as a single hiji.tar entry, a name ending in .tar.zpaq writes the same tar inside a ZPAQ archive, and a name ending in .tar.rz writes the same tar rzip-compressed, and a name ending in .tar.lzo writes the same tar LZO-compressed with lzop, and a name ending in .tar.lz writes the same tar lzip-compressed, and a name ending in .tar.lrz writes the same tar lrzip-compressed (available since 0.73.0, and older versions refuse the ending; for these twelve endings and the .txz, .tbz2, .tzst, .tlz, and .tbz aliases of four of them, the entry paths, contents, and prefix are the same as the other endings, while the compressed bytes, size, and speed are not promised identical or better between runs, machines, git versions, or compressor versions even for the same tree, and the recipient needs a tool that can open that format; choose .zip for the widest built-in opener support, .tar.zst or .tzst when the recipient has Zstandard tooling, .tar.xz when the recipient has XZ tooling, .tar.bz2, .tbz2, or .tbz when the recipient has bzip2 tooling, .tar.lz4 when the recipient has LZ4 tooling, .tar.br when the recipient has Brotli tooling, .tar.lzma or .tlz when the recipient has an LZMA-capable extractor, .tar.7z when the recipient has a 7z-compatible extractor, .tar.zpaq when the recipient has a ZPAQ-compatible extractor, .tar.rz when the recipient has rzip tooling, .tar.lzo when the recipient has lzop tooling, and .tar.lz when the recipient has lzip tooling, and .tar.lrz when the recipient has lrzip tooling; none of a .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .tar.lrz, .txz, .tbz2, .tzst, .tlz, or .tbz archive is promised to open with a built-in tar alone). For .tar.xz and its .txz alias, .tar.zst and its .tzst alias, .tar.bz2 and its .tbz2 and .tbz aliases, .tar.lz4, .tar.br, .tar.lzma and its .tlz alias, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, and .tar.lrz, hiji uses the tar.xz, tar.zst, tar.bz2, tar.lz4, tar.br, tar.lzma, tar.7z, tar.zpaq, tar.rz, tar.lzo, tar.lz, or tar.lrz archive format when the local git provides one (see git archive --list), and otherwise pipes the same tar through the xz, zstd, bzip2, lz4, brotli, or xz command when that tool is on PATH (zstd with ZSTD_CLEVEL and ZSTD_NBTHREADS cleared from its environment so nothing outside can change the level or thread count, bzip2 at the pinned level 6, brotli at the pinned quality 6, and for .tar.lzma xz at the pinned --format=lzma -6 --compress --stdout --threads=1 with XZ_DEFAULTS and XZ_OPT cleared from its environment so nothing outside can change the format or limits), or for .tar.7z through the first of 7zz, 7z, or 7za found on PATH, run without a shell at the pinned arguments a -t7z -sihiji.tar -so -mx=6 -mmt=1 -mtm=off -y -bso0 -bsp0 with the tar on stdin and the archive on stdout, so the destination name and prefix never become tool arguments, for .tar.zpaq through the zpaq command found on PATH, run without a shell at the pinned arguments add - - -method 3 -threads 1 with the tar on stdin and the archive on stdout, for .tar.rz through the rzip command found on PATH, run without a shell at the pinned arguments -6 - with the tar on stdin and the archive on stdout and RZIP cleared from its environment, or for .tar.lzo through the lzop command found on PATH, run without a shell at the pinned arguments -6 -c - with the tar on stdin and the archive on stdout and LZOP and LZOP_OPT cleared from its environment, or for .tar.lz through the lzip command found on PATH, run without a shell at the pinned arguments -c -q -6 with the tar on stdin and the archive on stdout and LZIP cleared from its environment, or for .tar.lrz through the lrzip command on PATH, run without a shell at the pinned arguments -Q -L 6 -p 1 - with the tar on stdin and the archive on stdout and LRZIP pinned to NOCONFIG in its environment so no lrzip.conf can change the level or behaviour, so the destination name and prefix never become tool arguments either. Archive endings are case-insensitive; .ZIP, .Tar.Gz, and .TGZ are equivalent to their lower-case forms, and so are .TAR, .TAR.GZ, .tar.XZ, .tar.ZST, .tar.BZ2, .tar.LZ4, .tar.BR, .tar.LZMA, .tar.7Z, .tar.ZPAQ, .tar.RZ, .tar.LZO, .tar.LZ, .tar.LRZ, .TXZ, .TBZ2, .TZST, .TLZ, and .TBZ for the other endings. The file name must end in .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .tar.lrz, .txz, .tbz2, .tzst, .tlz, or .tbz in any capitalisation, with a name before that ending, and the file is written and reported exactly as given, capitalisation included. Stacked endings such as .tar.tgz, .tgz.zip, .tar.gz.zip, .tar.gz.tgz, .tar.xz.zip, .tar.zst.zip, .tar.xz.tgz, .tar.zst.tgz, .tar.bz2.zip, .tar.bz2.tgz, .tar.lz4.zip, .tar.lz4.tgz, .tar.br.zip, .tar.br.tgz, .tar.lzma.zip, .tar.lzma.tgz, .tar.7z.zip, .tar.7z.tgz, .tar.tar.7z, .tar.zpaq.zip, .tar.zpaq.tgz, .tar.tar.zpaq, .tar.rz.zip, .tar.rz.tgz, .tar.tar.rz, .tar.lzo.zip, .tar.lzo.tgz, .tar.tar.lzo, .tar.lz.zip, .tar.lz.tgz, .tar.tar.lz, .tar.lrz.zip, .tar.lrz.tgz, .tar.tar.lrz, .tar.lrz.txz, .tar.lrz.tbz2, .tar.lrz.tzst, .tar.lrz.tlz, .tar.lrz.tbz, .tar.txz, .txz.zip, .txz.tgz, .txz.gz, .tar.tbz2, .tbz2.zip, .tbz2.tgz, .tbz2.txz, .tbz2.gz, .tar.tzst, .tzst.zip, .tzst.tgz, .tzst.txz, .tzst.tbz2, .tzst.gz, .tar.tlz, .tlz.zip, .tlz.tgz, .tlz.txz, .tlz.tbz2, .tlz.tzst, .tlz.gz, .tar.tbz, .tbz.zip, .tbz.tgz, .tbz.txz, .tbz.tbz2, .tbz.tzst, .tbz.tlz, and .tbz.gz (in any capitalisation), .zip.gz, .gz alone, .xz, .zst, .bz2, .lz4, .br, .lzma, .7z, .zpaq, .rz, .lzo, .lz, or .lrz alone, .zip.xz, .tar.xz.gz, .tar.bz2.gz, .tar.lz4.gz, .tar.br.gz, .tar.lzma.gz, .tar.7z.gz, .tar.zpaq.gz, .tar.rz.gz, .tar.lzo.gz, .tar.lz.gz, .tar.lrz.gz, any other ending, no ending, a trailing dot or space after the ending, and a file named exactly one of those endings or with only dots before it (such as .ZIP or ..zip) are all refused with invalid_archive before anything is written. If the git on this machine does not support the tar.gz, tgz, or zip archive format, or neither git nor an xz, zstd, bzip2, lz4, brotli, or xz command on PATH can write the requested tar.xz, tar.zst (a .tzst name is that same tar.zst format under its alias and needs Zstandard tooling when git provides no tar.zst format), tar.bz2 (a .tbz2 or .tbz name is that same tar.bz2 format under its alias and needs bzip2 tooling when git provides no tar.bz2 format), tar.lz4, tar.br, or tar.lzma (a .tlz name is that same tar.lzma format under its alias and needs LZMA tooling when git provides no tar.lzma format) format, neither git nor a 7zz, 7z, or 7za command on PATH can write the requested tar.7z format, or neither git nor a zpaq command on PATH can write the requested tar.zpaq format, neither git nor an rzip command on PATH can write the requested tar.rz format, or neither git nor an lzop command on PATH can write the requested tar.lzo format, or neither git nor a lzip command on PATH can write the requested tar.lz format, or neither git nor an lrzip command on PATH can write the requested tar.lrz format, the merge fails with archive_format_unsupported before the archive file is created and never silently falls back to another format under that name; use a .tar name there instead. An empty merged tree, or one where export-ignore removes every file, still produces a valid archive holding only the prefix folder entry in a .zip. The archive is made with git archive from the merge commit itself, so it holds a snapshot of that commit's file tree: no .git folder, no commit history, and no proof of where the sources came from. Unlike --bundle, which carries the Git objects and history for cloning or --verify, an archive only carries the final files. Entries sit under a folder prefix by default (the output folder name plus /, see --archive-prefix), so extracting it does not scatter files into the destination folder. The .gitattributes rules in the merged tree are honoured exactly as git archive honours them: a path marked export-ignore is left out of the archive even though it stays in the merged repository, and a file marked export-subst has its format placeholders (such as $Format:%H$) replaced with data from the merge commit, so the archive is not always byte-identical to the merged tree. Submodule contents do not travel: a submodule entry is only a gitlink pointing at a commit in another repository, and the archive holds no files under that path. A symlink is stored as a link with its target string and the target is never followed, so the file or folder it points at is not included; in a .zip opened on Windows a symlink is not guaranteed to be recreated as a symlink and may become a plain text file holding the target, so use a tar ending when symlinks must be preserved. A Git LFS pointer file is stored as the small pointer text itself, not the large file behind it. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside the separate git directory, inside a local source, or inside the --template folder, and it must not be the same file as the --bundle destination; anything else is refused with invalid_archive before anything is written. A relative path is resolved once from the folder hiji is started in, and summaries and JSON show it exactly as given. The archive path is not recorded in the merge commit message or trailers. Warning: an archive is a plain copy of the final files and is not encrypted; anyone who gets the file can read its contents, so treat it like the files themselves. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an archive:null field; with it, merge and dry-run JSON carry the path exactly as given as a plain string, and --dry-run shows the planned path and prefix and never creates the file. If writing the archive fails partway, the partial archive file is removed and the half-made output is cleaned up like other late failures (archive_failed), so the merge can simply be repeated. Repeating the flag, a missing value, and combining it with --verify are refused with invalid_archive before anything is written; verify a merged result without this flag, as usual (not with --verify)
+  --archive <file>       Also write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .tar.lrz, .txz, .tbz2, .tzst, .tlz, or .tbz archive of the merged tree to <file> after the merge commit is created, for sharing the final files without the .git folder: also --archive=<file>, once only. The ending picks the format and there is no format flag: a name ending in .tar writes a plain tar, a name ending in .tar.gz writes the same tar gzip-compressed (usually smaller to share, with no size or ratio promised, and the gzip bytes are not promised identical between runs or git versions even for the same tree), a name ending in .tgz writes that same gzip-compressed tar under the shorter .tgz alias (not a different format; the .tgz bytes are likewise not promised identical between runs or git versions even for the same tree), a name ending in .zip writes a zip archive of the same tree (the zip bytes are likewise not promised identical between runs, git versions, or time zones even for the same tree; only the entry paths, contents, and prefix are the same), a name ending in .tar.xz writes the same tar XZ-compressed, a name ending in .txz writes that same XZ-compressed tar under the shorter .txz alias (not a different format; available since 0.68.0, and older versions refuse the ending), a name ending in .tar.zst writes the same tar Zstandard-compressed, a name ending in .tzst writes that same Zstandard-compressed tar under the shorter .tzst alias (not a different format; available since 0.70.0, and older versions refuse the ending), a name ending in .tar.bz2 writes the same tar bzip2-compressed, a name ending in .tbz2 writes that same bzip2-compressed tar under the shorter .tbz2 alias (not a different format; available since 0.69.0, and older versions refuse the ending), a name ending in .tbz writes that same bzip2-compressed tar under the older shorter .tbz alias (not a different format; available since 0.72.0, and older versions refuse the ending; some recipient tools do not recognise the .tbz ending automatically even though the contents are the same tar+bzip2, so open it by forcing bzip2, for example with tar -tjf, or choose .tar.bz2 for the most explicit name), a name ending in .tar.lz4 writes the same tar LZ4-compressed, and a name ending in .tar.br writes the same tar Brotli-compressed, a name ending in .tar.lzma writes the same tar compressed in the legacy LZMA-Alone format (not the modern .xz container renamed), a name ending in .tlz writes that same LZMA-Alone-compressed tar under the shorter .tlz alias (not a different format; available since 0.71.0, and older versions refuse the ending), a name ending in .tar.7z writes the same tar inside a 7z archive as a single hiji.tar entry, a name ending in .tar.zpaq writes the same tar inside a ZPAQ archive, and a name ending in .tar.rz writes the same tar rzip-compressed, and a name ending in .tar.lzo writes the same tar LZO-compressed with lzop, and a name ending in .tar.lz writes the same tar lzip-compressed, and a name ending in .tar.lrz writes the same tar lrzip-compressed (available since 0.73.0, and older versions refuse the ending; for these twelve endings and the .txz, .tbz2, .tzst, .tlz, and .tbz aliases of four of them, the entry paths, contents, and prefix are the same as the other endings, while the compressed bytes, size, and speed are not promised identical or better between runs, machines, git versions, or compressor versions even for the same tree, and the recipient needs a tool that can open that format; choose .zip for the widest built-in opener support, .tar.zst or .tzst when the recipient has Zstandard tooling, .tar.xz when the recipient has XZ tooling, .tar.bz2, .tbz2, or .tbz when the recipient has bzip2 tooling, .tar.lz4 when the recipient has LZ4 tooling, .tar.br when the recipient has Brotli tooling, .tar.lzma or .tlz when the recipient has an LZMA-capable extractor, .tar.7z when the recipient has a 7z-compatible extractor, .tar.zpaq when the recipient has a ZPAQ-compatible extractor, .tar.rz when the recipient has rzip tooling, .tar.lzo when the recipient has lzop tooling, and .tar.lz when the recipient has lzip tooling, and .tar.lrz when the recipient has lrzip tooling; none of a .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .tar.lrz, .txz, .tbz2, .tzst, .tlz, or .tbz archive is promised to open with a built-in tar alone). For .tar.xz and its .txz alias, .tar.zst and its .tzst alias, .tar.bz2 and its .tbz2 and .tbz aliases, .tar.lz4, .tar.br, .tar.lzma and its .tlz alias, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, and .tar.lrz, hiji uses the tar.xz, tar.zst, tar.bz2, tar.lz4, tar.br, tar.lzma, tar.7z, tar.zpaq, tar.rz, tar.lzo, tar.lz, or tar.lrz archive format when the local git provides one (see git archive --list), and otherwise pipes the same tar through the xz, zstd, bzip2, lz4, brotli, or xz command when that tool is on PATH (zstd with ZSTD_CLEVEL and ZSTD_NBTHREADS cleared from its environment so nothing outside can change the level or thread count, bzip2 at the pinned level 6, brotli at the pinned quality 6, and for .tar.lzma xz at the pinned --format=lzma -6 --compress --stdout --threads=1 with XZ_DEFAULTS and XZ_OPT cleared from its environment so nothing outside can change the format or limits), or for .tar.7z through the first of 7zz, 7z, or 7za found on PATH, run without a shell at the pinned arguments a -t7z -sihiji.tar -so -mx=6 -mmt=1 -mtm=off -y -bso0 -bsp0 with the tar on stdin and the archive on stdout, so the destination name and prefix never become tool arguments, for .tar.zpaq through the zpaq command found on PATH, run without a shell at the pinned arguments add - - -method 3 -threads 1 with the tar on stdin and the archive on stdout, for .tar.rz through the rzip command found on PATH, run without a shell at the pinned arguments -6 - with the tar on stdin and the archive on stdout and RZIP cleared from its environment, or for .tar.lzo through the lzop command found on PATH, run without a shell at the pinned arguments -6 -c - with the tar on stdin and the archive on stdout and LZOP and LZOP_OPT cleared from its environment, or for .tar.lz through the lzip command found on PATH, run without a shell at the pinned arguments -c -q -6 with the tar on stdin and the archive on stdout and LZIP cleared from its environment, or for .tar.lrz through the lrzip command on PATH, run without a shell at the pinned arguments -Q -L 6 -p 1 - with the tar on stdin and the archive on stdout and LRZIP pinned to NOCONFIG in its environment so no lrzip.conf can change the level or behaviour, so the destination name and prefix never become tool arguments either. Archive endings are case-insensitive; .ZIP, .Tar.Gz, and .TGZ are equivalent to their lower-case forms, and so are .TAR, .TAR.GZ, .tar.XZ, .tar.ZST, .tar.BZ2, .tar.LZ4, .tar.BR, .tar.LZMA, .tar.7Z, .tar.ZPAQ, .tar.RZ, .tar.LZO, .tar.LZ, .tar.LRZ, .TXZ, .TBZ2, .TZST, .TLZ, and .TBZ for the other endings. The file name must end in .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .tar.lrz, .txz, .tbz2, .tzst, .tlz, or .tbz in any capitalisation, with a name before that ending, and the file is written and reported exactly as given, capitalisation included. Stacked endings such as .tar.tgz, .tgz.zip, .tar.gz.zip, .tar.gz.tgz, .tar.xz.zip, .tar.zst.zip, .tar.xz.tgz, .tar.zst.tgz, .tar.bz2.zip, .tar.bz2.tgz, .tar.lz4.zip, .tar.lz4.tgz, .tar.br.zip, .tar.br.tgz, .tar.lzma.zip, .tar.lzma.tgz, .tar.7z.zip, .tar.7z.tgz, .tar.tar.7z, .tar.zpaq.zip, .tar.zpaq.tgz, .tar.tar.zpaq, .tar.rz.zip, .tar.rz.tgz, .tar.tar.rz, .tar.lzo.zip, .tar.lzo.tgz, .tar.tar.lzo, .tar.lz.zip, .tar.lz.tgz, .tar.tar.lz, .tar.lrz.zip, .tar.lrz.tgz, .tar.tar.lrz, .tar.lrz.txz, .tar.lrz.tbz2, .tar.lrz.tzst, .tar.lrz.tlz, .tar.lrz.tbz, .tar.txz, .txz.zip, .txz.tgz, .txz.gz, .tar.tbz2, .tbz2.zip, .tbz2.tgz, .tbz2.txz, .tbz2.gz, .tar.tzst, .tzst.zip, .tzst.tgz, .tzst.txz, .tzst.tbz2, .tzst.gz, .tar.tlz, .tlz.zip, .tlz.tgz, .tlz.txz, .tlz.tbz2, .tlz.tzst, .tlz.gz, .tar.tbz, .tbz.zip, .tbz.tgz, .tbz.txz, .tbz.tbz2, .tbz.tzst, .tbz.tlz, and .tbz.gz (in any capitalisation), .zip.gz, .gz alone, .xz, .zst, .bz2, .lz4, .br, .lzma, .7z, .zpaq, .rz, .lzo, .lz, or .lrz alone, .zip.xz, .tar.xz.gz, .tar.bz2.gz, .tar.lz4.gz, .tar.br.gz, .tar.lzma.gz, .tar.7z.gz, .tar.zpaq.gz, .tar.rz.gz, .tar.lzo.gz, .tar.lz.gz, .tar.lrz.gz, any other ending, no ending, a trailing dot or space after the ending, and a file named exactly one of those endings or with only dots before it (such as .ZIP or ..zip) are all refused with invalid_archive before anything is written. If the git on this machine does not support the tar.gz, tgz, or zip archive format, or neither git nor an xz, zstd, bzip2, lz4, brotli, or xz command on PATH can write the requested tar.xz, tar.zst (a .tzst name is that same tar.zst format under its alias and needs Zstandard tooling when git provides no tar.zst format), tar.bz2 (a .tbz2 or .tbz name is that same tar.bz2 format under its alias and needs bzip2 tooling when git provides no tar.bz2 format), tar.lz4, tar.br, or tar.lzma (a .tlz name is that same tar.lzma format under its alias and needs LZMA tooling when git provides no tar.lzma format) format, neither git nor a 7zz, 7z, or 7za command on PATH can write the requested tar.7z format, or neither git nor a zpaq command on PATH can write the requested tar.zpaq format, neither git nor an rzip command on PATH can write the requested tar.rz format, or neither git nor an lzop command on PATH can write the requested tar.lzo format, or neither git nor a lzip command on PATH can write the requested tar.lz format, or neither git nor an lrzip command on PATH can write the requested tar.lrz format, the merge fails with archive_format_unsupported before the archive file is created and never silently falls back to another format under that name; use a .tar name there instead. An empty merged tree, or one where export-ignore removes every file, still produces a valid archive holding only the prefix folder entry in a .zip. The archive is made with git archive from the merge commit itself, so it holds a snapshot of that commit's file tree: no .git folder, no commit history, and no proof of where the sources came from. Unlike --bundle, which carries the Git objects and history for cloning or --verify, an archive only carries the final files. Entries sit under a folder prefix by default (the output folder name plus /, see --archive-prefix), so extracting it does not scatter files into the destination folder. The .gitattributes rules in the merged tree are honoured exactly as git archive honours them: a path marked export-ignore is left out of the archive even though it stays in the merged repository, and a file marked export-subst has its format placeholders (such as $Format:%H$) replaced with data from the merge commit, so the archive is not always byte-identical to the merged tree. Submodule contents do not travel: a submodule entry is only a gitlink pointing at a commit in another repository, and the archive holds no files under that path. A symlink is stored as a link with its target string and the target is never followed, so the file or folder it points at is not included; in a .zip opened on Windows a symlink is not guaranteed to be recreated as a symlink and may become a plain text file holding the target, so use a tar ending when symlinks must be preserved. A Git LFS pointer file is stored as the small pointer text itself, not the large file behind it. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside the separate git directory, inside a local source, or inside the --template folder, and it must not be the same file as the --bundle destination; anything else is refused with invalid_archive before anything is written. A relative path is resolved once from the folder hiji is started in, and summaries and JSON show it exactly as given. The archive path is not recorded in the merge commit message or trailers. Warning: an archive is a plain copy of the final files and is not encrypted; anyone who gets the file can read its contents, so treat it like the files themselves. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain archive:null and archive_sha256:null fields; with it, merge and dry-run JSON carry the path exactly as given as a plain string, and --dry-run shows the planned path and prefix and never creates the file. If writing the archive fails partway, the partial archive file is removed and the half-made output is cleaned up like other late failures (archive_failed), so the merge can simply be repeated. Repeating the flag, a missing value, and combining it with --verify are refused with invalid_archive before anything is written; verify a merged result without this flag, as usual (not with --verify)
   --archive-prefix <prefix>  Folder prefix for the entries inside the --archive file (.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .tar.lrz, .txz, .tbz2, .tzst, .tlz, or .tbz): also --archive-prefix=<prefix>, once only, and only together with --archive. Without this flag the prefix is the output folder name plus /, so every entry sits under that folder. A custom prefix such as --archive-prefix rilis/v1 puts every entry under rilis/v1/ instead (one trailing / is added when missing), and --archive-prefix= (an empty value) means no prefix at all, so entries sit at the top of the archive for machine consumption. An absolute prefix, a .. or . segment, an empty segment such as a//b, a backslash, control characters including newline, and a prefix that is .git or starts with .git/ are refused with invalid_archive before anything is written; a dangerous prefix is never silently cleaned into a different one. Giving this flag without --archive, repeating it, a missing value, and combining it with --verify are also refused with invalid_archive before anything is written, and --dry-run shows the final prefix without creating anything (not with --verify)
+  --archive-sha256       Also write a companion checksum file next to the --archive file, named by appending .sha256 to the archive path exactly as given, holding one standard sha256sum line \"<hex>  <archive file name only>\" (two spaces, file name only, no folder), so the recipient can run sha256sum -c <archive>.sha256 from the archive folder and detect a damaged or changed archive; the checksum only proves the archive bytes match the companion, not who made either file. Available since 0.74.0, and older versions refuse this flag as unknown before writing anything. Once only and without a value, and only together with --archive: giving it without --archive, repeating it, giving it a value such as --archive-sha256=x, and combining it with --verify are refused with invalid_archive_sha256 before anything is written. The companion destination must not exist yet (a file, a symlink including a broken one, or a folder there is refused with invalid_archive_sha256 before anything is written, and an existing companion is never overwritten or followed), and it must not be the same file as the --bundle destination or sit inside the output folder, the separate git directory, a local source, or the --template folder. Merge and dry-run JSON carry archive_sha256 as the companion path derived exactly from the archive path as given, or null without this flag; verify JSON always reports archive_sha256:null. --dry-run shows the planned companion path and never creates the archive or the companion. If writing the companion fails partway, the partial companion and the archive from this run are removed and the half-made output is cleaned up like other late failures (archive_failed), so the merge can simply be repeated (not with --verify)
   --stat                 Print a summary of the merged tree: total files, inserted and deleted lines, and binary files, plus the same numbers per source folder, in input order. After a merge it summarizes the new merge commit; with --verify it summarizes, in the same run, the tree of the merge commit being verified, so one CI step proves the merge and reports its size: hiji --verify --stat --json merged repo-a repo-b. The numbers count the contents of that tree against the empty tree (basis empty_tree), not the change against any one source, so deletions are 0 and insertions are the text lines present in the tree; a binary file counts as one file with no lines, an empty source folder reports 0 files, and an empty merged tree reports a valid zero summary. Identical statistics can come from different contents, and --stat by itself does not prove which sources were used, that the merge is complete, or where the contents originated; that proof is the verify verdict printed above the summary. The count is taken from the commit object with pinned git settings (core.autocrlf=false, core.eol=lf, diff.algorithm=myers, diff.indentHeuristic=false, --numstat -z --no-renames --no-ext-diff --no-textconv, no external diff driver or textconv, system/global git config and attributes ignored), so the same tree gives the same numbers on any machine. Once only and without a value; --stat=<anything> and repeating it are refused with invalid_stat before anything is checked or written. With --json the result carries a top-level stat object of the same shape in merge and verify modes {\"basis\":\"empty_tree\",\"tree_commit\":sha,\"tree_source\":\"merge_commit\"|\"verified_merge\"|\"head_unproven\"|\"trailer_unproven\",\"total\":{\"files\":N,\"insertions\":N,\"deletions\":0,\"binary_files\":N},\"per_source\":[{\"folder\":name,\"files\":N,\"insertions\":N,\"deletions\":0,\"binary_files\":N}],\"warnings\":[]} naming the commit whose tree was counted: verified_merge when the Hiji-Source trailers and parents prove it, head_unproven for an older result without trailers, trailer_unproven when trailers exist but the parents do not match. Without the flag every JSON form carries stat:null instead. Text verify prints the verdict first, then the evidence, then the labelled stat summary last. If verify fails but the tree can still be read, the summary is still shown and the exit code stays the verify failure; if no tree can be read (missing output, not a repository, no commits) stat stays null. If counting itself fails, the explicitly requested summary has failed, so the command exits 1 even when the merge or the verify itself succeeded: JSON ok is false with a failures entry coded stat_failed in verify mode (stat_failed_after_merge after a merge), stat still carries total:null with that code in warnings and no partial numbers, and the merged result, any --bundle/--archive companions, and the verify verdict are kept and reported as they are, so the merge never needs repeating just for the summary; when verify itself also fails, both failures are reported, the verify failure first, and the exit code stays the verify failure. Text prints the merge or verify verdict first and the stat failure after it. With --dry-run nothing is written and no numbers are invented: text shows a planned stat line and JSON carries stat:null with dry_run:true, because the merged tree does not exist yet; --verify --stat --dry-run is refused with invalid_verify_dry_run, --verify --stat --archive with invalid_archive, and --verify --bundle with --stat with invalid_bundle. --quiet still prints the stat lines (only the rest of the summary is suppressed), and when counting fails --quiet still shows the stat failure on stderr with exit 1, and --stat combines freely with --json and --verbose, and with --bundle and --archive in merge mode: hiji repo-a repo-b merged --stat --json, hiji --verify merged repo-a repo-b --stat\n  -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
   -v, --verbose          Print extra diagnostics to stderr only: per source the repository, folder, branch, head commit, and commit count, plus the output folder and the merge commit (for --dry-run, the plan and a clear note that nothing will be written; for --verify, the checks that passed). Stdout is exactly the same as without the flag, human text and JSON alike, and the JSON schema is unchanged with no verbose field, so hiji --verbose, hiji -v, hiji --verbose --json, hiji --verify --verbose, and hiji --dry-run --verbose are all fine. Once only and without a value; --verbose=<anything>, -v<anything> (other than the combined -vq/-qv below), and repeating it are refused with invalid_verbose before anything is written, and combining it with --quiet/-q, including -vq and -qv, is refused with invalid_verbose_quiet (a wrongly shaped verbose is reported first). Errors still go to stderr with the same exit code, and a refused verbose flag prints no diagnostics of its own
   --color[=<always|auto|never>]  Colour the human output labels, like git --color: bare --color means --color=always, --color=never never colours, and the default --color=auto colours only when the destination is a terminal (stdout for the summary, stderr for verbose diagnostics and errors, judged separately), unless NO_COLOR is set (any value, including empty) or TERM=dumb, both of which switch auto off; --color=always wins over NO_COLOR and TERM=dumb. Only mode/status/error labels are coloured (the success word, Dry run, verify pass/fail, the verbose: prefix, and the error prefix); paths, names, hashes, and values stay plain and every colour is closed with a reset. With --json, stdout stays one pure JSON object with no ANSI codes and no color field, while verbose diagnostics on stderr follow the stderr colour decision. Combining it with --quiet, --verbose, --verify, or --dry-run is fine: hiji --color, hiji --color=always, hiji --color=never, hiji --verify --color=always, hiji --dry-run --color=never. A separate value word is not taken (write --color=always, not --color always). Once only; any other value (including empty or different capitalization) and repeating it are refused with invalid_color before anything is written
@@ -1704,6 +1729,9 @@ fn parse_args() -> Result<Args, String> {
     let mut archive_prefix: Option<String> = None;
     let mut archive_prefix_dobel = false;
     let mut archive_prefix_hilang = false;
+    let mut archive_sha256 = false;
+    let mut archive_sha256_dobel = false;
+    let mut archive_sha256_nilai = false;
     let mut stat = false;
     let mut stat_dobel = false;
     let mut stat_nilai = false;
@@ -2351,6 +2379,18 @@ fn parse_args() -> Result<Args, String> {
                     }
                 }
             }
+            "--archive-sha256" => {
+                if archive_sha256 { archive_sha256_dobel = true; } else { archive_sha256 = true; }
+            }
+            s if s.starts_with("--archive-sha256=") => {
+                // --archive-sha256 tanpa nilai; bentuk
+                // bernilai dicatat supaya ditolak
+                // invalid_archive_sha256 di real_main,
+                // bukan error parse polos.
+                if archive_sha256 { archive_sha256_dobel = true; }
+                archive_sha256 = true;
+                archive_sha256_nilai = true;
+            }
             s if s.starts_with("--archive=") => {
                 let v = s["--archive=".len()..].to_string();
                 if archive.is_some() { archive_dobel = true; } else { archive = Some(v); }
@@ -2771,6 +2811,9 @@ fn parse_args() -> Result<Args, String> {
         archive_prefix,
         archive_prefix_dobel,
         archive_prefix_hilang,
+        archive_sha256,
+        archive_sha256_dobel,
+        archive_sha256_nilai,
         stat,
         stat_dobel,
         stat_nilai,
@@ -5736,6 +5779,61 @@ fn archive_json(args: &Args) -> String {
         .unwrap_or_else(|| "null".to_string())
 }
 
+/// Path pendamping --archive-sha256 persis
+/// turunan path arsip yang diberikan: path arsip
+/// apa adanya ditambah ".sha256". None tanpa
+/// flag atau tanpa --archive (bentuk itu ditolak
+/// invalid_archive_sha256 sebelum menulis).
+fn archive_sha256_path(args: &Args) -> Option<String> {
+    if !args.archive_sha256 {
+        return None;
+    }
+    args.archive.as_deref().map(|a| format!("{a}.sha256"))
+}
+
+/// Path absolut pendamping dari archive_abs,
+/// akhiran ".sha256" ditempel ke nama berkasnya
+/// (bukan mengganti ekstensi).
+fn archive_sha256_abs(args: &Args) -> Option<PathBuf> {
+    if !args.archive_sha256 {
+        return None;
+    }
+    args.archive_abs.as_ref().map(|abs| {
+        let mut nama = abs.as_os_str().to_os_string();
+        nama.push(".sha256");
+        PathBuf::from(nama)
+    })
+}
+
+/// Field "archive_sha256" buat JSON gabung,
+/// dry-run, dan verify: path pendamping persis
+/// turunan path arsip yang diberikan, null tanpa
+/// flag, dan verify selalu null karena flag ini
+/// ditolak bareng --verify (sejak 0.74.0).
+fn archive_sha256_json(args: &Args) -> String {
+    if args.verify {
+        return "null".to_string();
+    }
+    archive_sha256_path(args)
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
+/// Buang arsip buatan run ini beserta pendamping
+/// sha256-nya bila flagnya diberikan: kegagalan
+/// akhir sesudah arsip jadi (bundle, template,
+/// description) tidak meninggalkan pasangan
+/// setengah jadi yang bisa disangka berhasil.
+fn buang_archive_dan_pendamping(args: &Args) {
+    if let Some(archive_abs) = &args.archive_abs {
+        let _ = fs::remove_file(archive_abs);
+    }
+    if let Some(pendamping_abs) = archive_sha256_abs(args) {
+        let _ = fs::remove_file(pendamping_abs);
+    }
+}
+
 /// Hitungan --stat satu kelompok berkas
 /// (total atau satu folder sumber).
 #[derive(Default, Clone, Copy)]
@@ -6924,6 +7022,69 @@ fn validasi_archive(args: &Args) -> Result<(), String> {
         if sumber_lokal(&repo) && di_dalam(&path_absolut(Path::new(&repo))) {
             return Err(format!(
                 "waduh, berkas arsip tidak boleh di dalam sumber lokal '{}', pilih path di luar sumber",
+                src.repo
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Tujuan pendamping --archive-sha256 yang sah
+/// (sejak 0.74.0): belum ada sama sekali
+/// (berkas, symlink termasuk symlink putus, atau
+/// folder di tujuan ditolak sebelum menulis apa
+/// pun, pendamping lama tidak pernah ditimpa atau
+/// diikuti), tidak sama dengan tujuan --bundle,
+/// dan tidak di dalam output/git-dir
+/// terpisah/template/sumber lokal, persis aturan
+/// tujuan arsip. Semua penolakan di sini berkode
+/// invalid_archive_sha256 di pemanggil.
+fn validasi_archive_sha256(args: &Args) -> Result<(), String> {
+    let Some(pendamping) = archive_sha256_path(args) else {
+        return Ok(());
+    };
+    let tujuan_abs = archive_sha256_abs(args).expect("pendamping absolut terisi bareng flag");
+    if fs::symlink_metadata(&tujuan_abs).is_ok() {
+        return Err(format!(
+            "waduh, berkas pendamping sha256 {pendamping} sudah ada, pilih nama arsip lain, tidak ada yang kuubah"
+        ));
+    }
+    if let Some(bundle_abs) = &args.bundle_abs {
+        if tujuan_abs == *bundle_abs {
+            return Err(
+                "waduh, berkas pendamping sha256 tidak boleh sama dengan berkas --bundle, pilih path yang beda"
+                    .to_string(),
+            );
+        }
+    }
+    let di_dalam = |akar_abs: &Path| tujuan_abs == akar_abs || tujuan_abs.starts_with(akar_abs);
+    if di_dalam(&args.output_abs) {
+        return Err(
+            "waduh, berkas pendamping sha256 tidak boleh di dalam folder output, pilih path arsip di luar output"
+                .to_string(),
+        );
+    }
+    if let Some(git_dir_abs) = &args.separate_git_dir_abs {
+        if di_dalam(git_dir_abs) {
+            return Err(
+                "waduh, berkas pendamping sha256 tidak boleh di dalam git-dir terpisah, pilih path arsip lain"
+                    .to_string(),
+            );
+        }
+    }
+    if let Some(template_abs) = &args.template_abs {
+        if di_dalam(template_abs) {
+            return Err(
+                "waduh, berkas pendamping sha256 tidak boleh di dalam folder --template, pilih path arsip di luar template"
+                    .to_string(),
+            );
+        }
+    }
+    for src in &args.sources {
+        let repo = normalkan_repo(&src.repo);
+        if sumber_lokal(&repo) && di_dalam(&path_absolut(Path::new(&repo))) {
+            return Err(format!(
+                "waduh, berkas pendamping sha256 tidak boleh di dalam sumber lokal '{}', pilih path arsip di luar sumber",
                 src.repo
             ));
         }
@@ -9556,6 +9717,23 @@ fn kerjakan(
         }
     }
 
+    // Pendamping --archive-sha256 ditulis sesudah
+    // arsip run ini jadi, sebelum bundle: hash
+    // arsip streaming lalu berkas pendamping
+    // eksklusif. Gagal di sini pendamping sebagian
+    // sudah dibuang tulis_pendamping_sha256, arsip
+    // run ini dibuang di sini, output dibersihkan
+    // pemanggil, berkode archive_failed dari pesan
+    // "arsip gabungan gagal" yang sama.
+    if args.archive_sha256 {
+        if let Some(archive_abs) = &args.archive_abs {
+            if let Err(e) = tulis_pendamping_sha256(args, archive_abs) {
+                let _ = fs::remove_file(archive_abs);
+                return Err(e);
+            }
+        }
+    }
+
     // --bundle dibuat sesudah merge commit, tag,
     // dan config jadi, sebelum template disalin
     // (tidak ada perintah git sesudah hooks
@@ -9588,9 +9766,7 @@ fn kerjakan(
             // dibuang: kegagalan akhir tidak
             // meninggalkan hasil setengah jadi yang
             // bisa disangka berhasil.
-            if let Some(archive_abs) = &args.archive_abs {
-                let _ = fs::remove_file(archive_abs);
-            }
+            buang_archive_dan_pendamping(args);
             return Err(format!(
                 "waduh, bundle gabungan gagal dibuat di {bundle}, berkas parsial dibuang dan output setengah jadi dibersihkan, aman diulang: {e}"
             ));
@@ -9627,9 +9803,7 @@ fn kerjakan(
             output.join(".git")
         };
         if let Err(e) = salin_template(template_abs, &git_dir, args.shared.as_deref()) {
-            if let Some(archive_abs) = &args.archive_abs {
-                let _ = fs::remove_file(archive_abs);
-            }
+            buang_archive_dan_pendamping(args);
             if let Some(bundle_abs) = &args.bundle_abs {
                 let _ = fs::remove_file(bundle_abs);
             }
@@ -9661,9 +9835,7 @@ fn kerjakan(
             output.join(".git").join("description")
         };
         if let Err(e) = fs::write(&path_description, isi) {
-            if let Some(archive_abs) = &args.archive_abs {
-                let _ = fs::remove_file(archive_abs);
-            }
+            buang_archive_dan_pendamping(args);
             if let Some(bundle_abs) = &args.bundle_abs {
                 let _ = fs::remove_file(bundle_abs);
             }
@@ -9675,11 +9847,15 @@ fn kerjakan(
         // mode yang diminta juga, sama seperti salinan
         // template di atas.
         if let Some(mode) = &args.shared {
-            pasang_izin_shared(&path_description, mode, false, false).map_err(|e| {
-                format!(
+            if let Err(e) = pasang_izin_shared(&path_description, mode, false, false) {
+                buang_archive_dan_pendamping(args);
+                if let Some(bundle_abs) = &args.bundle_abs {
+                    let _ = fs::remove_file(bundle_abs);
+                }
+                return Err(format!(
                     "waduh, description gabungan gagal ditulis, output setengah jadi dibersihkan, aman diulang: {e}"
-                )
-            })?;
+                ));
+            }
         }
     }
 
@@ -9757,7 +9933,7 @@ fn kerjakan(
             })
             .collect();
         return Ok((format!(
-            "{{\"ok\":{},\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"stat\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[{}]}}",
+            "{{\"ok\":{},\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"archive_sha256\":{},\"stat\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[{}]}}",
             !stat_gagal(&stat_hasil),
             json_str(&args.output.display().to_string()),
             json_str(output_branch_efektif(args)),
@@ -9820,6 +9996,7 @@ fn kerjakan(
             timeout_json(ip_version_efektif(args).map(|n| n as u64)),
             bundle_json(args),
             archive_json(args),
+            archive_sha256_json(args),
             stat_json(args, nama, stat_hasil.as_ref(), Some((&commit_gabung, "merge_commit")), "stat_failed_after_merge"),
             gpg_sign_json(args),
             signing_format_json(args),
@@ -10097,8 +10274,14 @@ fn kerjakan(
                 Some(alat) => format!("; ditulis lewat {alat}"),
                 None => String::new(),
             };
+            let pendamping = match archive_sha256_path(args) {
+                Some(path) => format!(
+                    "; pendamping sha256: {path} (satu baris sha256sum, periksa dengan sha256sum -c dari folder arsip)"
+                ),
+                None => String::new(),
+            };
             format!(
-                "\n- arsip: {archive} ({} pohon commit gabungan tanpa .git dan tanpa riwayat commit, {awalan}{catatan_alat}; export-ignore/export-subst .gitattributes dihormati, jadi berkas bisa terbuang atau isinya tersubstitusi; isi submodule tidak ikut, symlink cuma tautannya tanpa mengikuti target, berkas LFS cuma pointer-nya; arsip tidak terenkripsi, perlakukan seperti berkasnya sendiri)",
+                "\n- arsip: {archive} ({} pohon commit gabungan tanpa .git dan tanpa riwayat commit, {awalan}{catatan_alat}; export-ignore/export-subst .gitattributes dihormati, jadi berkas bisa terbuang atau isinya tersubstitusi; isi submodule tidak ikut, symlink cuma tautannya tanpa mengikuti target, berkas LFS cuma pointer-nya{pendamping}; arsip tidak terenkripsi, perlakukan seperti berkasnya sendiri)",
                 label_archive(archive)
             )
         }
@@ -10234,11 +10417,13 @@ fn json_gagal_awal_strict(
     pesan: &str,
     strict: bool,
     archive: &str,
+    archive_sha256: &str,
 ) -> String {
     format!(
-        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":null,\"archive\":{},\"stat\":null,\"output\":{},\"ref_format\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},{},{},{},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":null,\"archive\":{},\"archive_sha256\":{},\"stat\":null,\"output\":{},\"ref_format\":{},\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},{},{},{},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
         strict,
         archive,
+        archive_sha256,
         json_str(&output.display().to_string()),
         if output.is_dir() {
             ref_format_output_json(output)
@@ -10261,10 +10446,11 @@ fn json_gagal_awal_strict(
 /// output itu apa adanya.
 fn json_gagal_awal_bundle(args: &Args, kode: &str, pesan: &str) -> String {
     format!(
-        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":{},\"archive\":{},\"stat\":null,\"output\":{},\"ref_format\":\"unknown\",\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},{},{},{},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"strict\":{},\"depth\":null,\"filter\":null,\"timeout\":null,\"retry\":null,\"ip_version\":null,\"bundle\":{},\"archive\":{},\"archive_sha256\":{},\"stat\":null,\"output\":{},\"ref_format\":\"unknown\",\"reference\":null,\"merge_commit\":null,\"integrity\":{{\"fsck\":\"skipped\"}},{},{},{},\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
         args.strict,
         bundle_json(args),
         archive_json(args),
+        archive_sha256_json(args),
         if args.bundle_verify {
             "null".to_string()
         } else {
@@ -10285,12 +10471,14 @@ fn json_gagal_dry(
     pesan: &str,
     ref_format: &str,
     archive: &str,
+    archive_sha256: &str,
 ) -> String {
     format!(
-        "{{\"ok\":false,\"dry_run\":true,\"output\":{},\"ref_format\":{},\"archive\":{},\"stat\":null,\"sources\":[],\"merge_parent_count\":null,\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"dry_run\":true,\"output\":{},\"ref_format\":{},\"archive\":{},\"archive_sha256\":{},\"stat\":null,\"sources\":[],\"merge_parent_count\":null,\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
         json_str(&output.display().to_string()),
         ref_format,
         archive,
+        archive_sha256,
         json_str(kode),
         json_str(pesan)
     )
@@ -10304,12 +10492,14 @@ fn json_gagal_gabung(
     pesan: &str,
     ref_format: &str,
     archive: &str,
+    archive_sha256: &str,
 ) -> String {
     format!(
-        "{{\"ok\":false,\"output\":{},\"ref_format\":{},\"archive\":{},\"stat\":null,\"merge_commit\":null,\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
+        "{{\"ok\":false,\"output\":{},\"ref_format\":{},\"archive\":{},\"archive_sha256\":{},\"stat\":null,\"merge_commit\":null,\"sources\":[],\"failures\":[{{\"code\":{},\"message\":{}}}]}}",
         json_str(&output.display().to_string()),
         ref_format,
         archive,
+        archive_sha256,
         json_str(kode),
         json_str(pesan)
     )
@@ -10325,11 +10515,11 @@ fn gagal_awal(args: &Args, kode: &str, pesan: String) -> String {
     if args.json && args.verify && args.bundle.is_some() {
         json_gagal_awal_bundle(args, kode, &pesan)
     } else if args.json && args.verify {
-        json_gagal_awal_strict(&args.output, kode, &pesan, args.strict, &archive_json(args))
+        json_gagal_awal_strict(&args.output, kode, &pesan, args.strict, &archive_json(args), &archive_sha256_json(args))
     } else if args.json && args.dry_run {
-        json_gagal_dry(&args.output, kode, &pesan, &ref_format_json(args), &archive_json(args))
+        json_gagal_dry(&args.output, kode, &pesan, &ref_format_json(args), &archive_json(args), &archive_sha256_json(args))
     } else if args.json {
-        json_gagal_gabung(&args.output, kode, &pesan, &ref_format_json(args), &archive_json(args))
+        json_gagal_gabung(&args.output, kode, &pesan, &ref_format_json(args), &archive_json(args), &archive_sha256_json(args))
     } else {
         pesan
     }
@@ -10395,7 +10585,7 @@ fn dry_run_json(
             "waduh, {} sudah ada dan bukan folder, pilih folder output lain",
             args.output.display()
         );
-        return Err(json_gagal_dry(&args.output, "output_not_folder", &pesan, &ref_format_json(args), &archive_json(args)));
+        return Err(json_gagal_dry(&args.output, "output_not_folder", &pesan, &ref_format_json(args), &archive_json(args), &archive_sha256_json(args)));
     }
     if output.is_dir() {
         match fs::read_dir(output) {
@@ -10405,12 +10595,12 @@ fn dry_run_json(
                         "waduh, folder output {} sudah berisi, kosongkan dulu atau pilih folder lain, tidak ada yang kuubah",
                         args.output.display()
                     );
-                    return Err(json_gagal_dry(&args.output, "output_not_empty", &pesan, &ref_format_json(args), &archive_json(args)));
+                    return Err(json_gagal_dry(&args.output, "output_not_empty", &pesan, &ref_format_json(args), &archive_json(args), &archive_sha256_json(args)));
                 }
             }
             Err(e) => {
                 let pesan = format!("waduh, folder output tidak bisa dibaca: {e}");
-                return Err(json_gagal_dry(&args.output, "output_not_folder", &pesan, &ref_format_json(args), &archive_json(args)));
+                return Err(json_gagal_dry(&args.output, "output_not_folder", &pesan, &ref_format_json(args), &archive_json(args), &archive_sha256_json(args)));
             }
         }
     }
@@ -10435,7 +10625,7 @@ fn dry_run_json(
                 "waduh, repo {label} '{}' shallow, riwayatnya kepotong; ambil dulu riwayat penuhnya (git fetch --unshallow) baru gabung",
                 src.repo
             );
-            return Err(json_gagal_dry(&args.output, "shallow_source", &pesan, &ref_format_json(args), &archive_json(args)));
+            return Err(json_gagal_dry(&args.output, "shallow_source", &pesan, &ref_format_json(args), &archive_json(args), &archive_sha256_json(args)));
         }
         // Sumber kosong bareng --log: dicatat empty di
         // rencana, commit null, nol commit, tanpa menulis.
@@ -10484,7 +10674,7 @@ fn dry_run_json(
                 } else {
                     "source_unavailable"
                 };
-                return Err(json_gagal_dry(&args.output, kode, &e, &ref_format_json(args), &archive_json(args)));
+                return Err(json_gagal_dry(&args.output, kode, &e, &ref_format_json(args), &archive_json(args), &archive_sha256_json(args)));
             }
         };
         // Sha head branch: sumber remote
@@ -10504,7 +10694,7 @@ fn dry_run_json(
                     "waduh, repo {label} '{}' tidak ditemukan atau tidak bisa diakses: {e}",
                     src.repo
                 );
-                return Err(json_gagal_dry(&args.output, "source_unavailable", &pesan, &ref_format_json(args), &archive_json(args)));
+                return Err(json_gagal_dry(&args.output, "source_unavailable", &pesan, &ref_format_json(args), &archive_json(args), &archive_sha256_json(args)));
             }
         };
         let Some(commit) = commit else {
@@ -10512,7 +10702,7 @@ fn dry_run_json(
                 "waduh, branch '{branch}' tidak ada di repo {label} '{}'",
                 src.repo
             );
-            return Err(json_gagal_dry(&args.output, "branch_not_found", &pesan, &ref_format_json(args), &archive_json(args)));
+            return Err(json_gagal_dry(&args.output, "branch_not_found", &pesan, &ref_format_json(args), &archive_json(args), &archive_sha256_json(args)));
         };
         let commits = if Path::new(&repo).is_dir() {
             git(&["rev-list", "--count", &commit], Some(Path::new(&repo)))
@@ -10571,7 +10761,7 @@ fn dry_run_json(
     peringatan_ip_lokal(args);
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"stat\":null,\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"archive_sha256\":{},\"stat\":null,\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&args.output.display().to_string()),
         json_str(output_branch_efektif(args)),
         origin_json(args),
@@ -10632,6 +10822,7 @@ fn dry_run_json(
         timeout_json(ip_version_efektif(args).map(|n| n as u64)),
         bundle_json(args),
         archive_json(args),
+        archive_sha256_json(args),
         gpg_sign_json(args),
         signing_format_json(args),
         sumber_json.join(","),
@@ -11546,33 +11737,45 @@ fn urai_symlink(daftar: &[u8]) -> UraiPohonSymlink {
 /// dependensi). Dipakai buat hash string target
 /// symlink persis seperti tersimpan, tanpa
 /// normalisasi dan tanpa newline tambahan
-/// (Hephaestus/Loki/Nezha).
-fn sha256_hex(data: &[u8]) -> String {
-    const K: [u32; 64] = [
-        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
-        0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
-        0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
-        0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
-        0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
-        0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
-        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
-        0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
-        0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-    ];
-    let mut h: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
-        0x1f83d9ab, 0x5be0cd19,
-    ];
-    let mut pesan = data.to_vec();
-    let bit_len = (data.len() as u64).wrapping_mul(8);
-    pesan.push(0x80);
-    while pesan.len() % 64 != 56 {
-        pesan.push(0);
+/// (Hephaestus/Loki/Nezha). Bentuk streaming-nya
+/// (Sha256 bertahap) dipakai pendamping
+/// --archive-sha256 supaya arsip besar tidak
+/// dimuat utuh.
+struct Sha256 {
+    h: [u32; 8],
+    sisa: [u8; 64],
+    sisa_len: usize,
+    total: u64,
+}
+
+impl Sha256 {
+    fn baru() -> Self {
+        Sha256 {
+            h: [
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
+                0x1f83d9ab, 0x5be0cd19,
+            ],
+            sisa: [0; 64],
+            sisa_len: 0,
+            total: 0,
+        }
     }
-    pesan.extend_from_slice(&bit_len.to_be_bytes());
-    for blok in pesan.chunks_exact(64) {
+
+    fn blok(&mut self, blok: &[u8]) {
+        const K: [u32; 64] = [
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+            0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+            0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+            0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+            0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+            0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+            0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+            0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+            0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+        ];
+        debug_assert_eq!(blok.len(), 64);
         let mut w = [0u32; 64];
         for i in 0..16 {
             w[i] = u32::from_be_bytes([
@@ -11592,8 +11795,10 @@ fn sha256_hex(data: &[u8]) -> String {
                 .wrapping_add(w[i - 7])
                 .wrapping_add(s1);
         }
-        let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
-            (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
+        let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) = (
+            self.h[0], self.h[1], self.h[2], self.h[3], self.h[4], self.h[5], self.h[6],
+            self.h[7],
+        );
         for i in 0..64 {
             let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
             let ch = (e & f) ^ ((!e) & g);
@@ -11614,16 +11819,144 @@ fn sha256_hex(data: &[u8]) -> String {
             b = a;
             a = t1.wrapping_add(t2);
         }
-        h[0] = h[0].wrapping_add(a);
-        h[1] = h[1].wrapping_add(b);
-        h[2] = h[2].wrapping_add(c);
-        h[3] = h[3].wrapping_add(d);
-        h[4] = h[4].wrapping_add(e);
-        h[5] = h[5].wrapping_add(f);
-        h[6] = h[6].wrapping_add(g);
-        h[7] = h[7].wrapping_add(hh);
+        self.h[0] = self.h[0].wrapping_add(a);
+        self.h[1] = self.h[1].wrapping_add(b);
+        self.h[2] = self.h[2].wrapping_add(c);
+        self.h[3] = self.h[3].wrapping_add(d);
+        self.h[4] = self.h[4].wrapping_add(e);
+        self.h[5] = self.h[5].wrapping_add(f);
+        self.h[6] = self.h[6].wrapping_add(g);
+        self.h[7] = self.h[7].wrapping_add(hh);
     }
-    h.iter().map(|x| format!("{x:08x}")).collect()
+
+    fn tambah(&mut self, mut data: &[u8]) {
+        self.total = self.total.wrapping_add(data.len() as u64);
+        if self.sisa_len > 0 {
+            let perlu = 64 - self.sisa_len;
+            let ambil = perlu.min(data.len());
+            self.sisa[self.sisa_len..self.sisa_len + ambil].copy_from_slice(&data[..ambil]);
+            self.sisa_len += ambil;
+            data = &data[ambil..];
+            if self.sisa_len == 64 {
+                let blok = self.sisa;
+                self.blok(&blok);
+                self.sisa_len = 0;
+            }
+        }
+        while data.len() >= 64 {
+            self.blok(&data[..64]);
+            data = &data[64..];
+        }
+        if !data.is_empty() {
+            self.sisa[..data.len()].copy_from_slice(data);
+            self.sisa_len = data.len();
+        }
+    }
+
+    fn selesai(mut self) -> String {
+        let bit_len = self.total.wrapping_mul(8);
+        self.tambah(&[0x80]);
+        while self.sisa_len != 56 {
+            self.tambah(&[0]);
+        }
+        // Panjang bit ditempel manual supaya total
+        // tidak ikut bertambah lewat tambah().
+        self.sisa[56..64].copy_from_slice(&bit_len.to_be_bytes());
+        let blok = self.sisa;
+        self.blok(&blok);
+        self.h.iter().map(|x| format!("{x:08x}")).collect()
+    }
+}
+
+fn sha256_hex(data: &[u8]) -> String {
+    let mut hasher = Sha256::baru();
+    hasher.tambah(data);
+    hasher.selesai()
+}
+
+/// SHA-256 heksadesimal isi berkas, dibaca
+/// streaming per potongan supaya arsip besar
+/// tidak dimuat utuh ke memori (pendamping
+/// --archive-sha256 sejak 0.74.0).
+fn sha256_berkas_hex(path: &Path) -> std::io::Result<String> {
+    let mut berkas = fs::File::open(path)?;
+    let mut hasher = Sha256::baru();
+    let mut potongan = [0u8; 65536];
+    loop {
+        let n = berkas.read(&mut potongan)?;
+        if n == 0 {
+            break;
+        }
+        hasher.tambah(&potongan[..n]);
+    }
+    Ok(hasher.selesai())
+}
+
+/// Satu baris pendamping format sha256sum
+/// standar: "<hex>  <nama berkas saja>\n" (dua
+/// spasi, nama saja tanpa folder) supaya
+/// sha256sum -c jalan dari folder arsip. Nama
+/// ber-backslash di-escape persis cara GNU
+/// sha256sum: baris diawali backslash dan tiap
+/// backslash nama digandakan. Newline di nama
+/// tidak bisa sampai sini: path --archive
+/// berkarakter kontrol sudah ditolak validasi.
+fn baris_sha256sum(hex: &str, nama_berkas: &str) -> String {
+    if nama_berkas.contains('\\') {
+        format!("\\{hex}  {}\n", nama_berkas.replace('\\', "\\\\"))
+    } else {
+        format!("{hex}  {nama_berkas}\n")
+    }
+}
+
+/// Tulis pendamping --archive-sha256 sesudah
+/// arsip run ini jadi: hash arsip streaming,
+/// lalu berkas pendamping dibuat eksklusif
+/// create_new (pendamping yang muncul selama
+/// gabungan tidak ditimpa dan tidak dihapus).
+/// Gagal di tengah: pendamping sebagian buatan
+/// run ini dibuang di sini, arsip dan output
+/// dibersihkan pemanggil berkode archive_failed.
+fn tulis_pendamping_sha256(args: &Args, archive_abs: &Path) -> Result<(), String> {
+    let archive = args.archive.as_deref().unwrap_or_default();
+    let pendamping = archive_sha256_path(args).unwrap_or_default();
+    let pendamping_abs =
+        archive_sha256_abs(args).expect("pendamping absolut terisi bareng flag");
+    let nama_berkas = Path::new(archive)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| archive.to_string());
+    let hex = sha256_berkas_hex(archive_abs).map_err(|e| {
+        format!(
+            "waduh, arsip gabungan gagal dibuat di {archive}: pendamping sha256 {pendamping} gagal dihitung dari arsipnya, arsip run ini dibuang dan output setengah jadi dibersihkan, aman diulang: {e}"
+        )
+    })?;
+    let mut berkas = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&pendamping_abs)
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                format!(
+                    "waduh, arsip gabungan gagal dibuat di {archive}: pendamping sha256 {pendamping} sudah ada atau muncul selama gabungan, berkas yang sudah ada itu tidak kuubah, arsip run ini dibuang dan output setengah jadi dibersihkan, aman diulang dengan nama arsip lain: {e}"
+                )
+            } else {
+                format!(
+                    "waduh, arsip gabungan gagal dibuat di {archive}: pendamping sha256 {pendamping} tidak bisa dibuat, arsip run ini dibuang dan output setengah jadi dibersihkan, aman diulang: {e}"
+                )
+            }
+        })?;
+    let hasil_tulis = berkas
+        .write_all(baris_sha256sum(&hex, &nama_berkas).as_bytes())
+        .and_then(|()| berkas.flush());
+    drop(berkas);
+    if let Err(e) = hasil_tulis {
+        let _ = fs::remove_file(&pendamping_abs);
+        return Err(format!(
+            "waduh, arsip gabungan gagal dibuat di {archive}: pendamping sha256 {pendamping} gagal ditulis, pendamping sebagian dan arsip run ini dibuang dan output setengah jadi dibersihkan, aman diulang: {e}"
+        ));
+    }
+    Ok(())
 }
 
 /// Klasifikasi target symlink secara leksikal dari
@@ -12088,7 +12421,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             args.output.display()
         );
         return Err(if args.json {
-            json_gagal_awal_strict(&args.output, "output_missing", &pesan, args.strict, &archive_json(args))
+            json_gagal_awal_strict(&args.output, "output_missing", &pesan, args.strict, &archive_json(args), &archive_sha256_json(args))
         } else {
             pesan
         });
@@ -12096,7 +12429,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
     if git(&["rev-parse", "--git-dir"], Some(output)).is_err() {
         let pesan = format!("waduh, {} bukan repo git", args.output.display());
         return Err(if args.json {
-            json_gagal_awal_strict(&args.output, "output_not_repo", &pesan, args.strict, &archive_json(args))
+            json_gagal_awal_strict(&args.output, "output_not_repo", &pesan, args.strict, &archive_json(args), &archive_sha256_json(args))
         } else {
             pesan
         });
@@ -12106,7 +12439,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
         Err(_) => {
             let pesan = format!("waduh, {} belum punya commit", args.output.display());
             return Err(if args.json {
-                json_gagal_awal_strict(&args.output, "output_no_commits", &pesan, args.strict, &archive_json(args))
+                json_gagal_awal_strict(&args.output, "output_no_commits", &pesan, args.strict, &archive_json(args), &archive_sha256_json(args))
             } else {
                 pesan
             });
@@ -12742,7 +13075,7 @@ fn verifikasi(args: &Args, nama: &[String]) -> Result<String, String> {
             })
             .collect();
         let objek = format!(
-            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":null,\"archive\":null,\"stat\":{},\"output\":{},\"ref_format\":{},\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},{},{},{},\"sources\":[{}],\"failures\":[{}]}}",
+            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":null,\"archive\":null,\"archive_sha256\":null,\"stat\":{},\"output\":{},\"ref_format\":{},\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},{},{},{},\"sources\":[{}],\"failures\":[{}]}}",
             gagal.is_empty(),
             args.strict,
             depth_json(depth_trailer),
@@ -13685,7 +14018,7 @@ fn verifikasi_bundle(args: &Args) -> Result<String, String> {
             })
             .collect();
         let objek = format!(
-            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":{},\"archive\":null,\"stat\":null,\"output\":null,\"ref_format\":\"unknown\",\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},{},{},{},\"sources\":[{}],\"failures\":[{}]}}",
+            "{{\"ok\":{},\"strict\":{},\"depth\":{},\"filter\":{},\"timeout\":{},\"retry\":{},\"ip_version\":null,\"bundle\":{},\"archive\":null,\"archive_sha256\":null,\"stat\":null,\"output\":null,\"ref_format\":\"unknown\",\"reference\":{},\"merge_commit\":{},\"integrity\":{{\"fsck\":{}}},{},{},{},\"sources\":[{}],\"failures\":[{}]}}",
             gagal.is_empty(),
             args.strict,
             depth_json(depth_trailer),
@@ -14576,6 +14909,48 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         }
     }
 
+    // --archive-sha256 cuma pendamping --archive
+    // (sejak 0.74.0): tanpa --archive, berulang,
+    // bentuk bernilai, dan bareng --verify
+    // semuanya ditolak invalid_archive_sha256
+    // sebelum memeriksa/menulis apa pun, supaya
+    // tidak ada pendamping yatim tanpa arsip run
+    // ini. Blok ini sebelum blok --archive supaya
+    // gabungan --verify + --archive-sha256 selalu
+    // berkode invalid_archive_sha256. Tujuan
+    // pendamping divalidasi di blok --archive
+    // sesudah tujuan arsipnya sendiri sah.
+    if args.archive_sha256 || args.archive_sha256_dobel || args.archive_sha256_nilai {
+        if args.archive_sha256_dobel {
+            return Err(gagal_awal(
+                &args,
+                "invalid_archive_sha256",
+                "waduh, --archive-sha256 cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.archive_sha256_nilai {
+            return Err(gagal_awal(
+                &args,
+                "invalid_archive_sha256",
+                "waduh, --archive-sha256 tanpa nilai, tulis --archive-sha256 saja bareng --archive".to_string(),
+            ));
+        }
+        if args.verify {
+            return Err(gagal_awal(
+                &args,
+                "invalid_archive_sha256",
+                "waduh, --archive-sha256 cuma buat gabung atau --dry-run bareng --archive, bukan --verify; verify hasil gabungan tanpa --archive-sha256 saja, pendamping tidak diverifikasi hiji".to_string(),
+            ));
+        }
+        if args.archive.is_none() {
+            return Err(gagal_awal(
+                &args,
+                "invalid_archive_sha256",
+                "waduh, --archive-sha256 cuma boleh bareng --archive <berkas arsip>, pendampingnya ditulis di samping arsip yang dibuat run ini".to_string(),
+            ));
+        }
+    }
+
     // --archive cuma buat gabung/dry-run; bareng
     // --verify, berulang, nilai hilang, prefix
     // sendiri/berulang/nilai hilang/prefix tidak
@@ -14648,6 +15023,11 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         }
         if let Err(e) = validasi_archive(&args) {
             return Err(gagal_awal(&*args, "invalid_archive", e));
+        }
+        if args.archive_sha256 {
+            if let Err(e) = validasi_archive_sha256(&args) {
+                return Err(gagal_awal(&*args, "invalid_archive_sha256", e));
+            }
         }
         // Dry-run .tar.7z/.tar.zpaq/.tar.rz/.tar.lzo/.tar.lz tetap
         // memvalidasi ketersediaan format git/alat
@@ -15353,7 +15733,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
     if args.strict && !args.verify {
         let pesan = "waduh, --strict cuma bareng --verify".to_string();
         return Err(if args.json {
-            json_gagal_awal_strict(&args.output, "invalid_strict", &pesan, true, &archive_json(args))
+            json_gagal_awal_strict(&args.output, "invalid_strict", &pesan, true, &archive_json(args), &archive_sha256_json(args))
         } else {
             pesan
         });
@@ -16230,8 +16610,14 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
                 } else {
                     format!("awalan folder {prefix}")
                 };
+                let pendamping = match archive_sha256_path(&*args) {
+                    Some(path) => format!(
+                        "; pendamping sha256: {path} (satu baris sha256sum, sha256sum -c dari folder arsip; dry-run tidak menulis)"
+                    ),
+                    None => String::new(),
+                };
                 format!(
-                    "\n  archive: {archive} ({} pohon commit gabungan tanpa .git dan tanpa riwayat, {awalan}; export-ignore/export-subst dihormati, isi submodule tidak ikut, symlink cuma tautannya, berkas LFS cuma pointer-nya; dry-run tidak menulis)",
+                    "\n  archive: {archive} ({} pohon commit gabungan tanpa .git dan tanpa riwayat, {awalan}; export-ignore/export-subst dihormati, isi submodule tidak ikut, symlink cuma tautannya, berkas LFS cuma pointer-nya{pendamping}; dry-run tidak menulis)",
                     label_archive(archive)
                 )
             }
@@ -16453,7 +16839,31 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
                 } else {
                     archive_json(args)
                 };
-                json_gagal_gabung(&args.output, kode, &e, &ref_format_json(args), &archive_gagal)
+                // Kegagalan akhir sesudah arsip dan
+                // pendampingnya jadi membuang keduanya,
+                // jadi archive_sha256:null; kegagalan
+                // lebih awal menampilkan path rencana
+                // persis seperti archive.
+                let archive_sha256_gagal = if matches!(
+                    kode,
+                    "archive_failed"
+                        | "archive_format_unsupported"
+                        | "bundle_failed"
+                        | "template_failed"
+                        | "description_failed"
+                ) {
+                    "null".to_string()
+                } else {
+                    archive_sha256_json(args)
+                };
+                json_gagal_gabung(
+                    &args.output,
+                    kode,
+                    &e,
+                    &ref_format_json(args),
+                    &archive_gagal,
+                    &archive_sha256_gagal,
+                )
             } else {
                 e
             })
@@ -16526,6 +16936,7 @@ mod tests {
         usage, skrip_completion, FLAG_RESIMI,
         halaman_man, escape_roff, sintaks_flag_man, CONTOH_MAN, TANGGAL_MAN,
         validasi_archive_prefix, format_archive, label_archive, urai_numstat_stat,
+        baris_sha256sum, sha256_berkas_hex, Sha256,
         archive_format_tidak_didukung, kompresor_archive, kandidat_kompresor_archive,
         PointerLfsRusak, HasilPindaiLfs, GitlinkSubmodule,
         HasilPindaiSubmodule, EntriSymlink, HasilPindaiSymlink,
@@ -19577,4 +19988,37 @@ mod tests {
         assert_eq!(escape_roff("satu\n.dua\n'tiga"), "satu\n\\&.dua\n\\&'tiga");
         assert!(escape_roff("caf\u{e9} \u{1f600}").is_ascii());
     }
+    #[test]
+    fn archive_sha256_baris_dan_streaming() {
+        // Format sha256sum standar: hex, dua spasi,
+        // nama berkas saja, newline.
+        assert_eq!(
+            baris_sha256sum("abc123", "hasil.tar"),
+            "abc123  hasil.tar\n"
+        );
+        // Backslash di nama di-escape cara GNU:
+        // awalan backslash, backslash digandakan.
+        assert_eq!(
+            baris_sha256sum("abc123", r"a\b.tar"),
+            "\\abc123  a\\\\b.tar\n"
+        );
+        // Streaming bertahap sama dengan sekali
+        // jalan, termasuk melewati batas blok 64
+        // dan potongan baca 64 KiB.
+        let data: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+        let mut bertahap = Sha256::baru();
+        for potongan in data.chunks(65_537) {
+            bertahap.tambah(potongan);
+        }
+        assert_eq!(bertahap.selesai(), sha256_hex(&data));
+        let path = std::env::temp_dir().join(format!(
+            "hiji-tes-sha256-{}",
+            std::process::id()
+        ));
+        std::fs::write(&path, &data).unwrap();
+        let hasil = sha256_berkas_hex(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(hasil, sha256_hex(&data));
+    }
+
 }
