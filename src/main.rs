@@ -762,28 +762,29 @@ struct Args {
     /// Arsip .tar/.tar.gz/.tgz/.zip/.tar.xz/
     /// .tar.zst/.tar.bz2/.tar.lz4/.tar.br/
     /// .tar.lzma/.tar.7z/.tar.zpaq/.tar.rz/
-    /// .tar.lzo/.tar.lz/.txz/.tbz2 pohon commit
-    /// gabungan
+    /// .tar.lzo/.tar.lz/.txz/.tbz2/.tzst pohon
+    /// commit gabungan
     /// (--archive <berkas> / --archive=<berkas>,
     /// run 29 Des 13.01 + 14.01 + 15.01 + 16.01 +
     /// 21.01 + 30 Des 00.01 + 02.01 + 03.01 + 04.01 +
     /// 05.01 + 06.01 + 07.01 + 08.01 + 09.01 +
-    /// 10.01, tim
+    /// 10.01 + 11.01, tim
     /// Zeus+Aegir+Ra): sekali saja, dibuat
     /// sesudah commit gabungan dari OID commit
     /// itu persis (bukan HEAD), isi pohonnya
     /// tanpa .git dan tanpa riwayat. Hanya nama
-    /// berakhiran tujuh belas akhiran itu dengan nama
+    /// berakhiran delapan belas akhiran itu dengan nama
     /// dasar tidak kosong yang diterima; huruf
     /// besar/kecil akhiran bebas (run 29 Des
     /// 22.01 + 30 Des 00.01: .ZIP/.Tar.Gz/.tar.XZ/
-    /// .tar.BZ2/.TXZ/.TBZ2 setara bentuk
+    /// .tar.BZ2/.TXZ/.TBZ2/.TZST setara bentuk
     /// huruf kecilnya, nama berkas dan JSON tetap
     /// persis seperti diberikan), akhiran
     /// menentukan format tanpa flag format, .tgz
     /// alias pendek tar+gzip, .txz alias pendek
-    /// tar+xz, dan .tbz2 alias pendek tar+bzip2
-    /// yang sama bukan format baru, dan akhiran
+    /// tar+xz, .tbz2 alias pendek tar+bzip2, dan
+    /// .tzst alias pendek tar+zstd yang sama
+    /// bukan format baru, dan akhiran
     /// bertumpuk yang
     /// membingungkan (.tar.tgz, .tgz.zip,
     /// .tar.gz.zip, .tar.xz.zip, .tar.zst.zip,
@@ -796,7 +797,9 @@ struct Args {
     /// .tar.lzo.tgz, .tar.tar.lzo, .tar.lz.zip,
     /// .tar.lz.tgz, .tar.tar.lz, .tar.txz,
     /// .txz.zip, .tar.tbz2, .tbz2.zip,
-    /// .tbz2.tgz, .tbz2.txz, .tbz2.gz, .zip.xz,
+    /// .tbz2.tgz, .tbz2.txz, .tbz2.gz, .tar.tzst,
+    /// .tzst.zip, .tzst.tgz, .tzst.txz,
+    /// .tzst.tbz2, .tzst.gz, .zip.xz,
     /// dalam
     /// kapitalisasi apa pun)
     /// ditolak. Byte kompresi tidak
@@ -821,7 +824,7 @@ struct Args {
     /// seperti bareng --verify. export-ignore
     /// dan export-subst dari .gitattributes
     /// dihormati git archive apa adanya, identik
-    /// ketujuh belas akhiran. Submodule cuma gitlink
+    /// kedelapan belas akhiran. Submodule cuma gitlink
     /// tanpa isi, symlink cuma tautannya tanpa
     /// mengikuti target, dan berkas LFS cuma
     /// pointer-nya: arsip tidak mengklaim
@@ -991,7 +994,7 @@ const FLAG_RESIMI: &[FlagResmi] = &[
     fr("--ipv4", Some("-4"), Tanpa, false, "", "", false, "Fetch remote sources over IPv4 only"),
     fr("--ipv6", Some("-6"), Tanpa, false, "", "", false, "Fetch remote sources over IPv6 only"),
     fr("--bundle", None, Wajib, false, "file", "", true, "Also write a git bundle of the merged repository"),
-    fr("--archive", None, Wajib, false, "file", "", true, "Also write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, or .tbz2 archive of the merged tree without .git; archive endings are case-insensitive, so .ZIP, .Tar.Gz, .TGZ, .TXZ, and .TBZ2 are equivalent to their lower-case forms"),
+    fr("--archive", None, Wajib, false, "file", "", true, "Also write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, or .tzst archive of the merged tree without .git; archive endings are case-insensitive, so .ZIP, .Tar.Gz, .TGZ, .TXZ, .TBZ2, and .TZST are equivalent to their lower-case forms"),
     fr("--archive-prefix", None, Wajib, false, "prefix", "", false, "Folder prefix inside the archive, empty for none"),
     fr("--stat", None, Tanpa, false, "", "", false, "Print a summary of the merged tree against the empty tree (basis empty_tree), after a merge or while verifying in one run; if counting fails the command exits 1 with stat_failed (stat_failed_after_merge after a merge) while the merged result and the verify verdict are kept; repeated or valued use is refused with invalid_stat"),
     fr("--quiet", Some("-q"), Tanpa, false, "", "", false, "Suppress the human success summary; failures, including a failed --stat count, still go to stderr"),
@@ -1064,13 +1067,13 @@ fn skrip_completion_bash() -> String {
                 f.pilihan
             ));
         } else if f.nama == "--archive" {
-            // Hanya tujuh belas akhiran arsip yang sah
+            // Hanya delapan belas akhiran arsip yang sah
             // (Mani/Sol), tidak peka huruf besar/
             // kecil lewat kelas huruf (run 22.01,
             // Gna): folder tetap disarankan buat
             // navigasi, berkas lain tidak.
             s.push_str(&format!(
-                "        {pola}) COMPREPLY=(); local _hiji_f; while IFS= read -r _hiji_f; do COMPREPLY+=(\"$_hiji_f\"); done < <(compgen -d -- \"$cur\"); while IFS= read -r _hiji_f; do case \"$_hiji_f\" in *.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]|*.[tT][aA][rR].[lL][zZ][mM][aA]|*.[tT][aA][rR].7[zZ]|*.[tT][aA][rR].[zZ][pP][aA][qQ]|*.[tT][aA][rR].[rR][zZ]|*.[tT][aA][rR].[lL][zZ][oO]|*.[tT][aA][rR].[lL][zZ]|*.[tT][xX][zZ]|*.[tT][bB][zZ]2) [[ -d $_hiji_f ]] || COMPREPLY+=(\"$_hiji_f\");; esac; done < <(compgen -f -- \"$cur\"); return ;;\n"
+                "        {pola}) COMPREPLY=(); local _hiji_f; while IFS= read -r _hiji_f; do COMPREPLY+=(\"$_hiji_f\"); done < <(compgen -d -- \"$cur\"); while IFS= read -r _hiji_f; do case \"$_hiji_f\" in *.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]|*.[tT][aA][rR].[lL][zZ][mM][aA]|*.[tT][aA][rR].7[zZ]|*.[tT][aA][rR].[zZ][pP][aA][qQ]|*.[tT][aA][rR].[rR][zZ]|*.[tT][aA][rR].[lL][zZ][oO]|*.[tT][aA][rR].[lL][zZ]|*.[tT][xX][zZ]|*.[tT][bB][zZ]2|*.[tT][zZ][sS][tT]) [[ -d $_hiji_f ]] || COMPREPLY+=(\"$_hiji_f\");; esac; done < <(compgen -f -- \"$cur\"); return ;;\n"
             ));
         } else if f.berkas {
             s.push_str(&format!(
@@ -1134,11 +1137,11 @@ fn skrip_completion_zsh() -> String {
                     let aksi = if !f.pilihan.is_empty() {
                         format!("({})", f.pilihan)
                     } else if f.nama == "--archive" {
-                        // Hanya tujuh belas akhiran arsip sah
+                        // Hanya delapan belas akhiran arsip sah
                         // (Mani/Sol), kelas huruf supaya
                         // kapitalisasi apa pun disarankan
                         // (run 22.01, Gna).
-                        "_files -g \"*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.) *.[tT][aA][rR].[lL][zZ][mM][aA](-.) *.[tT][aA][rR].7[zZ](-.) *.[tT][aA][rR].[zZ][pP][aA][qQ](-.) *.[tT][aA][rR].[rR][zZ](-.) *.[tT][aA][rR].[lL][zZ][oO](-.) *.[tT][aA][rR].[lL][zZ](-.) *.[tT][xX][zZ](-.) *.[tT][bB][zZ]2(-.)\"".to_string()
+                        "_files -g \"*.[tT][aA][rR](-.) *.[tT][aA][rR].[gG][zZ](-.) *.[tT][gG][zZ](-.) *.[zZ][iI][pP](-.) *.[tT][aA][rR].[xX][zZ](-.) *.[tT][aA][rR].[zZ][sS][tT](-.) *.[tT][aA][rR].[bB][zZ]2(-.) *.[tT][aA][rR].[lL][zZ]4(-.) *.[tT][aA][rR].[bB][rR](-.) *.[tT][aA][rR].[lL][zZ][mM][aA](-.) *.[tT][aA][rR].7[zZ](-.) *.[tT][aA][rR].[zZ][pP][aA][qQ](-.) *.[tT][aA][rR].[rR][zZ](-.) *.[tT][aA][rR].[lL][zZ][oO](-.) *.[tT][aA][rR].[lL][zZ](-.) *.[tT][xX][zZ](-.) *.[tT][bB][zZ]2(-.) *.[tT][zZ][sS][tT](-.)\"".to_string()
                     } else if f.berkas {
                         "_files".to_string()
                     } else {
@@ -1194,17 +1197,17 @@ fn skrip_completion_fish() -> String {
         if f.nilai == Wajib {
             baris.push_str(" -r");
             if f.nama == "--archive" {
-                // Hanya tujuh belas akhiran arsip yang sah
+                // Hanya delapan belas akhiran arsip yang sah
                 // (Mani/Sol): matikan lengkap berkas
                 // bawaan, saring akhiran lewat
                 // __fish_complete_suffix. Semua
-                // varian kapitalisasi ketujuh belas akhiran
+                // varian kapitalisasi kedelapan belas akhiran
                 // didaftar (run 22.01 + 30 Des 00.01,
                 // Gna), supaya
                 // berkas .ZIP/.Tar.Gz ikut disarankan
                 // sama seperti bentuk huruf kecilnya.
                 let mut akhiran = String::new();
-                for dasar in [".tar", ".tar.gz", ".tgz", ".zip", ".tar.xz", ".tar.zst", ".tar.bz2", ".tar.lz4", ".tar.br", ".tar.lzma", ".tar.7z", ".tar.zpaq", ".tar.rz", ".tar.lzo", ".tar.lz", ".txz", ".tbz2"] {
+                for dasar in [".tar", ".tar.gz", ".tgz", ".zip", ".tar.xz", ".tar.zst", ".tar.bz2", ".tar.lz4", ".tar.br", ".tar.lzma", ".tar.7z", ".tar.zpaq", ".tar.rz", ".tar.lzo", ".tar.lz", ".txz", ".tbz2", ".tzst"] {
                     let huruf: Vec<usize> = dasar
                         .char_indices()
                         .filter(|(_, c)| c.is_ascii_alphabetic())
@@ -1415,6 +1418,7 @@ const CONTOH_MAN: &[&str] = &[
     "hiji repo-a repo-b merged --archive merged.tar.lz",
     "hiji repo-a repo-b merged --archive merged.txz",
     "hiji repo-a repo-b merged --archive merged.tbz2",
+    "hiji repo-a repo-b merged --archive merged.tzst",
     "hiji repo-a repo-b merged --archive merged.Tar.Gz --json",
     "hiji repo-a repo-b merged --stat --json",
     "hiji --verify merged repo-a repo-b",
@@ -1584,8 +1588,8 @@ fn usage() -> &'static str {
   --reflog-message <text>  Reflog message for the merge commit entry on the output branch and HEAD in the merged repository, the manual-git equivalent of setting GIT_REFLOG_ACTION for the merge; also --reflog-message=<text>, once only. One line, at most 1024 characters after trimming, must not be empty or whitespace only, and no control characters (including newline, carriage return, and tab); leading and trailing whitespace is trimmed and the trimmed text is what is stored and shown. Text starting with a dash uses the --reflog-message=<text> form. Read it back with git reflog show --format=%gs in the merged repository. The explicit flag wins over a GIT_REFLOG_ACTION already set in the environment, and only the merge commit reflog entry gets this message: tag and notes reflogs do not. With --bare the branch and HEAD reflog entries are still created with this message (without the flag a bare result keeps git's default of no reflogs), with --separate-git-dir the reflog lives in the separate git directory, and --tag and --note still work. --dry-run shows the planned message and writes nothing. Without the flag behaviour is exactly as before, except merge and dry-run JSON gain a reflog_message:null field. Repeating it, an empty or over-long or control-character text, a dash-leading text in the separate-word form, and combining it with --verify are refused with invalid_reflog_message before anything is written: hiji --reflog-message \"merge for release\", hiji --reflog-message=-penting, hiji --dry-run --reflog-message \"merge for release\" are all fine. --verify does not check the reflog (not with --verify)\n
   --depth <n>            Limit how much history is fetched from remote sources, like git clone --depth: also --depth=<n>, once only, a positive whole number from 1 to 2147483647, so --depth 50 fetches the newest 50 levels of history from each remote source head. Only remote sources are limited: a local source is fetched in full, is not cut, and is not turned shallow, and hiji warns on stderr that --depth does not apply to it. The result of a depth-limited remote fetch is shallow and is NOT a complete history: older commits that were not fetched are simply not in the merged repository, and no size or percentage saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Depth: <n> trailer, and --verify then reports the result honestly as shallow (dangkal) instead of claiming complete history; a shallow output without that trailer still fails verification as before. If a remote or protocol cannot serve a shallow fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a depth:null field; with it, merge and dry-run JSON carry the positive integer. A missing, non-numeric, zero, negative, fractional, or overflowing value, repeating the flag, and combining it with --verify or --unshallow are refused with invalid_depth before anything is written: hiji --depth 50, hiji --depth=50, and hiji --dry-run --depth 50 are all fine. Hiji has no --unshallow flag: deepen a shallow source in the source repository first (git fetch --unshallow there), then merge without --depth for full history. Verify a depth result without this flag, as usual (not with --verify)\n
   --filter <spec>        Fetch remote sources as a partial clone, like git clone --filter: also --filter=<spec>, once only. Supported specs are exactly blob:none (no blobs up front), tree:0 (no trees or blobs up front), and blob:limit=<size> (skip blobs larger than <size>, a positive whole number with an optional k, m, or g suffix, for example blob:limit=1m); anything else is refused with invalid_filter before anything is written, and the spec is never passed to git unchecked. The same spec applies to every remote source; a local source is fetched in full and hiji warns on stderr that --filter does not apply to it. A filtered result is partial and is NOT complete: objects that were filtered out are missing until something needs them, and then git fetches them lazily from the promisor remote hiji records for each filtered source, so checkout and history browsing can need network access to that source and can fail offline. No size or time saving is promised. When the filter was actually applied to a remote fetch, the merge commit records a Hiji-Filter: <spec> trailer and --verify reports the result honestly as partial instead of claiming completeness. If a remote or protocol cannot serve a filtered fetch, the merge fails clearly and never silently falls back to a full fetch. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a filter:null field; with it, merge and dry-run JSON carry the spec string. A missing, empty, unknown, or repeated value, and combining it with --verify, are refused with invalid_filter before anything is written: hiji --filter=blob:none, hiji --filter blob:none, and hiji --dry-run --filter=blob:none are all fine. Verify a filtered result without this flag, as usual (not with --verify)\n  --jobs <n>             Fetch or copy the sources in parallel, at most <n> at a time; also --jobs=<n>, once only, a whole number from 1 to 16, so --jobs 4 fetches up to four sources at once. The default is 1, which fetches one source at a time exactly as before. The merged result is identical whatever <n> is: merge-commit parents, Hiji-Source trailers, folders, and message order all follow the order the sources were given, never the order they finished in. Each source is fetched into its own temporary staging repository inside the output git directory and then imported into the output in input order, and the staging copies are removed before the merge finishes, so a parallel merge needs temporary disk space for those copies on top of the result itself. Parallel fetching mainly helps when several remote sources are slow to reach; local sources may not get any faster, and no time saving is promised. If one source fails, the error names that source, the half-made output is cleaned up, and the exit code is non-zero, with no fake success. --dry-run only records the planned number and fetches nothing. In --json output the dry-run plan and the merge result always carry a jobs integer (1 without the flag), and stdout stays one pure JSON object; --verbose diagnostics stay on stderr. A missing, non-numeric, zero, negative, fractional, or over-16 value, repeating the flag, and combining it with --verify are refused with invalid_jobs before anything is written: hiji --jobs 4, hiji --jobs=4, and hiji --dry-run --jobs 4 are all fine. Relative source and output paths are resolved from the folder hiji is started in, whatever the --jobs value, and so are relative --message-file, --message-template, --template, --bundle, --archive, and --separate-git-dir paths: they are resolved once from that starting folder, never from a source repository or the output folder. Every one of those paths is shown in summaries and JSON exactly as given, not rewritten to an absolute path. A symlink given to --message-file or --message-template is followed and the file is read once before anything is written; --template and the --bundle and --archive destinations keep refusing symlinks. Verify a parallel merge result without this flag, as usual (not with --verify)\n  --timeout <seconds>    Limit how long fetching each remote source may take: also --timeout=<seconds>, once only, a whole number of seconds from 1 to 86400, so --timeout 30 gives each remote source at most 30 seconds, counted from when that source's fetch starts, not a total across sources, so it stays deterministic with --jobs. A fetch that runs past the limit is aborted, the error names the source and the limit, the half-made output is cleaned up, and hiji never silently retries without the limit. Local sources are not limited and hiji warns on stderr that --timeout does not apply to them. The timeout only aborts a fetch that takes too long; it does not make fetching faster and no time saving is promised. When the limit was actually applied to a remote fetch, the merge commit records a Hiji-Timeout: <seconds> trailer. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a timeout:null field; with it, merge and dry-run JSON carry the integer. A missing, non-numeric, zero, negative, fractional, or over-86400 value, repeating the flag, and combining it with --verify are refused with invalid_timeout before anything is written: hiji --timeout 30, hiji --timeout=30, and hiji --dry-run --timeout 30 are all fine. Verify a timeout result without this flag, as usual (not with --verify)\n  --retry <n>            Retry fetching a remote source that fails temporarily: also --retry=<n>, once only, a whole number from 0 to 5, meaning n extra attempts after the first, so --retry 2 tries at most three times in total and --retry 0 is one attempt exactly as without the flag. Only temporary remote failures are retried (connection dropped, temporary DNS failure, fetch timeout, server error), with a rising wait of 1, 3, 7, 15, then 31 seconds between attempts, logged one line per retry on stderr so stdout JSON stays pure; --timeout still limits each attempt on its own. Failures that cannot succeed on a retry (authentication refused, repository or branch not found, shallow source) are never retried, and local sources are never retried either: hiji warns on stderr that --retry does not apply to them. Retrying does not make fetching faster and no time saving is promised; if every attempt fails, hiji fails naming the source and the number of attempts, the half-made output is cleaned up, and there is no fake success. The merged result is identical to a merge that succeeded first time: same parents, trailers, folders, and source order. When the flag was applied to a remote source, the merge commit records a Hiji-Retry: <n> trailer (including an explicit 0). Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain a retry:null field; with it, merge and dry-run JSON carry the integer and verify JSON reads it back from the trailer. A missing, non-numeric, negative, fractional, over-5, or repeated value, and combining it with --verify, are refused with invalid_retry before anything is written: hiji --retry 2, hiji --retry=2, and hiji --dry-run --retry 2 are all fine. Verify a retry result without this flag, as usual (not with --verify)\n  -4, --ipv4 / -6, --ipv6  Fetch remote sources over IPv4 only (-4, --ipv4) or IPv6 only (-6, --ipv6), like git fetch -4/-6: exactly one of the four forms, once only, without a value, so hiji --ipv4 <remote-a> <remote-b> <output> and hiji -6 --json <remote-a> <remote-b> <output> are fine, while repeating it (including the alias, such as -4 --ipv4), combining both families, a value form such as --ipv4=true or -4=1, a combined short form such as -46, and combining it with --verify are refused with invalid_ip_version before anything is written. The limit applies to every fetch of a remote source and to resolving a remote source's branch and head before fetching: git ls-remote does not accept -4/-6, so hiji resolves those with a restricted fetch probe into a temporary repository instead of an unrestricted ls-remote, and --timeout, --retry, and --jobs keep applying to each attempt and source as usual. Local sources are not affected and are fetched as usual; when every source is local hiji warns once on stderr that the limit does not apply and carries on, and no Hiji-IP-Version trailer is recorded. When at least one remote source was actually fetched under the limit, the merge commit records a Hiji-IP-Version: 4 or Hiji-IP-Version: 6 trailer. Be honest about the limit: it only restricts how hiji itself fetches remote sources; it does not filter repository contents, history, or addresses written inside a repository, and a proxy, an external transport, a redirect, an SSH or credential helper, or lazy promisor fetching after a --filter merge can still resolve or connect outside this limit. If a remote has no address in the chosen family the fetch fails and hiji never silently falls back to the other family. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an ip_version:null field; with it, merge and dry-run JSON carry the integer 4 or 6, and verify JSON always reports ip_version:null because verify does not fetch under this flag. Verify an --ipv4/--ipv6 result without this flag, as usual (not with --verify)\n  --bundle <file>        Also write a git bundle of the merged repository to <file> after the merge commit is created, so the result can be moved or cloned without a server: also --bundle=<file>, once only. The bundle contains HEAD, the output branch, and the --tag tag when one is made, with the full history behind them, so git clone <file> gives a repository whose history reaches every source head. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside a local source, or inside the --template folder; anything else is refused with invalid_bundle before anything is written. The bundle path is not recorded in the merge commit message or trailers, so a local path never leaks into the history. Warning: a bundle is a copy of the repository history and is not encrypted; anyone who gets the file gets that history, so treat it like the repository itself. Without the flag behaviour is exactly as before, except merge, dry-run, and folder-verify JSON gain a bundle:null field; with it, merge and dry-run JSON carry the path exactly as given, bundle-verify JSON carries it too with output null, and --dry-run never creates the file. If writing the bundle fails, the partial bundle file is removed and the half-made output is cleaned up like other late failures, so the merge can simply be repeated. Repeating the flag and a missing value are refused with invalid_bundle before anything is written. With --verify and no positional arguments or --output, --bundle instead checks an existing bundle file directly, without a manual clone: hiji --verify --bundle <file> imports the bundle into a temporary bare repository (no checkout, no network, no hooks; the temporary repository is removed afterwards), proves the merge commit in the result ref history (HEAD when present, otherwise the single branch, otherwise the single tag), that its parents match the Hiji-Source trailers per source in order, that every source history is reachable, whether each source folder matches or changed, and that git fsck --full passes. The bundle file is only read and never changed, a symlink to it is followed like other explicit input files, and a relative path is resolved once from the starting folder while summaries and JSON show it exactly as given. Verify JSON keeps the usual verify shape with bundle set to that path and output null; each source entry carries folder, branch, and commit from the trailer with repo and moved null, because the bundle does not record where the sources live now. A missing file fails with bundle_not_found, a file that is not a git bundle (including a folder) with bundle_invalid, a damaged or truncated bundle with bundle_corrupt, a bundle that needs prerequisite commits outside the file with bundle_prerequisite_missing, and a sound bundle without Hiji-Source trailers (for example one made before trailers existed) with trailer_missing; none of them passes partially, and the exit code is the same non-zero as a failed folder verify. Positional arguments, --output, --dry-run, and --nama/--branch with this form are refused with invalid_bundle, and merge-only flags keep their usual verify refusals. Passing proves the bundle contents are consistent; it does not prove who made it, because trailers are claims inside the commit, and it does not cover submodule contents, the Git LFS objects behind any pointer files, or symlink targets: Git LFS pointer files, submodule entries (gitlinks), and symlinks (mode 120000) in the bundle tree are detected and reported exactly like folder verify (text warning with aggregate symlink counts per target kind, JSON lfs_pointers, submodules, and symlinks objects with path, target_kind, and target_sha256, raw targets never shown), but the objects and contents they reference are not downloaded or checked for existence or integrity and symlink targets are not followed, so a passing bundle is not proof its LFS objects, submodule contents, or symlink targets are available (see the README Limitations). The same 100-entry display limit, <name>_total/<name>_truncated JSON fields, and text summary lines apply here as in folder verify, with strict failures still from the full scan\n
-  --archive <file>       Also write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, or .tbz2 archive of the merged tree to <file> after the merge commit is created, for sharing the final files without the .git folder: also --archive=<file>, once only. The ending picks the format and there is no format flag: a name ending in .tar writes a plain tar, a name ending in .tar.gz writes the same tar gzip-compressed (usually smaller to share, with no size or ratio promised, and the gzip bytes are not promised identical between runs or git versions even for the same tree), a name ending in .tgz writes that same gzip-compressed tar under the shorter .tgz alias (not a different format; the .tgz bytes are likewise not promised identical between runs or git versions even for the same tree), a name ending in .zip writes a zip archive of the same tree (the zip bytes are likewise not promised identical between runs, git versions, or time zones even for the same tree; only the entry paths, contents, and prefix are the same), a name ending in .tar.xz writes the same tar XZ-compressed, a name ending in .txz writes that same XZ-compressed tar under the shorter .txz alias (not a different format; available since 0.68.0, and older versions refuse the ending), a name ending in .tar.zst writes the same tar Zstandard-compressed, a name ending in .tar.bz2 writes the same tar bzip2-compressed, a name ending in .tbz2 writes that same bzip2-compressed tar under the shorter .tbz2 alias (not a different format; available since 0.69.0, and older versions refuse the ending), a name ending in .tar.lz4 writes the same tar LZ4-compressed, and a name ending in .tar.br writes the same tar Brotli-compressed, a name ending in .tar.lzma writes the same tar compressed in the legacy LZMA-Alone format (not the modern .xz container renamed), a name ending in .tar.7z writes the same tar inside a 7z archive as a single hiji.tar entry, a name ending in .tar.zpaq writes the same tar inside a ZPAQ archive, and a name ending in .tar.rz writes the same tar rzip-compressed, and a name ending in .tar.lzo writes the same tar LZO-compressed with lzop, and a name ending in .tar.lz writes the same tar lzip-compressed (for these eleven endings and the .txz and .tbz2 aliases of two of them, the entry paths, contents, and prefix are the same as the other endings, while the compressed bytes, size, and speed are not promised identical or better between runs, machines, git versions, or compressor versions even for the same tree, and the recipient needs a tool that can open that format; choose .zip for the widest built-in opener support, .tar.zst when the recipient has Zstandard tooling, .tar.xz when the recipient has XZ tooling, .tar.bz2 or .tbz2 when the recipient has bzip2 tooling, .tar.lz4 when the recipient has LZ4 tooling, .tar.br when the recipient has Brotli tooling, .tar.lzma when the recipient has an LZMA-capable extractor, .tar.7z when the recipient has a 7z-compatible extractor, .tar.zpaq when the recipient has a ZPAQ-compatible extractor, .tar.rz when the recipient has rzip tooling, .tar.lzo when the recipient has lzop tooling, and .tar.lz when the recipient has lzip tooling; none of a .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, or .tbz2 archive is promised to open with a built-in tar alone). For .tar.xz and its .txz alias, .tar.zst, .tar.bz2 and its .tbz2 alias, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, and .tar.lz, hiji uses the tar.xz, tar.zst, tar.bz2, tar.lz4, tar.br, tar.lzma, tar.7z, tar.zpaq, tar.rz, tar.lzo, or tar.lz archive format when the local git provides one (see git archive --list), and otherwise pipes the same tar through the xz, zstd, bzip2, lz4, brotli, or xz command when that tool is on PATH (bzip2 at the pinned level 6, brotli at the pinned quality 6, and for .tar.lzma xz at the pinned --format=lzma -6 --compress --stdout --threads=1 with XZ_DEFAULTS and XZ_OPT cleared from its environment so nothing outside can change the format or limits), or for .tar.7z through the first of 7zz, 7z, or 7za found on PATH, run without a shell at the pinned arguments a -t7z -sihiji.tar -so -mx=6 -mmt=1 -mtm=off -y -bso0 -bsp0 with the tar on stdin and the archive on stdout, so the destination name and prefix never become tool arguments, for .tar.zpaq through the zpaq command found on PATH, run without a shell at the pinned arguments add - - -method 3 -threads 1 with the tar on stdin and the archive on stdout, for .tar.rz through the rzip command found on PATH, run without a shell at the pinned arguments -6 - with the tar on stdin and the archive on stdout and RZIP cleared from its environment, or for .tar.lzo through the lzop command found on PATH, run without a shell at the pinned arguments -6 -c - with the tar on stdin and the archive on stdout and LZOP and LZOP_OPT cleared from its environment, or for .tar.lz through the lzip command found on PATH, run without a shell at the pinned arguments -c -q -6 with the tar on stdin and the archive on stdout and LZIP cleared from its environment, so the destination name and prefix never become tool arguments either. Archive endings are case-insensitive; .ZIP, .Tar.Gz, and .TGZ are equivalent to their lower-case forms, and so are .TAR, .TAR.GZ, .tar.XZ, .tar.ZST, .tar.BZ2, .tar.LZ4, .tar.BR, .tar.LZMA, .tar.7Z, .tar.ZPAQ, .tar.RZ, .tar.LZO, .tar.LZ, .TXZ, and .TBZ2 for the other endings. The file name must end in .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, or .tbz2 in any capitalisation, with a name before that ending, and the file is written and reported exactly as given, capitalisation included. Stacked endings such as .tar.tgz, .tgz.zip, .tar.gz.zip, .tar.gz.tgz, .tar.xz.zip, .tar.zst.zip, .tar.xz.tgz, .tar.zst.tgz, .tar.bz2.zip, .tar.bz2.tgz, .tar.lz4.zip, .tar.lz4.tgz, .tar.br.zip, .tar.br.tgz, .tar.lzma.zip, .tar.lzma.tgz, .tar.7z.zip, .tar.7z.tgz, .tar.tar.7z, .tar.zpaq.zip, .tar.zpaq.tgz, .tar.tar.zpaq, .tar.rz.zip, .tar.rz.tgz, .tar.tar.rz, .tar.lzo.zip, .tar.lzo.tgz, .tar.tar.lzo, .tar.lz.zip, .tar.lz.tgz, .tar.tar.lz, .tar.txz, .txz.zip, .txz.tgz, .txz.gz, .tar.tbz2, .tbz2.zip, .tbz2.tgz, .tbz2.txz, and .tbz2.gz (in any capitalisation), .zip.gz, .gz alone, .xz, .zst, .bz2, .lz4, .br, .lzma, .7z, .zpaq, .rz, .lzo, or .lz alone, .zip.xz, .tar.xz.gz, .tar.bz2.gz, .tar.lz4.gz, .tar.br.gz, .tar.lzma.gz, .tar.7z.gz, .tar.zpaq.gz, .tar.rz.gz, .tar.lzo.gz, .tar.lz.gz, any other ending, no ending, a trailing dot or space after the ending, and a file named exactly one of those endings or with only dots before it (such as .ZIP or ..zip) are all refused with invalid_archive before anything is written. If the git on this machine does not support the tar.gz, tgz, or zip archive format, or neither git nor an xz, zstd, bzip2, lz4, brotli, or xz command on PATH can write the requested tar.xz, tar.zst, tar.bz2 (a .tbz2 name is that same tar.bz2 format under its alias and needs bzip2 tooling when git provides no tar.bz2 format), tar.lz4, tar.br, or tar.lzma format, neither git nor a 7zz, 7z, or 7za command on PATH can write the requested tar.7z format, or neither git nor a zpaq command on PATH can write the requested tar.zpaq format, neither git nor an rzip command on PATH can write the requested tar.rz format, or neither git nor an lzop command on PATH can write the requested tar.lzo format, or neither git nor a lzip command on PATH can write the requested tar.lz format, the merge fails with archive_format_unsupported before the archive file is created and never silently falls back to another format under that name; use a .tar name there instead. An empty merged tree, or one where export-ignore removes every file, still produces a valid archive holding only the prefix folder entry in a .zip. The archive is made with git archive from the merge commit itself, so it holds a snapshot of that commit's file tree: no .git folder, no commit history, and no proof of where the sources came from. Unlike --bundle, which carries the Git objects and history for cloning or --verify, an archive only carries the final files. Entries sit under a folder prefix by default (the output folder name plus /, see --archive-prefix), so extracting it does not scatter files into the destination folder. The .gitattributes rules in the merged tree are honoured exactly as git archive honours them: a path marked export-ignore is left out of the archive even though it stays in the merged repository, and a file marked export-subst has its format placeholders (such as $Format:%H$) replaced with data from the merge commit, so the archive is not always byte-identical to the merged tree. Submodule contents do not travel: a submodule entry is only a gitlink pointing at a commit in another repository, and the archive holds no files under that path. A symlink is stored as a link with its target string and the target is never followed, so the file or folder it points at is not included; in a .zip opened on Windows a symlink is not guaranteed to be recreated as a symlink and may become a plain text file holding the target, so use a tar ending when symlinks must be preserved. A Git LFS pointer file is stored as the small pointer text itself, not the large file behind it. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside the separate git directory, inside a local source, or inside the --template folder, and it must not be the same file as the --bundle destination; anything else is refused with invalid_archive before anything is written. A relative path is resolved once from the folder hiji is started in, and summaries and JSON show it exactly as given. The archive path is not recorded in the merge commit message or trailers. Warning: an archive is a plain copy of the final files and is not encrypted; anyone who gets the file can read its contents, so treat it like the files themselves. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an archive:null field; with it, merge and dry-run JSON carry the path exactly as given as a plain string, and --dry-run shows the planned path and prefix and never creates the file. If writing the archive fails partway, the partial archive file is removed and the half-made output is cleaned up like other late failures (archive_failed), so the merge can simply be repeated. Repeating the flag, a missing value, and combining it with --verify are refused with invalid_archive before anything is written; verify a merged result without this flag, as usual (not with --verify)
-  --archive-prefix <prefix>  Folder prefix for the entries inside the --archive file (.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, or .tbz2): also --archive-prefix=<prefix>, once only, and only together with --archive. Without this flag the prefix is the output folder name plus /, so every entry sits under that folder. A custom prefix such as --archive-prefix rilis/v1 puts every entry under rilis/v1/ instead (one trailing / is added when missing), and --archive-prefix= (an empty value) means no prefix at all, so entries sit at the top of the archive for machine consumption. An absolute prefix, a .. or . segment, an empty segment such as a//b, a backslash, control characters including newline, and a prefix that is .git or starts with .git/ are refused with invalid_archive before anything is written; a dangerous prefix is never silently cleaned into a different one. Giving this flag without --archive, repeating it, a missing value, and combining it with --verify are also refused with invalid_archive before anything is written, and --dry-run shows the final prefix without creating anything (not with --verify)
+  --archive <file>       Also write a .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, or .tzst archive of the merged tree to <file> after the merge commit is created, for sharing the final files without the .git folder: also --archive=<file>, once only. The ending picks the format and there is no format flag: a name ending in .tar writes a plain tar, a name ending in .tar.gz writes the same tar gzip-compressed (usually smaller to share, with no size or ratio promised, and the gzip bytes are not promised identical between runs or git versions even for the same tree), a name ending in .tgz writes that same gzip-compressed tar under the shorter .tgz alias (not a different format; the .tgz bytes are likewise not promised identical between runs or git versions even for the same tree), a name ending in .zip writes a zip archive of the same tree (the zip bytes are likewise not promised identical between runs, git versions, or time zones even for the same tree; only the entry paths, contents, and prefix are the same), a name ending in .tar.xz writes the same tar XZ-compressed, a name ending in .txz writes that same XZ-compressed tar under the shorter .txz alias (not a different format; available since 0.68.0, and older versions refuse the ending), a name ending in .tar.zst writes the same tar Zstandard-compressed, a name ending in .tzst writes that same Zstandard-compressed tar under the shorter .tzst alias (not a different format; available since 0.70.0, and older versions refuse the ending), a name ending in .tar.bz2 writes the same tar bzip2-compressed, a name ending in .tbz2 writes that same bzip2-compressed tar under the shorter .tbz2 alias (not a different format; available since 0.69.0, and older versions refuse the ending), a name ending in .tar.lz4 writes the same tar LZ4-compressed, and a name ending in .tar.br writes the same tar Brotli-compressed, a name ending in .tar.lzma writes the same tar compressed in the legacy LZMA-Alone format (not the modern .xz container renamed), a name ending in .tar.7z writes the same tar inside a 7z archive as a single hiji.tar entry, a name ending in .tar.zpaq writes the same tar inside a ZPAQ archive, and a name ending in .tar.rz writes the same tar rzip-compressed, and a name ending in .tar.lzo writes the same tar LZO-compressed with lzop, and a name ending in .tar.lz writes the same tar lzip-compressed (for these eleven endings and the .txz, .tbz2, and .tzst aliases of three of them, the entry paths, contents, and prefix are the same as the other endings, while the compressed bytes, size, and speed are not promised identical or better between runs, machines, git versions, or compressor versions even for the same tree, and the recipient needs a tool that can open that format; choose .zip for the widest built-in opener support, .tar.zst or .tzst when the recipient has Zstandard tooling, .tar.xz when the recipient has XZ tooling, .tar.bz2 or .tbz2 when the recipient has bzip2 tooling, .tar.lz4 when the recipient has LZ4 tooling, .tar.br when the recipient has Brotli tooling, .tar.lzma when the recipient has an LZMA-capable extractor, .tar.7z when the recipient has a 7z-compatible extractor, .tar.zpaq when the recipient has a ZPAQ-compatible extractor, .tar.rz when the recipient has rzip tooling, .tar.lzo when the recipient has lzop tooling, and .tar.lz when the recipient has lzip tooling; none of a .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, or .tzst archive is promised to open with a built-in tar alone). For .tar.xz and its .txz alias, .tar.zst and its .tzst alias, .tar.bz2 and its .tbz2 alias, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, and .tar.lz, hiji uses the tar.xz, tar.zst, tar.bz2, tar.lz4, tar.br, tar.lzma, tar.7z, tar.zpaq, tar.rz, tar.lzo, or tar.lz archive format when the local git provides one (see git archive --list), and otherwise pipes the same tar through the xz, zstd, bzip2, lz4, brotli, or xz command when that tool is on PATH (zstd with ZSTD_CLEVEL and ZSTD_NBTHREADS cleared from its environment so nothing outside can change the level or thread count, bzip2 at the pinned level 6, brotli at the pinned quality 6, and for .tar.lzma xz at the pinned --format=lzma -6 --compress --stdout --threads=1 with XZ_DEFAULTS and XZ_OPT cleared from its environment so nothing outside can change the format or limits), or for .tar.7z through the first of 7zz, 7z, or 7za found on PATH, run without a shell at the pinned arguments a -t7z -sihiji.tar -so -mx=6 -mmt=1 -mtm=off -y -bso0 -bsp0 with the tar on stdin and the archive on stdout, so the destination name and prefix never become tool arguments, for .tar.zpaq through the zpaq command found on PATH, run without a shell at the pinned arguments add - - -method 3 -threads 1 with the tar on stdin and the archive on stdout, for .tar.rz through the rzip command found on PATH, run without a shell at the pinned arguments -6 - with the tar on stdin and the archive on stdout and RZIP cleared from its environment, or for .tar.lzo through the lzop command found on PATH, run without a shell at the pinned arguments -6 -c - with the tar on stdin and the archive on stdout and LZOP and LZOP_OPT cleared from its environment, or for .tar.lz through the lzip command found on PATH, run without a shell at the pinned arguments -c -q -6 with the tar on stdin and the archive on stdout and LZIP cleared from its environment, so the destination name and prefix never become tool arguments either. Archive endings are case-insensitive; .ZIP, .Tar.Gz, and .TGZ are equivalent to their lower-case forms, and so are .TAR, .TAR.GZ, .tar.XZ, .tar.ZST, .tar.BZ2, .tar.LZ4, .tar.BR, .tar.LZMA, .tar.7Z, .tar.ZPAQ, .tar.RZ, .tar.LZO, .tar.LZ, .TXZ, .TBZ2, and .TZST for the other endings. The file name must end in .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, or .tzst in any capitalisation, with a name before that ending, and the file is written and reported exactly as given, capitalisation included. Stacked endings such as .tar.tgz, .tgz.zip, .tar.gz.zip, .tar.gz.tgz, .tar.xz.zip, .tar.zst.zip, .tar.xz.tgz, .tar.zst.tgz, .tar.bz2.zip, .tar.bz2.tgz, .tar.lz4.zip, .tar.lz4.tgz, .tar.br.zip, .tar.br.tgz, .tar.lzma.zip, .tar.lzma.tgz, .tar.7z.zip, .tar.7z.tgz, .tar.tar.7z, .tar.zpaq.zip, .tar.zpaq.tgz, .tar.tar.zpaq, .tar.rz.zip, .tar.rz.tgz, .tar.tar.rz, .tar.lzo.zip, .tar.lzo.tgz, .tar.tar.lzo, .tar.lz.zip, .tar.lz.tgz, .tar.tar.lz, .tar.txz, .txz.zip, .txz.tgz, .txz.gz, .tar.tbz2, .tbz2.zip, .tbz2.tgz, .tbz2.txz, .tbz2.gz, .tar.tzst, .tzst.zip, .tzst.tgz, .tzst.txz, .tzst.tbz2, and .tzst.gz (in any capitalisation), .zip.gz, .gz alone, .xz, .zst, .bz2, .lz4, .br, .lzma, .7z, .zpaq, .rz, .lzo, or .lz alone, .zip.xz, .tar.xz.gz, .tar.bz2.gz, .tar.lz4.gz, .tar.br.gz, .tar.lzma.gz, .tar.7z.gz, .tar.zpaq.gz, .tar.rz.gz, .tar.lzo.gz, .tar.lz.gz, any other ending, no ending, a trailing dot or space after the ending, and a file named exactly one of those endings or with only dots before it (such as .ZIP or ..zip) are all refused with invalid_archive before anything is written. If the git on this machine does not support the tar.gz, tgz, or zip archive format, or neither git nor an xz, zstd, bzip2, lz4, brotli, or xz command on PATH can write the requested tar.xz, tar.zst (a .tzst name is that same tar.zst format under its alias and needs Zstandard tooling when git provides no tar.zst format), tar.bz2 (a .tbz2 name is that same tar.bz2 format under its alias and needs bzip2 tooling when git provides no tar.bz2 format), tar.lz4, tar.br, or tar.lzma format, neither git nor a 7zz, 7z, or 7za command on PATH can write the requested tar.7z format, or neither git nor a zpaq command on PATH can write the requested tar.zpaq format, neither git nor an rzip command on PATH can write the requested tar.rz format, or neither git nor an lzop command on PATH can write the requested tar.lzo format, or neither git nor a lzip command on PATH can write the requested tar.lz format, the merge fails with archive_format_unsupported before the archive file is created and never silently falls back to another format under that name; use a .tar name there instead. An empty merged tree, or one where export-ignore removes every file, still produces a valid archive holding only the prefix folder entry in a .zip. The archive is made with git archive from the merge commit itself, so it holds a snapshot of that commit's file tree: no .git folder, no commit history, and no proof of where the sources came from. Unlike --bundle, which carries the Git objects and history for cloning or --verify, an archive only carries the final files. Entries sit under a folder prefix by default (the output folder name plus /, see --archive-prefix), so extracting it does not scatter files into the destination folder. The .gitattributes rules in the merged tree are honoured exactly as git archive honours them: a path marked export-ignore is left out of the archive even though it stays in the merged repository, and a file marked export-subst has its format placeholders (such as $Format:%H$) replaced with data from the merge commit, so the archive is not always byte-identical to the merged tree. Submodule contents do not travel: a submodule entry is only a gitlink pointing at a commit in another repository, and the archive holds no files under that path. A symlink is stored as a link with its target string and the target is never followed, so the file or folder it points at is not included; in a .zip opened on Windows a symlink is not guaranteed to be recreated as a symlink and may become a plain text file holding the target, so use a tar ending when symlinks must be preserved. A Git LFS pointer file is stored as the small pointer text itself, not the large file behind it. The destination must not exist yet, must not be a folder or symlink, its parent folder must exist, and it must not be inside the output folder, inside the separate git directory, inside a local source, or inside the --template folder, and it must not be the same file as the --bundle destination; anything else is refused with invalid_archive before anything is written. A relative path is resolved once from the folder hiji is started in, and summaries and JSON show it exactly as given. The archive path is not recorded in the merge commit message or trailers. Warning: an archive is a plain copy of the final files and is not encrypted; anyone who gets the file can read its contents, so treat it like the files themselves. Without the flag behaviour is exactly as before, except merge, dry-run, and verify JSON gain an archive:null field; with it, merge and dry-run JSON carry the path exactly as given as a plain string, and --dry-run shows the planned path and prefix and never creates the file. If writing the archive fails partway, the partial archive file is removed and the half-made output is cleaned up like other late failures (archive_failed), so the merge can simply be repeated. Repeating the flag, a missing value, and combining it with --verify are refused with invalid_archive before anything is written; verify a merged result without this flag, as usual (not with --verify)
+  --archive-prefix <prefix>  Folder prefix for the entries inside the --archive file (.tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, or .tzst): also --archive-prefix=<prefix>, once only, and only together with --archive. Without this flag the prefix is the output folder name plus /, so every entry sits under that folder. A custom prefix such as --archive-prefix rilis/v1 puts every entry under rilis/v1/ instead (one trailing / is added when missing), and --archive-prefix= (an empty value) means no prefix at all, so entries sit at the top of the archive for machine consumption. An absolute prefix, a .. or . segment, an empty segment such as a//b, a backslash, control characters including newline, and a prefix that is .git or starts with .git/ are refused with invalid_archive before anything is written; a dangerous prefix is never silently cleaned into a different one. Giving this flag without --archive, repeating it, a missing value, and combining it with --verify are also refused with invalid_archive before anything is written, and --dry-run shows the final prefix without creating anything (not with --verify)
   --stat                 Print a summary of the merged tree: total files, inserted and deleted lines, and binary files, plus the same numbers per source folder, in input order. After a merge it summarizes the new merge commit; with --verify it summarizes, in the same run, the tree of the merge commit being verified, so one CI step proves the merge and reports its size: hiji --verify --stat --json merged repo-a repo-b. The numbers count the contents of that tree against the empty tree (basis empty_tree), not the change against any one source, so deletions are 0 and insertions are the text lines present in the tree; a binary file counts as one file with no lines, an empty source folder reports 0 files, and an empty merged tree reports a valid zero summary. Identical statistics can come from different contents, and --stat by itself does not prove which sources were used, that the merge is complete, or where the contents originated; that proof is the verify verdict printed above the summary. The count is taken from the commit object with pinned git settings (core.autocrlf=false, core.eol=lf, diff.algorithm=myers, diff.indentHeuristic=false, --numstat -z --no-renames --no-ext-diff --no-textconv, no external diff driver or textconv, system/global git config and attributes ignored), so the same tree gives the same numbers on any machine. Once only and without a value; --stat=<anything> and repeating it are refused with invalid_stat before anything is checked or written. With --json the result carries a top-level stat object of the same shape in merge and verify modes {\"basis\":\"empty_tree\",\"tree_commit\":sha,\"tree_source\":\"merge_commit\"|\"verified_merge\"|\"head_unproven\"|\"trailer_unproven\",\"total\":{\"files\":N,\"insertions\":N,\"deletions\":0,\"binary_files\":N},\"per_source\":[{\"folder\":name,\"files\":N,\"insertions\":N,\"deletions\":0,\"binary_files\":N}],\"warnings\":[]} naming the commit whose tree was counted: verified_merge when the Hiji-Source trailers and parents prove it, head_unproven for an older result without trailers, trailer_unproven when trailers exist but the parents do not match. Without the flag every JSON form carries stat:null instead. Text verify prints the verdict first, then the evidence, then the labelled stat summary last. If verify fails but the tree can still be read, the summary is still shown and the exit code stays the verify failure; if no tree can be read (missing output, not a repository, no commits) stat stays null. If counting itself fails, the explicitly requested summary has failed, so the command exits 1 even when the merge or the verify itself succeeded: JSON ok is false with a failures entry coded stat_failed in verify mode (stat_failed_after_merge after a merge), stat still carries total:null with that code in warnings and no partial numbers, and the merged result, any --bundle/--archive companions, and the verify verdict are kept and reported as they are, so the merge never needs repeating just for the summary; when verify itself also fails, both failures are reported, the verify failure first, and the exit code stays the verify failure. Text prints the merge or verify verdict first and the stat failure after it. With --dry-run nothing is written and no numbers are invented: text shows a planned stat line and JSON carries stat:null with dry_run:true, because the merged tree does not exist yet; --verify --stat --dry-run is refused with invalid_verify_dry_run, --verify --stat --archive with invalid_archive, and --verify --bundle with --stat with invalid_bundle. --quiet still prints the stat lines (only the rest of the summary is suppressed), and when counting fails --quiet still shows the stat failure on stderr with exit 1, and --stat combines freely with --json and --verbose, and with --bundle and --archive in merge mode: hiji repo-a repo-b merged --stat --json, hiji --verify merged repo-a repo-b --stat\n  -q, --quiet            Suppress the human success summary on stdout, like git commit --quiet: a successful merge, --dry-run, or --verify prints nothing and exits 0, while errors still go to stderr with the same exit code as without the flag. Once only and without a value; --quiet=<anything>, -q<anything>, and repeating it are refused with invalid_quiet before anything is written, and combining it with --json is refused with invalid_quiet_json (the JSON schema is unchanged and has no quiet field). Combining it with --verify or --dry-run is fine: hiji --quiet, hiji -q, hiji --verify --quiet
   -v, --verbose          Print extra diagnostics to stderr only: per source the repository, folder, branch, head commit, and commit count, plus the output folder and the merge commit (for --dry-run, the plan and a clear note that nothing will be written; for --verify, the checks that passed). Stdout is exactly the same as without the flag, human text and JSON alike, and the JSON schema is unchanged with no verbose field, so hiji --verbose, hiji -v, hiji --verbose --json, hiji --verify --verbose, and hiji --dry-run --verbose are all fine. Once only and without a value; --verbose=<anything>, -v<anything> (other than the combined -vq/-qv below), and repeating it are refused with invalid_verbose before anything is written, and combining it with --quiet/-q, including -vq and -qv, is refused with invalid_verbose_quiet (a wrongly shaped verbose is reported first). Errors still go to stderr with the same exit code, and a refused verbose flag prints no diagnostics of its own
   --color[=<always|auto|never>]  Colour the human output labels, like git --color: bare --color means --color=always, --color=never never colours, and the default --color=auto colours only when the destination is a terminal (stdout for the summary, stderr for verbose diagnostics and errors, judged separately), unless NO_COLOR is set (any value, including empty) or TERM=dumb, both of which switch auto off; --color=always wins over NO_COLOR and TERM=dumb. Only mode/status/error labels are coloured (the success word, Dry run, verify pass/fail, the verbose: prefix, and the error prefix); paths, names, hashes, and values stay plain and every colour is closed with a reset. With --json, stdout stays one pure JSON object with no ANSI codes and no color field, while verbose diagnostics on stderr follow the stderr colour decision. Combining it with --quiet, --verbose, --verify, or --dry-run is fine: hiji --color, hiji --color=always, hiji --color=never, hiji --verify --color=always, hiji --dry-run --color=never. A separate value word is not taken (write --color=always, not --color always). Once only; any other value (including empty or different capitalization) and repeating it are refused with invalid_color before anything is written
@@ -6045,11 +6049,11 @@ fn validasi_archive_prefix(teks: &str) -> Result<String, String> {
 /// .tar.lzo run 30 Des 07.01, .tar.lz run
 /// 30 Des 08.01, tim
 /// Zeus+Aegir+Ra):
-/// tujuh belas akhiran .tar, .tar.gz, .tgz, .zip,
+/// delapan belas akhiran .tar, .tar.gz, .tgz, .zip,
 /// .tar.xz, .tar.zst, .tar.bz2, .tar.lz4,
 /// .tar.br, .tar.lzma, .tar.7z, .tar.zpaq,
-/// .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2
-/// dengan nama
+/// .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2,
+/// .tzst dengan nama
 /// dasar tidak kosong, dicocokkan dari yang
 /// terpanjang dan tidak peka huruf besar/kecil
 /// ASCII saja (Varuna): .ZIP = zip, .Tar.Gz =
@@ -6059,7 +6063,8 @@ fn validasi_archive_prefix(teks: &str) -> Result<String, String> {
 /// .tar.LZMA = tar.lzma, .tar.7Z = tar.7z,
 /// .tar.ZPAQ = tar.zpaq, .tar.RZ = tar.rz,
 /// .tar.LZO = tar.lzo, .tar.LZ = tar.lz,
-/// .TXZ = tar.xz, .TBZ2 = tar.bz2;
+/// .TXZ = tar.xz, .TBZ2 = tar.bz2,
+/// .TZST = tar.zst;
 /// aksara mirip Unicode
 /// tidak ikut dilipat. Hanya pencocokan
 /// akhirannya yang dinormalkan; nama berkas,
@@ -6067,10 +6072,11 @@ fn validasi_archive_prefix(teks: &str) -> Result<String, String> {
 /// seperti diberikan, label format kanonis
 /// huruf kecil, dan tidak ada field format
 /// JSON baru (Set/Gna). .txz alias pendek
-/// tar.xz dan .tbz2 alias pendek tar.bz2 yang
-/// sama persis (run 30 Des 09.01 + 10.01,
+/// tar.xz, .tbz2 alias pendek tar.bz2, dan
+/// .tzst alias pendek tar.zst yang sama
+/// persis (run 30 Des 09.01 + 10.01 + 11.01,
 /// preseden .tgz alias tar.gz): format
-/// kanonisnya tar.xz/tar.bz2, jadi label,
+/// kanonisnya tar.xz/tar.bz2/tar.zst, jadi label,
 /// format git, dan pipa kompresornya persis
 /// jalur akhiran panjangnya. .tgz alias pendek
 /// tar+gzip yang sama persis, diteruskan ke
@@ -6093,7 +6099,9 @@ fn validasi_archive_prefix(teks: &str) -> Result<String, String> {
 /// .tar.tar.lzo, .tar.lz.zip, .tar.lz.tgz,
 /// .tar.tar.lz, .tar.txz, .txz.zip,
 /// .txz.tgz, .tar.tbz2, .tbz2.zip,
-/// .tbz2.tgz, .tbz2.txz, .tbz2.gz bukan
+/// .tbz2.tgz, .tbz2.txz, .tbz2.gz, .tar.tzst,
+/// .tzst.zip, .tzst.tgz, .tzst.txz,
+/// .tzst.tbz2, .tzst.gz bukan
 /// format sah, begitu juga
 /// .zip.gz, .gz/.xz/.zst/.bz2/.lz4/.br/.lzma/
 /// .7z/.zpaq/.rz/.lzo/.lz saja, .zip.xz, .tar.xz.gz,
@@ -6101,7 +6109,7 @@ fn validasi_archive_prefix(teks: &str) -> Result<String, String> {
 /// .tar.lzma.gz, .tar.7z.gz, .tar.zpaq.gz,
 /// .tar.rz.gz, .tar.lzo.gz, .tar.lz.gz,
 /// spasi/titik ekor, nama
-/// persis ketujuh belas akhiran itu dalam
+/// persis kedelapan belas akhiran itu dalam
 /// kapitalisasi apa pun, dan nama yang cuma
 /// titik sebelum akhirannya (..zip, ..tar.gz,
 /// Tefnut). Sebaliknya .tar.zip adalah zip,
@@ -6111,6 +6119,7 @@ fn validasi_archive_prefix(teks: &str) -> Result<String, String> {
 /// .hidden.tar.7z, .hidden.tar.zpaq,
 /// .hidden.tar.rz, .hidden.tar.lzo,
 /// .hidden.tar.lz, .hidden.txz, .hidden.tbz2,
+/// .hidden.tzst,
 /// hasil..ZIP (nama dasar "hasil."), dan
 /// arsip.zip.zip sah, sama seperti aturan
 /// akhiran lama. Akhiran adalah satu-satunya
@@ -6191,6 +6200,27 @@ fn format_archive(teks: &str) -> Option<&'static str> {
         ".tar.rz.tbz2",
         ".tar.lzo.tbz2",
         ".tar.lz.tbz2",
+        ".tar.tzst",
+        ".tzst.zip",
+        ".tzst.tgz",
+        ".tzst.txz",
+        ".tzst.tbz2",
+        ".tgz.tzst",
+        ".zip.tzst",
+        ".txz.tzst",
+        ".tbz2.tzst",
+        ".tar.gz.tzst",
+        ".tar.xz.tzst",
+        ".tar.zst.tzst",
+        ".tar.bz2.tzst",
+        ".tar.lz4.tzst",
+        ".tar.br.tzst",
+        ".tar.lzma.tzst",
+        ".tar.7z.tzst",
+        ".tar.zpaq.tzst",
+        ".tar.rz.tzst",
+        ".tar.lzo.tzst",
+        ".tar.lz.tzst",
     ]
     .iter()
     .any(|tumpuk| kecil.ends_with(tumpuk))
@@ -6209,6 +6239,15 @@ fn format_archive(teks: &str) -> Option<&'static str> {
         // sesudah .tar.xz yang lebih panjang.
         (".txz", "tar.xz"),
         (".tar.zst", "tar.zst"),
+        // .tzst alias pendek tar.zst yang sama
+        // persis (run 30 Des 11.01, preseden
+        // .tgz/.txz/.tbz2): format kanonisnya
+        // tar.zst, jadi label tar+zstd, format
+        // git tar.zst bila terdaftar, dan pipa
+        // zstd argv -q -c yang sama persis;
+        // dicocokkan sesudah .tar.zst yang lebih
+        // panjang.
+        (".tzst", "tar.zst"),
         (".tar.bz2", "tar.bz2"),
         // .tbz2 alias pendek tar.bz2 yang sama
         // persis (run 30 Des 10.01, preseden
@@ -6294,7 +6333,8 @@ fn label_archive(teks: &str) -> &'static str {
 /// lzip di PATH, kesebelasnya
 /// membaca tar dari stdin dan menulis hasil
 /// kompresinya ke stdout tanpa shell dan
-/// tanpa env BZIP/BZIP2/XZ_DEFAULTS/XZ_OPT/RZIP/
+/// tanpa env ZSTD_CLEVEL/ZSTD_NBTHREADS/
+/// BZIP/BZIP2/XZ_DEFAULTS/XZ_OPT/RZIP/
 /// LZOP/LZOP_OPT/LZIP
 /// (Osiris/Thoth/Set). Format lain None:
 /// tar/tar.gz/tgz/zip selalu urusan git archive
@@ -6589,8 +6629,12 @@ fn kompresor_tersedia(alat: &str) -> bool {
     }
     Command::new(alat)
         .arg("--version")
-        // BZIP/BZIP2 dari env bisa menyuntikkan
+        // ZSTD_CLEVEL/ZSTD_NBTHREADS dan
+        // BZIP/BZIP2 dari env bisa mengubah
+        // tingkat/utas zstd dan menyuntikkan
         // opsi ke bzip2; dibuang selalu (Osiris).
+        .env_remove("ZSTD_CLEVEL")
+        .env_remove("ZSTD_NBTHREADS")
         .env_remove("BZIP")
         .env_remove("BZIP2")
         .env_remove("XZ_DEFAULTS")
@@ -6627,7 +6671,7 @@ fn archive_format_tidak_didukung(stderr: &str, format: &str) -> bool {
 /// soal format): nama berakhiran .tar, .tar.gz,
 /// .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2,
 /// .tar.lz4, .tar.br, .tar.lzma, .tar.7z,
-/// .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, atau .tbz2 dalam
+/// .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, atau .tzst dalam
 /// kapitalisasi apa pun dengan nama dasar tidak
 /// kosong,
 /// belum ada
@@ -6642,15 +6686,15 @@ fn validasi_archive(args: &Args) -> Result<(), String> {
     let Some(teks) = &args.archive else { return Ok(()) };
     if teks.trim().is_empty() || teks.chars().any(|c| c.is_control()) {
         return Err(
-            "waduh, --archive butuh path berkas .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, atau .tbz2, mis. --archive hasil.tbz2".to_string(),
+            "waduh, --archive butuh path berkas .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, atau .tzst, mis. --archive hasil.tzst".to_string(),
         );
     }
-    // Hanya tujuh belas akhiran, kapitalisasi bebas,
+    // Hanya delapan belas akhiran, kapitalisasi bebas,
     // dengan nama dasar tidak kosong
     // (Kratos/Persephone/Hephaestus/Isis run
     // 21.01, tim Zeus+Aegir+Ra run 22.01 dan
     // 30 Des 00.01): .ZIP/.Tar.Gz/.TGZ/.tar.XZ/
-    // .tar.ZST/.tar.BZ2/.TXZ/.TBZ2 setara bentuk huruf
+    // .tar.ZST/.tar.BZ2/.TXZ/.TBZ2/.TZST setara bentuk huruf
     // kecilnya; .tar.tgz, .tgz.zip,
     // .tar.gz.zip, .zip.gz, .gz/.xz/.zst/.bz2
     // saja, .tar.xz.zip, .tar.zst.zip,
@@ -6663,14 +6707,16 @@ fn validasi_archive(args: &Args) -> Result<(), String> {
     // .tar.lzo.tgz, .tar.tar.lzo, .tar.lz.zip,
     // .tar.lz.tgz, .tar.tar.lz, .tar.txz,
     // .txz.zip, .tar.tbz2, .tbz2.zip,
-    // .tbz2.tgz, .tbz2.txz, .tbz2.gz, .zip.xz,
+    // .tbz2.tgz, .tbz2.txz, .tbz2.gz, .tar.tzst,
+    // .tzst.zip, .tzst.tgz, .tzst.txz,
+    // .tzst.tbz2, .tzst.gz, .zip.xz,
     // .tar.xz.gz, .tar.bz2.gz, .tar.lz4.gz,
     // .tar.br.gz, .tar.lzma.gz, .tar.7z.gz,
     // .tar.zpaq.gz, .tar.rz.gz, .tar.lzo.gz, .tar.lz.gz,
     // .lzma/.7z/.zpaq/.rz/.lzo/.lz saja,
     // ekstensi asing, tanpa ekstensi,
     // titik/spasi sesudah akhiran, nama persis
-    // ketujuh belas akhiran, dan nama cuma titik
+    // kedelapan belas akhiran, dan nama cuma titik
     // sebelum akhiran semuanya ditolak
     // invalid_archive yang sama sebelum output
     // dibuat, dry-run dan gabung sepakat
@@ -6678,7 +6724,7 @@ fn validasi_archive(args: &Args) -> Result<(), String> {
     // eksplisit.
     if format_archive(teks).is_none() {
         return Err(format!(
-            "waduh, berkas arsip {teks} harus berakhiran .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, atau .tbz2 (huruf besar/kecil akhiran bebas, mis. .ZIP, .Tar.Gz, .tar.XZ, .tar.BZ2, .tar.LZ4, .tar.BR, .tar.LZMA, .tar.7Z, .tar.ZPAQ, .tar.RZ, .tar.LZO, .tar.LZ, .TXZ, .TBZ2) dengan nama sebelum akhiran itu, mis. --archive hasil.tar, --archive hasil.tar.gz, --archive hasil.tgz, --archive hasil.zip, --archive hasil.tar.xz, --archive hasil.tar.zst, --archive hasil.tar.bz2, --archive hasil.tar.lz4, --archive hasil.tar.br, --archive hasil.tar.lzma, --archive hasil.tar.7z, --archive hasil.tar.zpaq, --archive hasil.tar.rz, --archive hasil.tar.lzo, atau --archive hasil.tar.lz, --archive hasil.txz, atau --archive hasil.tbz2; format lain seperti .RAR, .tar.tgz, .tgz.zip, .tar.gz.zip, .tar.xz.zip, .tar.bz2.zip, .tar.lz4.zip, .tar.br.zip, .tar.lzma.zip, .tar.7z.zip, .tar.tar.7z, .tar.zpaq.zip, .tar.tar.zpaq, .tar.rz.zip, .tar.tar.rz, .tar.lzo.zip, .tar.tar.lzo, .tar.lz.zip, .tar.tar.lz, .tgz.lz4, .tgz.br, .tgz.lzma, .tgz.zpaq, .tgz.rz, .tgz.lzo, .tgz.lz, .tar.txz, .txz.zip, .txz.tgz, .txz.gz, .tar.tbz2, .tbz2.zip, .tbz2.tgz, .tbz2.txz, .tbz2.gz, .zip.xz, dan .bz2/.lz4/.br/.lzma/.7z/.zpaq/.rz/.lzo/.lz saja tidak didukung"
+            "waduh, berkas arsip {teks} harus berakhiran .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, atau .tzst (huruf besar/kecil akhiran bebas, mis. .ZIP, .Tar.Gz, .tar.XZ, .tar.BZ2, .tar.LZ4, .tar.BR, .tar.LZMA, .tar.7Z, .tar.ZPAQ, .tar.RZ, .tar.LZO, .tar.LZ, .TXZ, .TBZ2, .TZST) dengan nama sebelum akhiran itu, mis. --archive hasil.tar, --archive hasil.tar.gz, --archive hasil.tgz, --archive hasil.zip, --archive hasil.tar.xz, --archive hasil.tar.zst, --archive hasil.tar.bz2, --archive hasil.tar.lz4, --archive hasil.tar.br, --archive hasil.tar.lzma, --archive hasil.tar.7z, --archive hasil.tar.zpaq, --archive hasil.tar.rz, --archive hasil.tar.lzo, atau --archive hasil.tar.lz, --archive hasil.txz, --archive hasil.tbz2, atau --archive hasil.tzst; format lain seperti .RAR, .tar.tgz, .tgz.zip, .tar.gz.zip, .tar.xz.zip, .tar.bz2.zip, .tar.lz4.zip, .tar.br.zip, .tar.lzma.zip, .tar.7z.zip, .tar.tar.7z, .tar.zpaq.zip, .tar.tar.zpaq, .tar.rz.zip, .tar.tar.rz, .tar.lzo.zip, .tar.tar.lzo, .tar.lz.zip, .tar.tar.lz, .tgz.lz4, .tgz.br, .tgz.lzma, .tgz.zpaq, .tgz.rz, .tgz.lzo, .tgz.lz, .tar.txz, .txz.zip, .txz.tgz, .txz.gz, .tar.tbz2, .tbz2.zip, .tbz2.tgz, .tbz2.txz, .tbz2.gz, .tar.tzst, .tzst.zip, .tzst.tgz, .tzst.txz, .tzst.tbz2, .tzst.gz, .zip.xz, dan .zst/.bz2/.lz4/.br/.lzma/.7z/.zpaq/.rz/.lzo/.lz saja tidak didukung"
         ));
     }
     let tujuan = Path::new(teks);
@@ -9065,7 +9111,9 @@ fn kerjakan(
     // archive --list); bila tidak, tar yang sama
     // persis dialirkan lewat alat
     // xz/zstd/bzip2/lz4/brotli/xz/7zz/7z/7za/zpaq/
-    // rzip/lzop/lzip di PATH (bzip2 tingkat dipaku 6, brotli
+    // rzip/lzop/lzip di PATH (zstd dengan
+    // ZSTD_CLEVEL/ZSTD_NBTHREADS dibuang,
+    // bzip2 tingkat dipaku 6, brotli
     // kualitas dipaku 6, tar.lzma xz
     // --format=lzma -6 --compress --stdout
     // --threads=1 dengan XZ_DEFAULTS/XZ_OPT
@@ -9081,7 +9129,7 @@ fn kerjakan(
     // archive_format_unsupported sebelum berkas
     // tujuan dibuat dan tidak pernah diam-diam
     // jatuh ke format lain berlabel nama itu
-    // (Poseidon); isi pohon ketujuh belas akhiran sama,
+    // (Poseidon); isi pohon kedelapan belas akhiran sama,
     // byte/ukuran/kecepatan kompresi tidak
     // dijanjikan (Jord/Fuxi).
     // Alat yang benar-benar dipakai dicatat buat
@@ -9218,6 +9266,8 @@ fn kerjakan(
                 let stdout_git = anak_git.stdout.take().expect("stdout git dipipa");
                 let anak_kompresor = Command::new(alat)
                     .args(argumen)
+                    .env_remove("ZSTD_CLEVEL")
+                    .env_remove("ZSTD_NBTHREADS")
                     .env_remove("BZIP")
                     .env_remove("BZIP2")
                     .env_remove("XZ_DEFAULTS")
@@ -14416,7 +14466,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
             return Err(gagal_awal(
                 &args,
                 "invalid_archive",
-                "waduh, --archive butuh path berkas .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, atau .tbz2, mis. --archive hasil.tbz2".to_string(),
+                "waduh, --archive butuh path berkas .tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, atau .tzst, mis. --archive hasil.tzst".to_string(),
             ));
         }
         if args.archive_prefix_dobel {
@@ -14437,7 +14487,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
             return Err(gagal_awal(
                 &args,
                 "invalid_archive",
-                "waduh, --archive-prefix cuma boleh bareng --archive <berkas.tar|berkas.tar.gz|berkas.tgz|berkas.zip|berkas.tar.xz|berkas.tar.zst|berkas.tar.bz2|berkas.tar.lz4|berkas.tar.br|berkas.tar.lzma|berkas.tar.7z|berkas.tar.zpaq|berkas.tar.rz|berkas.tar.lzo|berkas.tar.lz|berkas.txz|berkas.tbz2>".to_string(),
+                "waduh, --archive-prefix cuma boleh bareng --archive <berkas.tar|berkas.tar.gz|berkas.tgz|berkas.zip|berkas.tar.xz|berkas.tar.zst|berkas.tar.bz2|berkas.tar.lz4|berkas.tar.br|berkas.tar.lzma|berkas.tar.7z|berkas.tar.zpaq|berkas.tar.rz|berkas.tar.lzo|berkas.tar.lz|berkas.txz|berkas.tbz2|berkas.tzst>".to_string(),
             ));
         }
         if let Some(prefix) = &args.archive_prefix {
@@ -18592,7 +18642,7 @@ mod tests {
         // 14.01 + 15.01 + 16.01 + 21.01 + 22.01 +
         // 30 Des 00.01, tim Zeus+Aegir+Ra):
         // .ZIP/.Tar.Gz/.TGZ/.tar.XZ/.tar.ZST/
-        // .tar.BZ2/.TXZ/.TBZ2 setara bentuk huruf kecilnya;
+        // .tar.BZ2/.TXZ/.TBZ2/.TZST setara bentuk huruf kecilnya;
         // .tar.tgz/.tgz.zip/.tar.gz.zip/.zip.gz/
         // .gz saja/nama kosong/spasi ekor bukan
         // format sah, begitu juga .xz/.zst/.bz2
@@ -18627,6 +18677,11 @@ mod tests {
         assert_eq!(format_archive("hasil.tbz2"), Some("tar.bz2"));
         assert_eq!(format_archive(".hidden.tbz2"), Some("tar.bz2"));
         assert_eq!(format_archive("folder/hasil.tbz2"), Some("tar.bz2"));
+        // .tzst alias murni .tar.zst (run 30 Des
+        // 11.01): format kanonis tar.zst persis.
+        assert_eq!(format_archive("hasil.tzst"), Some("tar.zst"));
+        assert_eq!(format_archive(".hidden.tzst"), Some("tar.zst"));
+        assert_eq!(format_archive("folder/hasil.tzst"), Some("tar.zst"));
         assert_eq!(format_archive("arsip.v1.tar.xz"), Some("tar.xz"));
         assert_eq!(format_archive("arsip hasil.tar.zst"), Some("tar.zst"));
         assert_eq!(format_archive("folder saya/x.tar.tar.gz"), Some("tar.gz"));
@@ -18656,7 +18711,7 @@ mod tests {
         assert_eq!(format_archive("folder/hasil.tar.lz"), Some("tar.lz"));
         assert_eq!(format_archive("folder/hasil.tar.bz2"), Some("tar.bz2"));
         assert_eq!(format_archive("folder/hasil.tar.xz"), Some("tar.xz"));
-        // Kapitalisasi apa pun ketujuh belas akhiran
+        // Kapitalisasi apa pun kedelapan belas akhiran
         // setara bentuk huruf kecilnya (run 22.01).
         for (nama, format) in [
             ("hasil.TAR", "tar"),
@@ -18704,6 +18759,8 @@ mod tests {
             ("hasil.TxZ", "tar.xz"),
             ("hasil.TBZ2", "tar.bz2"),
             ("hasil.TbZ2", "tar.bz2"),
+            ("hasil.TZST", "tar.zst"),
+            ("hasil.TzSt", "tar.zst"),
             (".hasil.ZIP", "zip"),
             ("hasil..ZIP", "zip"),
             ("folder/HASIL.Tar.Gz", "tar.gz"),
@@ -18911,6 +18968,27 @@ mod tests {
             "hasil.tbz2/",
             "hasil.Tar.Tbz2",
             "hasil.TBZ2.ZIP",
+            "hasil.tar.tzst",
+            "hasil.tzst.zip",
+            "hasil.tzst.tgz",
+            "hasil.tzst.txz",
+            "hasil.tzst.tbz2",
+            "hasil.tzst.gz",
+            "hasil.tgz.tzst",
+            "hasil.zip.tzst",
+            "hasil.txz.tzst",
+            "hasil.tbz2.tzst",
+            "hasil.tar.zst.tzst",
+            "hasil.tar.gz.tzst",
+            "hasil.tar.lz.tzst",
+            ".tzst",
+            "folder/.tzst",
+            "..tzst",
+            "hasil.tzst ",
+            "hasil.tzst.",
+            "hasil.tzst/",
+            "hasil.Tar.Tzst",
+            "hasil.TZST.ZIP",
             "hasil.Tar.Zpaq.Zip",
             "hasil.Tar.7Z.Zip",
             "hasil.Tar.Lzma.Zip",
@@ -18976,6 +19054,8 @@ mod tests {
         assert_eq!(label_archive("hasil.TXZ"), "tar+xz");
         assert_eq!(label_archive("hasil.tbz2"), "tar+bzip2");
         assert_eq!(label_archive("hasil.TBZ2"), "tar+bzip2");
+        assert_eq!(label_archive("hasil.tzst"), "tar+zstd");
+        assert_eq!(label_archive("hasil.TZST"), "tar+zstd");
         // Alat kompresor luar cuma buat sepuluh format
         // pipa; format lama tetap urusan git.
         // Tingkat bzip2 dipaku eksplisit -6
@@ -19136,18 +19216,18 @@ mod tests {
             "fatal: not a git repository",
             "zip"
         ));
-        // Semua permukaan resmi menyebut ketujuh belas
+        // Semua permukaan resmi menyebut kedelapan belas
         // akhiran dan aturan tidak peka hurufnya
         // (Sol/Thoth/Ran/Gna): help, completion
         // ketiga shell (saringan akhiran ikut
         // menyarankan kapitalisasi apa pun), man
         // + contoh campuran.
-        assert!(usage().contains(".tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, or .tbz2"));
+        assert!(usage().contains(".tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, or .tzst"));
         assert!(usage().contains(
             "Archive endings are case-insensitive; .ZIP, .Tar.Gz, and .TGZ are equivalent to their lower-case forms"
         ));
         assert!(skrip_completion("bash").contains(
-            "*.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]|*.[tT][aA][rR].[lL][zZ][mM][aA]|*.[tT][aA][rR].7[zZ]|*.[tT][aA][rR].[zZ][pP][aA][qQ]|*.[tT][aA][rR].[rR][zZ]|*.[tT][aA][rR].[lL][zZ][oO]|*.[tT][aA][rR].[lL][zZ]|*.[tT][xX][zZ]|*.[tT][bB][zZ]2"
+            "*.[tT][aA][rR]|*.[tT][aA][rR].[gG][zZ]|*.[tT][gG][zZ]|*.[zZ][iI][pP]|*.[tT][aA][rR].[xX][zZ]|*.[tT][aA][rR].[zZ][sS][tT]|*.[tT][aA][rR].[bB][zZ]2|*.[tT][aA][rR].[lL][zZ]4|*.[tT][aA][rR].[bB][rR]|*.[tT][aA][rR].[lL][zZ][mM][aA]|*.[tT][aA][rR].7[zZ]|*.[tT][aA][rR].[zZ][pP][aA][qQ]|*.[tT][aA][rR].[rR][zZ]|*.[tT][aA][rR].[lL][zZ][oO]|*.[tT][aA][rR].[lL][zZ]|*.[tT][xX][zZ]|*.[tT][bB][zZ]2|*.[tT][zZ][sS][tT]"
         ));
         assert!(skrip_completion("zsh").contains("*.[tT][gG][zZ](-.)"));
         assert!(skrip_completion("zsh").contains("*.[zZ][iI][pP](-.)"));
@@ -19161,7 +19241,7 @@ mod tests {
         assert!(skrip_completion("zsh").contains("*.[tT][aA][rR].[zZ][pP][aA][qQ](-.)"));
         assert!(skrip_completion("zsh").contains("*.[tT][aA][rR].[rR][zZ](-.)"));
         assert!(skrip_completion("zsh").contains("*.[tT][aA][rR].[lL][zZ][oO](-.)"));
-        assert!(skrip_completion("zsh").contains("*.[tT][aA][rR].[lL][zZ](-.) *.[tT][xX][zZ](-.) *.[tT][bB][zZ]2(-.)"));
+        assert!(skrip_completion("zsh").contains("*.[tT][aA][rR].[lL][zZ](-.) *.[tT][xX][zZ](-.) *.[tT][bB][zZ]2(-.) *.[tT][zZ][sS][tT](-.)"));
         let fish = skrip_completion("fish");
         assert!(fish.contains("__fish_complete_suffix .tar"));
         assert!(fish.contains(" .Tar.Gz"));
@@ -19190,10 +19270,12 @@ mod tests {
         assert!(fish.contains(" .TXZ"));
         assert!(fish.contains(" .tbz2 "));
         assert!(fish.contains(" .TBZ2"));
+        assert!(fish.contains(" .tzst "));
+        assert!(fish.contains(" .TZST"));
         let man = halaman_man();
         assert!(
-            man.contains(".tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, or .tbz2"),
-            "man tanpa ketujuh belas akhiran arsip"
+            man.contains(".tar, .tar.gz, .tgz, .zip, .tar.xz, .tar.zst, .tar.bz2, .tar.lz4, .tar.br, .tar.lzma, .tar.7z, .tar.zpaq, .tar.rz, .tar.lzo, .tar.lz, .txz, .tbz2, or .tzst"),
+            "man tanpa kedelapan belas akhiran arsip"
         );
         assert!(man.contains("merged.tgz"), "man tanpa contoh .tgz");
         assert!(man.contains("merged.zip"), "man tanpa contoh .zip");
@@ -19210,6 +19292,7 @@ mod tests {
         assert!(man.contains("merged.tar.lz\n"), "man tanpa contoh .tar.lz");
         assert!(man.contains("merged.txz\n"), "man tanpa contoh .txz");
         assert!(man.contains("merged.tbz2\n"), "man tanpa contoh .tbz2");
+        assert!(man.contains("merged.tzst\n"), "man tanpa contoh .tzst");
         assert!(
             man.contains("case\\-insensitive"),
             "man tanpa aturan akhiran tidak peka huruf"
