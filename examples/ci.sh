@@ -20,7 +20,7 @@
 #                .tar.lz4, .tar.br,
 #                .tar.lzma, .tar.7z,
 #                .tar.zpaq, .tar.rz,
-#                .tar.lzo, .tar.lz, .txz, .tbz2, or .tzst, in
+#                .tar.lzo, .tar.lz, .txz, .tbz2, .tzst, or .tlz, in
 #                any capitalisation, because
 #                archive endings are case-insensitive and
 #                .ZIP, .Tar.Gz, .TGZ, .TXZ, .TBZ2, and .TZST are equivalent to
