@@ -1,9 +1,9 @@
 #!/bin/sh
 # Official Hiji CI example: merge three repositories and prove the
 # result, in three checked stages plus fourth .tar.br,
-# fifth .tar.lzma, sixth .tar.7z, seventh .tar.zpaq, and
-# eighth .tar.rz archive stages that run when this
-# machine can write those formats:
+# fifth .tar.lzma, sixth .tar.7z, seventh .tar.zpaq,
+# eighth .tar.rz, and ninth .tar.lzo archive stages that
+# run when this machine can write those formats:
 #
 #   1. dry-run   hiji --output <merged> <a> <b> <c> --dry-run --json
 #   2. gabung    hiji --output <merged> <a> <b> <c> --json
@@ -16,7 +16,8 @@
 #                .tar.xz, .tar.zst, .tar.bz2,
 #                .tar.lz4, .tar.br,
 #                .tar.lzma, .tar.7z,
-#                .tar.zpaq, or .tar.rz, in
+#                .tar.zpaq, .tar.rz, or
+#                .tar.lzo, in
 #                any capitalisation, because
 #                archive endings are case-insensitive and
 #                .ZIP, .Tar.Gz, and .TGZ are equivalent to
@@ -104,6 +105,23 @@
 #                writing another format under a
 #                .tar.rz name. The recipient also needs
 #                rzip tooling.
+#   9. archive-lzo  a seventh merge writing
+#                merged.tar.lzo, checked in the JSON.
+#                This stage runs only when the local git
+#                provides a tar.lzo archive format or
+#                lzop is on PATH (hiji pipes the tar
+#                through lzop without a shell at the
+#                pinned arguments -6 -c - then, tar on
+#                stdin and the archive on stdout, with
+#                LZOP and LZOP_OPT cleared); without
+#                either it is skipped with a note
+#                instead of failing, and hiji itself
+#                would fail that merge with
+#                archive_format_unsupported before
+#                creating the archive file, never
+#                writing another format under a
+#                .tar.lzo name. The recipient also
+#                needs lzop tooling.
 #
 # Three sources, not two: three is the smallest example that proves
 # histories accumulate and the merge commit gets one parent per
@@ -121,17 +139,17 @@
 #                    HIJI_WORK_DIR           (default: $HIJI_WORK_DIR/merged)
 #
 # Prerequisites: git, jq, and hiji (or HIJI_BIN) on PATH;
-# brotli, xz, a 7zz/7z/7za tool, zpaq, and rzip are
+# brotli, xz, a 7zz/7z/7za tool, zpaq, rzip, and lzop are
 # optional and only enable the archive-br,
-# archive-lzma, archive-7z, archive-zpaq, and
-# archive-rz stages. This is a
+# archive-lzma, archive-7z, archive-zpaq, archive-rz, and
+# archive-lzo stages. This is a
 # POSIX shell script, tested on Linux and macOS shells; on Windows
 # run it from Git Bash or WSL, not from cmd or PowerShell.
 #
 # The script stops at the first failing stage, exits non-zero, and
 # names the stage (dry-run, gabung, verify, archive-br,
-# archive-lzma, archive-7z, archive-zpaq, or
-# archive-rz) on
+# archive-lzma, archive-7z, archive-zpaq, archive-rz, or
+# archive-lzo) on
 # stderr together
 # with that stage's JSON, including its failures list verbatim.
 # That includes a failed --stat count: the summary is requested
@@ -344,6 +362,21 @@ if git archive --list 2>/dev/null | grep -qx 'tar.rz' \
     || fail_setup "merged.tar.rz archive was not written"
 else
   echo "ci example note: archive-rz stage skipped, no tar.rz format in the local git and no rzip on PATH"
+fi
+
+# Stage 9: .tar.lzo archive, only when this machine can
+# write it (a tar.lzo format from the local git, or lzop
+# on PATH).
+if git archive --list 2>/dev/null | grep -qx 'tar.lzo' \
+  || command -v lzop >/dev/null 2>&1; then
+  run_stage archive-lzo "$WORK/archive-lzo.json" \
+    '.ok == true and (.sources | length) == 3 and (.archive | endswith("merged.tar.lzo")) and (.failures | length) == 0' \
+    "$HIJI_BIN" --output "$WORK/merged-lzo" "$REPO_A" "$REPO_B" "$REPO_C" \
+    --archive "$WORK/merged.tar.lzo" --json
+  [ -s "$WORK/merged.tar.lzo" ] \
+    || fail_setup "merged.tar.lzo archive was not written"
+else
+  echo "ci example note: archive-lzo stage skipped, no tar.lzo format in the local git and no lzop on PATH"
 fi
 
 echo "ci example ok: merged repository at $OUTPUT, archive at $WORK/merged.Tar.Gz"
