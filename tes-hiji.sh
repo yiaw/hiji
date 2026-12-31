@@ -384,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4537,7 +4537,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4785,7 +4785,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4970,7 +4970,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5208,7 +5208,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5421,7 +5421,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5525,7 +5525,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5604,7 +5604,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5690,7 +5690,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5757,7 +5757,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5892,7 +5892,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 
 
 
@@ -6002,7 +6002,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6192,7 +6192,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6357,7 +6357,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 
@@ -7688,7 +7688,7 @@ CONTOH77="$AKAR/examples/ci.sh"
 [ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
 grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
   || gagal "README tidak menautkan examples/ci.sh"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 buat_repo ci77-a "isi CI A"
 buat_repo ci77-b "isi CI B"
 buat_repo ci77-c "isi CI C"
@@ -7917,7 +7917,7 @@ grep -qF "hiji --completion zsh > _hiji" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion zsh"
 grep -qF "hiji --completion fish >" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion fish"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 # halaman manual --man (0.56.0, tim Zeus+Aegir+Ra,
@@ -7949,7 +7949,7 @@ cmp -s "$TMP/man79.txt" "$TMP/man79-nogit.txt" \
 # struktur roff: .TH versi crate + tanggal tetap,
 # section wajib, murni ASCII tanpa ANSI/NUL,
 # newline akhir, tidak ada baris makro asing
-head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.82.0" "User Commands"' \
+head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.83.0" "User Commands"' \
   || gagal "--man baris .TH salah: $(head -1 "$TMP/man79.txt")"
 for bagian79 in ".SH NAME" ".SH SYNOPSIS" ".SH DESCRIPTION" ".SH OPTIONS" \
     ".SH EXAMPLES" ".EX" ".EE" '.SH "EXIT STATUS"' '.SH "SEE ALSO"'; do
@@ -8055,7 +8055,7 @@ grep -qF "hiji --man > hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh hiji --man > hiji.1"
 grep -qF "hiji --man > ~/.local/share/man/man1/hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang man page"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 
@@ -8126,7 +8126,7 @@ grep -q 'invalid_message_template' "$TMP/out80j.json" \
   || gagal "template stdin tidak berkode invalid_message_template"
 grep -qF -- "--message-file - --json" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pipe stdin"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 
@@ -8372,7 +8372,7 @@ grep -qF -- '\-\-archive\-prefix' "$TMP/man81.txt" \
   || gagal "man tidak memuat --archive-prefix"
 grep -qF "hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 
@@ -8633,7 +8633,7 @@ grep -qF "not proof of source origin or authenticity" "$AKAR/README.md" \
   || gagal "README tidak menyebut arsip bukan bukti asal"
 grep -qF "gzip bytes are not promised identical" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte gzip tidak dijanjikan identik"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 
@@ -8930,7 +8930,7 @@ grep -qF "zip bytes are likewise not" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte zip tidak dijanjikan identik"
 grep -qF 'merged.Tar.Gz' "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut merged.Tar.Gz"
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 # 84. --archive <berkas.tgz>: alias pendek tar+gzip
@@ -16494,7 +16494,7 @@ grep -qF ".tbz, in" "$AKAR/examples/ci.sh" \
 grep -qF "archive-lrz" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak punya tahap archive-lrz .tar.lrz"
 
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 
@@ -17686,7 +17686,118 @@ grep -qF 'U+3164' "$AKAR/README.md" \
 grep -qF 'not fraud detection' "$AKAR/README.md" \
   || gagal "README tidak jujur soal batas daftar karakter tak terlihat"
 
-[ "$("$BIN" --version)" = "hiji 0.82.0" ] || gagal "version bukan hiji 0.82.0"
+
+# --- 115. nama folder tujuan yang menjadi
+# .git/nama cadangan Windows sesudah NFKC
+# ditolak invalid_folder_name sebelum menulis
+# (0.83.0, tim Zeus+Aegir+Ra): lebar penuh,
+# superskrip, berekstensi; pesan menyebut
+# bentuk NFKC-nya; nama lebar penuh/beraksen
+# yang tidak menjadi cadangan, COM0/LPT0, dan
+# COM superskrip 10 (menjadi COM10) lolos apa
+# adanya tanpa ditulis ulang; --verify tidak
+# ikut menolak hasil yang sudah ada.
+buat_repo "nfkc115-sumber/repo-a" "isi A115"
+buat_repo "nfkc115-sumber/repo-b" "isi B115"
+for spek in \
+  "con-lebar:ff23+ff2f+ff2e" \
+  "con-lebar-txt:ff23+ff2f+ff2e+.txt" \
+  "com-superskrip:COM+b9" \
+  "com-superskrip-log:COM+b9+.log" \
+  "git-lebar:ff0e+ff47+ff49+ff54" \
+  "conin-lebar:ff23+ff2f+ff2e+ff29+ff2e+ff04"; do
+  label115=${spek%%:*}; pola115=${spek#*:}
+  nama115=$(python3 -c "
+import sys
+keluar=[]
+for bagian in sys.argv[1].split('+'):
+    keluar.append(chr(int(bagian,16)) if all(c in '0123456789abcdef' for c in bagian) and len(bagian)>=2 else bagian)
+print(''.join(keluar))" "$pola115")
+  if "$BIN" --output "$TMP/hasil115-$label115" \
+    "$TMP/nfkc115-sumber/repo-a" \
+    "$TMP/nfkc115-sumber/repo-b" \
+    --nama "$nama115" --nama tujuan-b --json \
+    > "$TMP/out115-$label115.json" 2>/dev/null; then
+    gagal "nama NFKC $label115 harusnya ditolak"
+  fi
+  grep -q '"invalid_folder_name"' "$TMP/out115-$label115.json" \
+    || gagal "galat NFKC $label115 bukan invalid_folder_name"
+  grep -q 'NFKC' "$TMP/out115-$label115.json" \
+    || gagal "galat NFKC $label115 tidak menyebut NFKC"
+  [ ! -e "$TMP/hasil115-$label115" ] \
+    || gagal "output NFKC $label115 terbuat padahal ditolak"
+done
+grep -qF "'CON'" "$TMP/out115-con-lebar.json" \
+  || gagal "pesan NFKC tidak menyebut bentuk CON"
+grep -qF "'COM1.log'" "$TMP/out115-com-superskrip-log.json" \
+  || gagal "pesan NFKC tidak menyebut bentuk COM1.log"
+grep -qF "'.git'" "$TMP/out115-git-lebar.json" \
+  || gagal "pesan NFKC tidak menyebut bentuk .git"
+if "$BIN" --output "$TMP/hasil115-dry" \
+  "$TMP/nfkc115-sumber/repo-a" \
+  "$TMP/nfkc115-sumber/repo-b" \
+  --nama "$(python3 -c "print(chr(0xff23)+chr(0xff2f)+chr(0xff2e))")" \
+  --nama tujuan-b --dry-run > /dev/null 2>&1; then
+  gagal "dry-run nama lebar penuh CON harusnya ditolak"
+fi
+[ ! -e "$TMP/hasil115-dry" ] \
+  || gagal "output dry-run NFKC terbuat padahal ditolak"
+REPO115=$(python3 -c "print(chr(0xff52)+chr(0xff45)+chr(0xff50)+chr(0xff4f))")
+COM10115=$(python3 -c "print('COM'+chr(0xb9)+chr(0x2070))")
+"$BIN" --output "$TMP/hasil115-lolos" \
+  "$TMP/nfkc115-sumber/repo-a" \
+  "$TMP/nfkc115-sumber/repo-b" \
+  --nama "$REPO115" --nama "$COM10115" > /dev/null \
+  || gagal "gabung nama lebar penuh sah + COM superskrip 10 gagal"
+[ "$(cat "$TMP/hasil115-lolos/$REPO115/isi.txt")" = "isi A115" ] \
+  || gagal "isi folder lebar penuh sah salah"
+[ "$(cat "$TMP/hasil115-lolos/$COM10115/isi.txt")" = "isi B115" ] \
+  || gagal "isi folder COM superskrip 10 salah"
+[ ! -e "$TMP/hasil115-lolos/repo" ] \
+  || gagal "nama lebar penuh ditulis ulang jadi repo"
+[ ! -e "$TMP/hasil115-lolos/COM10" ] \
+  || gagal "nama COM superskrip 10 ditulis ulang jadi COM10"
+git -C "$TMP/hasil115-lolos" -c core.quotepath=false \
+  ls-tree --name-only HEAD | grep -Fxq "$REPO115" \
+  || gagal "pohon git tidak memuat nama lebar penuh persis"
+CAFE115=$(python3 -c "print('caf'+chr(0xe9))")
+COM0115=$(python3 -c "print(chr(0xff23)+chr(0xff2f)+chr(0xff2d)+chr(0xff10))")
+"$BIN" --output "$TMP/hasil115-cafe" \
+  "$TMP/nfkc115-sumber/repo-a" \
+  "$TMP/nfkc115-sumber/repo-b" \
+  --nama "$CAFE115" --nama "$COM0115" > /dev/null \
+  || gagal "gabung cafe beraksen + COM0 lebar penuh gagal"
+[ "$(cat "$TMP/hasil115-cafe/$CAFE115/isi.txt")" = "isi A115" ] \
+  || gagal "isi folder cafe beraksen salah"
+[ "$(cat "$TMP/hasil115-cafe/$COM0115/isi.txt")" = "isi B115" ] \
+  || gagal "isi folder COM0 lebar penuh salah"
+CON115=$(python3 -c "print(chr(0xff23)+chr(0xff2f)+chr(0xff2e))")
+cp -r "$TMP/hasil115-lolos" "$TMP/verif115"
+git -C "$TMP/verif115" mv "$REPO115" "$CON115"
+git -C "$TMP/verif115" commit -qm "ganti nama jadi lebar penuh CON"
+"$BIN" --verify "$TMP/verif115" \
+  "$TMP/nfkc115-sumber/repo-a" \
+  "$TMP/nfkc115-sumber/repo-b" \
+  --nama "$CON115" --nama "$COM10115" --json \
+  > "$TMP/out115-verify.json" \
+  || gagal "verify folder lebar penuh CON harusnya lolos"
+grep -q '"ok":true' "$TMP/out115-verify.json" \
+  || gagal "verify folder lebar penuh CON tidak ok"
+"$BIN" --help > "$TMP/help115.txt" || gagal "help 115 gagal"
+grep -qF 'NFKC' "$TMP/help115.txt" \
+  || gagal "help tidak menyebut NFKC"
+grep -qF 'since 0.83.0' "$TMP/help115.txt" \
+  || gagal "help tidak menyebut sejak 0.83.0"
+"$BIN" --man > "$TMP/man115.txt" || gagal "man 115 gagal"
+grep -qF 'NFKC' "$TMP/man115.txt" \
+  || gagal "man tidak menyebut NFKC"
+grep -qF 'since 0.83.0' "$AKAR/README.md" \
+  || gagal "README tidak menyebut sejak 0.83.0"
+if grep -qF 'superscript digits such as `COM' "$AKAR/README.md"; then
+  gagal "README masih mengklaim COM superskrip tidak tertangkap"
+fi
+
+[ "$("$BIN" --version)" = "hiji 0.83.0" ] || gagal "version bukan hiji 0.83.0"
 cd "$TMP"
 
 echo "SEMUA TES LULUS"
