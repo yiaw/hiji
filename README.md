@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.75.0](https://img.shields.io/badge/version-0.75.0-blueviolet)
+![Version: 0.76.0](https://img.shields.io/badge/version-0.76.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -3086,6 +3086,179 @@ hiji ~/projects/undangi ~/projects/kedatangan ~/projects/merged
 ```
 
 The result is a new repository at `~/projects/merged` containing `undangi/` and `kedatangan/`, with a merge commit whose parents come from both repositories. With three sources the merge commit simply has three parents, one per source history.
+
+## Error codes
+
+Every coded failure exits with code 1; success exits 0.
+With `--json`, failures arrive as one JSON object on stdout
+whose `failures` array holds one entry per failure, each
+with a stable `code` from the table below and a human
+`message` that may change wording between versions, so
+scripts and CI should branch on `code`, never on the
+message text. Without `--json` the human message goes to
+stderr. The two standalone flags `--man` and
+`--completion` have no JSON form: their refusal is a
+stderr message ending with the code in parentheses.
+Codes are stable once published; a newer version may add
+codes, so treat an unknown code as a generic failure.
+Two refusals carry no code at all: an unknown option and
+a wrong number of arguments print the usage text instead.
+The table is complete for this version and is kept in
+sync with the source by a test, ordered by the stage at
+which each failure can first occur. This table was added
+in 0.76.0; the codes themselves predate it.
+
+<!-- error-codes:start -->
+**Arguments (refused before anything is written)**
+
+| Code | Exit | Meaning | Trigger |
+| --- | --- | --- | --- |
+| `invalid_man` | 1 | The --man flag was not used exactly on its own | hiji --man combined with any other flag or argument, repeated, or given a value |
+| `invalid_completion` | 1 | The --completion flag was not used exactly on its own with a supported shell | hiji --completion with a shell other than bash, zsh, or fish, or combined with anything else |
+| `invalid_color` | 1 | The --color value is not always, auto, or never, or the flag was repeated | --color=blue, or --color given twice |
+| `invalid_verbose` | 1 | The --verbose/-v flag was given a value or repeated | --verbose=yes, or --verbose twice |
+| `invalid_quiet` | 1 | The --quiet/-q flag was given a value or repeated | --quiet=yes, -qyes, or --quiet twice |
+| `invalid_progress` | 1 | The --progress/--no-progress flags were given a value, repeated, or combined with each other | --progress --no-progress, or --progress=yes |
+| `invalid_verbose_quiet` | 1 | --verbose and --quiet cannot be combined | hiji --verbose --quiet with any repositories |
+| `invalid_progress_quiet` | 1 | --progress and --quiet cannot be combined | hiji --progress --quiet with any repositories |
+| `invalid_quiet_json` | 1 | --quiet and --json cannot be combined | hiji --quiet --json with any repositories |
+| `invalid_from` | 1 | The --from folder or its combination with other flags is not usable | --from with --verify, --nama, --branch, or positional repositories; repeated or missing value; folder missing, not a folder, or holding fewer than two repositories |
+| `duplicate_source` | 1 | The same repository was given as a source twice | The same path listed twice, or found twice by --from through a symlink or second worktree |
+| `invalid_folder_name` | 1 | A destination folder name for a source is not usable | --nama with a path separator, an empty name, or a reserved name |
+| `folder_name_collision` | 1 | Two explicit destination folder names are the same | --nama docs given for two different sources |
+| `output_inside_source` | 1 | The output folder is a source repository, inside one, or inside the --from folder | Output path nested under a local source or under the --from folder |
+| `invalid_message` | 1 | The merge commit message is not acceptable | Empty message without --allow-empty-message, a fake Hiji-Source line, or control characters |
+| `invalid_message_file` | 1 | The --message-file cannot be used | File missing, unreadable, or combined with --verify |
+| `invalid_message_template` | 1 | The --message-template cannot be used | File missing, unreadable, repeated, or combined with --verify |
+| `invalid_allow_empty_message` | 1 | The --allow-empty-message flag was misused | Given a value, repeated, or combined with --verify |
+| `invalid_edit` | 1 | The --edit flag was misused | Given a value, repeated, combined with --verify or --message-file |
+| `invalid_author` | 1 | The --author identity is not a usable name and email | --author without an email address in angle brackets, or combined with --verify |
+| `invalid_committer` | 1 | The --committer identity is not a usable name and email | --committer without an email address in angle brackets, or combined with --verify |
+| `invalid_date` | 1 | The --date value is not an accepted date | --date with a value that is not a valid RFC 3339 date-time |
+| `invalid_author_date` | 1 | The --author-date value is not an accepted date | --author-date with a value that is not a valid RFC 3339 date-time |
+| `invalid_committer_date` | 1 | The --committer-date value is not an accepted date | --committer-date with a value that is not a valid RFC 3339 date-time |
+| `invalid_trailer` | 1 | A --trailer entry is not acceptable | Not key=value, a reserved Hiji- key, or combined with --verify |
+| `invalid_signoff` | 1 | Too many --signoff entries or one is too long | More than 16 signoffs, or one over 256 characters |
+| `invalid_signoff_identity` | 1 | A --signoff identity is not a usable name and email | --signoff=Name without an email address in angle brackets |
+| `invalid_co_author` | 1 | A --co-author identity is not usable | --co-author without an email address in angle brackets, or too many entries |
+| `invalid_gpg_sign` | 1 | The signing flags were misused | --gpg-sign combined with --verify or with --no-gpg-sign |
+| `invalid_gpg_key` | 1 | The signing key cannot be used | --gpg-sign naming a key that does not exist or cannot sign |
+| `invalid_signing_format` | 1 | The --signing-format value is not supported | --signing-format with a value other than openpgp, ssh, or x509 |
+| `invalid_output_branch` | 1 | The --output-branch name is not a valid branch name | --output-branch with spaces or other characters git refuses in a branch name |
+| `invalid_origin` | 1 | The --origin URL is not acceptable | Unsupported scheme, embedded password, transport helper, or combined with --verify |
+| `invalid_remote` | 1 | A --remote entry is not acceptable | Bare path, unsupported scheme, embedded credentials, or token/password query parameters |
+| `duplicate_remote` | 1 | Two remotes would share one name | --remote origin=... together with --origin, or the same remote name twice in any capitalisation |
+| `invalid_tag` | 1 | The --tag name is not usable | Invalid tag name, a name clashing with the output branch, or combined with --verify |
+| `invalid_tag_message` | 1 | The --tag-message text is not acceptable | Empty or whitespace-only tag message, or combined with --verify |
+| `invalid_encoding` | 1 | The --encoding name is not a known encoding | --encoding with an unknown name, or the flag repeated |
+| `invalid_cleanup` | 1 | The --cleanup mode is not supported | --cleanup with a value other than default, strip, whitespace, verbatim, or scissors |
+| `invalid_log` | 1 | The --log count is not usable | --log=0, --log over 100, a non-number, or combined with --verify |
+| `invalid_config` | 1 | A --config entry is not acceptable | A key that runs commands, includes files, redirects remotes, or weakens transport security; more than 32 entries |
+| `invalid_description` | 1 | The --description text is not acceptable | Empty text, control characters, over 4096 characters, or a line starting with a trailer pattern |
+| `invalid_object_format` | 1 | The --object-format value or source mix is not usable | A value other than sha1 or sha256, or sources whose object formats cannot be merged as requested |
+| `invalid_bare` | 1 | The --bare flag was misused | Given a value, repeated, or combined with --verify |
+| `invalid_template` | 1 | The --template folder cannot be used | Folder missing or unreadable, a symlink, repeated, or combined with --verify |
+| `invalid_separate_git_dir` | 1 | The --separate-git-dir destination cannot be used | Destination exists, is inside a source or the output, or combined with --verify |
+| `invalid_no_checkout` | 1 | The --no-checkout flag was misused | Given a value, repeated, or combined with --bare or --verify |
+| `invalid_shared` | 1 | The --shared mode is not usable | Unknown mode, a separate value word, repeated, or combined with --verify |
+| `invalid_ref_format` | 1 | The --ref-format value or form is not usable | Bare or separate-word form, a value other than files or reftable, repeated, or combined with --verify |
+| `invalid_ref_storage` | 1 | A repository declares an unusable extensions.refstorage value | Empty, duplicated, or unrecognized refstorage in a local source or in the verified output |
+| `ref_format_unsupported` | 1 | The local git is too old to read a reftable repository | A reftable source or verified output with git older than 2.45 |
+| `invalid_note` | 1 | A --note entry is not acceptable | Empty note, control characters, over the count or length limits, or combined with --verify |
+| `invalid_reflog_message` | 1 | The --reflog-message text is not acceptable | Empty text, control characters, over 1024 characters, repeated, or combined with --verify |
+| `invalid_depth` | 1 | The --depth value is not usable | Zero, negative, fractional, non-numeric, repeated, or combined with --verify |
+| `invalid_filter` | 1 | The --filter spec is not supported | A spec other than blob:none, tree:0, or blob:limit=<size>; repeated or combined with --verify |
+| `invalid_jobs` | 1 | The --jobs value is not usable | Zero, negative, fractional, over 16, non-numeric, repeated, or combined with --verify |
+| `invalid_timeout` | 1 | The --timeout value is not usable | Zero, negative, fractional, over 86400, non-numeric, repeated, or combined with --verify |
+| `invalid_retry` | 1 | The --retry value is not usable | Negative, fractional, over 5, non-numeric, repeated, or combined with --verify |
+| `invalid_ip_version` | 1 | The IPv4/IPv6 fetch restriction was misused | -4 together with --ipv6, the same family twice, a value form, or combined with --verify |
+| `invalid_bundle` | 1 | The --bundle destination or combination is not usable | Destination exists, is a folder or symlink, sits inside the output, a source, or the template; repeated or missing value; positional arguments with --verify --bundle |
+| `invalid_archive` | 1 | The --archive destination, ending, prefix, or combination is not usable | Unknown archive ending, destination exists or sits inside the output or a source, --archive-prefix without --archive, repeated or missing value, or combined with --verify |
+| `invalid_archive_sha256` | 1 | The --archive-sha256 flag or companion destination is not usable | Without --archive, given a value, repeated, combined with --verify, or the companion file already exists |
+| `invalid_stat` | 1 | The --stat flag was misused | Given a value or repeated |
+| `invalid_verify_dry_run` | 1 | --verify with --stat cannot be combined with --dry-run | hiji --verify --stat --dry-run |
+| `invalid_strict` | 1 | --strict was used without --verify | hiji --strict with merge arguments |
+
+**Preflight and source resolution (nothing written yet)**
+
+| Code | Exit | Meaning | Trigger |
+| --- | --- | --- | --- |
+| `git_unavailable` | 1 | Git cannot be run on this machine | git missing from PATH, not executable, or its version output is not recognizable; checked in every mode after argument validation |
+| `output_not_folder` | 1 | The output path exists and is not a folder, or the output folder cannot be read | Output path is an existing file, or an unreadable folder in a dry run |
+| `output_not_empty` | 1 | The output folder already has content and is never overwritten | Merging or dry-running into a non-empty folder |
+| `output_unwritable` | 1 | The output folder cannot be created | Permission denied or a missing parent folder when creating the output |
+| `edit_failed` | 1 | The editor for the merge message failed | Editor exits non-zero or cannot be started; the output has not been created yet |
+| `shallow_source` | 1 | A source is a shallow clone, so its history is cut | Merging or dry-running a shallow source; deepen it first with git fetch --unshallow |
+| `branch_not_found` | 1 | The requested branch does not exist in a source | --branch naming a branch the source does not have, or a source with no main branch |
+| `source_unavailable` | 1 | A source cannot be reached or read | Local path missing or not a repository, or a remote that cannot be fetched |
+| `fetch_timeout` | 1 | Fetching a remote source took longer than --timeout allows | A remote fetch aborted at the --timeout limit; also reported when the merge fetch times out |
+
+**Merge execution (the half-made output is cleaned up, so the run can be repeated after fixing the cause)**
+
+| Code | Exit | Meaning | Trigger |
+| --- | --- | --- | --- |
+| `merge_failed` | 1 | The merge itself failed for a reason without a more specific code | A git step of the merge fails; the message names the step and the git output |
+| `ref_format_failed` | 1 | The requested reference storage format could not be created | --ref-format=reftable with a git that cannot create reftable repositories |
+| `template_failed` | 1 | Applying the --template files failed partway | A template file cannot be copied into the new repository |
+| `remote_failed` | 1 | Recording the origin or extra remotes failed partway | git remote add fails inside the merged repository |
+| `config_failed` | 1 | Applying the --config entries failed partway | git config fails inside the merged repository |
+| `description_failed` | 1 | Writing the repository description failed partway | The description file cannot be written in the merged repository |
+| `note_failed` | 1 | Attaching the --note entries failed partway | git notes fails after the merge commit is created |
+| `tag_failed` | 1 | Creating the --tag tag failed partway | git tag fails after the merge commit is created |
+| `gpg_sign_failed` | 1 | Signing the merge commit failed | The signing program fails or the key cannot produce a signature |
+| `bundle_failed` | 1 | Writing the --bundle file failed partway | git bundle create fails; the partial bundle file is removed |
+| `archive_format_unsupported` | 1 | This machine cannot write the requested archive format | No git archive format and no compressor program on PATH for endings such as .tar.zst or .tar.7z; also reported by a dry run before anything is created |
+| `archive_failed` | 1 | Writing the --archive file or its .sha256 companion failed partway | git archive or the compressor fails; the partial archive and companion are removed |
+| `stat_failed_after_merge` | 1 | The merge succeeded but the requested --stat summary could not be counted | --stat counting fails after a merge; the merged result and any bundle or archive are kept and do not need repeating |
+
+**Verify (folder form; several of these also apply to the bundle form)**
+
+| Code | Exit | Meaning | Trigger |
+| --- | --- | --- | --- |
+| `output_missing` | 1 | The folder to verify does not exist | hiji --verify with a missing output folder |
+| `output_not_repo` | 1 | The folder to verify is not a git repository | hiji --verify on a plain folder |
+| `output_no_commits` | 1 | The repository to verify has no commits | hiji --verify on a freshly initialized repository |
+| `output_shallow` | 1 | The verified repository is shallow without a Hiji-Depth trailer, so its history is cut | Verifying a shallow clone that was not a recorded --depth merge |
+| `trailer_missing` | 1 | No Hiji-Source trailers prove the merge | --strict on a result without trailers, or a sound bundle with no hiji merge commit |
+| `trailer_unknown_object` | 1 | A Hiji-Source trailer names a commit that is not in the result | The trailer head object is missing from the verified repository or bundle |
+| `merge_commit_not_found` | 1 | No merge commit matches the sources | No commit in HEAD history has every source head as a parent, or bundle parents do not match the trailers |
+| `folder_missing` | 1 | A source folder is absent from the merged tree | The folder named for a source does not exist in the result tree |
+| `folder_changed` | 1 | A source folder changed after the merge (strict only) | --strict verify after editing files inside a merged source folder |
+| `source_moved` | 1 | A source head moved after the merge (strict only) | --strict verify after new commits land in a source repository |
+| `history_unreachable` | 1 | A source history is not reachable from the merge commit | The recorded source head is not an ancestor of the result HEAD |
+| `fsck_failed` | 1 | git fsck --full found object integrity problems | Corrupt or missing objects in the verified repository or bundle |
+| `invalid_lfs_pointer` | 1 | A file carries the Git LFS pointer header but a broken oid or size | A pointer-like file whose oid or size line is invalid; the per-entry reason is listed in the last table |
+| `lfs_pointer_unverified` | 1 | Git LFS pointer files are present and their objects are not verified (strict only) | --strict verify of a tree containing LFS pointers |
+| `lfs_scan_incomplete` | 1 | The Git LFS pointer scan could not be completed (strict only) | --strict verify when a candidate blob cannot be read, for example after a filtered fetch |
+| `submodule_gitlink_unverified` | 1 | Submodule entries are present and their contents are not verified (strict only) | --strict verify of a tree containing gitlinks |
+| `submodule_scan_incomplete` | 1 | The submodule scan could not be completed (strict only) | --strict verify when the tree cannot be listed in full |
+| `symlink_unverified` | 1 | Symlinks are present and their targets are not followed or verified (strict only) | --strict verify of a tree containing symlinks |
+| `symlink_scan_incomplete` | 1 | The symlink scan could not be completed (strict only) | --strict verify when the tree cannot be listed in full |
+| `stat_failed` | 1 | The requested --stat summary could not be counted during verify | --verify --stat counting fails; the verify verdict itself is still reported |
+
+**Verify a bundle file**
+
+| Code | Exit | Meaning | Trigger |
+| --- | --- | --- | --- |
+| `bundle_not_found` | 1 | The bundle file to verify does not exist | hiji --verify --bundle with a missing file |
+| `bundle_unreadable` | 1 | The bundle file cannot be read | Permission denied or another read error on the bundle file |
+| `bundle_invalid` | 1 | The file is not a git bundle | Verifying a plain file or a folder as a bundle |
+| `bundle_corrupt` | 1 | The bundle is damaged or truncated | The bundle header or pack data does not parse |
+| `bundle_prerequisite_missing` | 1 | The bundle needs prerequisite commits that are not inside it | Verifying a bundle created against a base the recipient does not have |
+| `bundle_temp_failed` | 1 | The temporary repository for bundle verification cannot be created | No writable temporary folder, or unique temporary names keep colliding |
+| `bundle_shallow` | 1 | The bundle history is shallow without a Hiji-Depth trailer, so it is cut | Verifying a bundle whose merge history is shallow and unrecorded |
+| `trailer_invalid` | 1 | The Hiji-Source trailers are malformed | The same source folder named by two trailers in the bundle merge commit |
+
+**Git LFS pointer reasons (the reason field of invalid_lfs_pointers entries, under invalid_lfs_pointer)**
+
+| Code | Exit | Meaning | Trigger |
+| --- | --- | --- | --- |
+| `invalid_line` | 1 | A pointer line is not a key and value pair | A line after the LFS header without a separating space, or with an empty key or value |
+| `invalid_oid` | 1 | The pointer oid is not a valid sha256 value, or appears twice | oid line missing the sha256 prefix, the wrong length, or repeated |
+| `invalid_size` | 1 | The pointer size is not a valid number, or appears twice | size line with non-digit characters, an overflowing number, or repeated |
+| `missing_oid` | 1 | The pointer has no oid line | An LFS header and size line but no oid |
+| `missing_size` | 1 | The pointer has no size line | An LFS header and oid line but no size |
+<!-- error-codes:end -->
 
 ## How it works
 

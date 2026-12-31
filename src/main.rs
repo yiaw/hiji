@@ -5,6 +5,149 @@ use std::path::{Path, PathBuf};
 use std::io::{IsTerminal, Read, Write};
 use std::process::{Command, ExitCode, Stdio};
 
+/// Daftar kanonis kode galat yang bisa keluar
+/// dari hiji (run 31 Des 2026 20.01, tim
+/// Zeus+Aegir+Ra): satu-satunya daftar yang
+/// dibandingkan tes ke tabel kode galat di
+/// README, urut tahap eksekusi (argumen,
+/// preflight/sumber, gabung, verify folder,
+/// verify bundle, alasan pointer LFS). Kode
+/// baru yang dikeluarkan harus masuk sini dan
+/// ke tabel README pada perubahan yang sama;
+/// tes tabel_kode_galat_readme_konsisten
+/// menjaga keduanya tidak basi diam-diam.
+// Dipakai tes konsistensi tabel README; di
+// binary rilis memang tidak dibaca runtime.
+#[allow(dead_code)]
+const KODE_GALAT: &[&str] = &[
+    // Arguments (refused before anything is written)
+    "invalid_man",
+    "invalid_completion",
+    "invalid_color",
+    "invalid_verbose",
+    "invalid_quiet",
+    "invalid_progress",
+    "invalid_verbose_quiet",
+    "invalid_progress_quiet",
+    "invalid_quiet_json",
+    "invalid_from",
+    "duplicate_source",
+    "invalid_folder_name",
+    "folder_name_collision",
+    "output_inside_source",
+    "invalid_message",
+    "invalid_message_file",
+    "invalid_message_template",
+    "invalid_allow_empty_message",
+    "invalid_edit",
+    "invalid_author",
+    "invalid_committer",
+    "invalid_date",
+    "invalid_author_date",
+    "invalid_committer_date",
+    "invalid_trailer",
+    "invalid_signoff",
+    "invalid_signoff_identity",
+    "invalid_co_author",
+    "invalid_gpg_sign",
+    "invalid_gpg_key",
+    "invalid_signing_format",
+    "invalid_output_branch",
+    "invalid_origin",
+    "invalid_remote",
+    "duplicate_remote",
+    "invalid_tag",
+    "invalid_tag_message",
+    "invalid_encoding",
+    "invalid_cleanup",
+    "invalid_log",
+    "invalid_config",
+    "invalid_description",
+    "invalid_object_format",
+    "invalid_bare",
+    "invalid_template",
+    "invalid_separate_git_dir",
+    "invalid_no_checkout",
+    "invalid_shared",
+    "invalid_ref_format",
+    "invalid_ref_storage",
+    "ref_format_unsupported",
+    "invalid_note",
+    "invalid_reflog_message",
+    "invalid_depth",
+    "invalid_filter",
+    "invalid_jobs",
+    "invalid_timeout",
+    "invalid_retry",
+    "invalid_ip_version",
+    "invalid_bundle",
+    "invalid_archive",
+    "invalid_archive_sha256",
+    "invalid_stat",
+    "invalid_verify_dry_run",
+    "invalid_strict",
+    // Preflight and source resolution (nothing written yet)
+    "git_unavailable",
+    "output_not_folder",
+    "output_not_empty",
+    "output_unwritable",
+    "edit_failed",
+    "shallow_source",
+    "branch_not_found",
+    "source_unavailable",
+    "fetch_timeout",
+    // Merge execution (the half-made output is cleaned up, so the run can be repeated after fixing the cause)
+    "merge_failed",
+    "ref_format_failed",
+    "template_failed",
+    "remote_failed",
+    "config_failed",
+    "description_failed",
+    "note_failed",
+    "tag_failed",
+    "gpg_sign_failed",
+    "bundle_failed",
+    "archive_format_unsupported",
+    "archive_failed",
+    "stat_failed_after_merge",
+    // Verify (folder form; several of these also apply to the bundle form)
+    "output_missing",
+    "output_not_repo",
+    "output_no_commits",
+    "output_shallow",
+    "trailer_missing",
+    "trailer_unknown_object",
+    "merge_commit_not_found",
+    "folder_missing",
+    "folder_changed",
+    "source_moved",
+    "history_unreachable",
+    "fsck_failed",
+    "invalid_lfs_pointer",
+    "lfs_pointer_unverified",
+    "lfs_scan_incomplete",
+    "submodule_gitlink_unverified",
+    "submodule_scan_incomplete",
+    "symlink_unverified",
+    "symlink_scan_incomplete",
+    "stat_failed",
+    // Verify a bundle file
+    "bundle_not_found",
+    "bundle_unreadable",
+    "bundle_invalid",
+    "bundle_corrupt",
+    "bundle_prerequisite_missing",
+    "bundle_temp_failed",
+    "bundle_shallow",
+    "trailer_invalid",
+    // Git LFS pointer reasons (the reason field of invalid_lfs_pointers entries, under invalid_lfs_pointer)
+    "invalid_line",
+    "invalid_oid",
+    "invalid_size",
+    "missing_oid",
+    "missing_size",
+];
+
 struct Source {
     repo: String,
     nama: Option<String>,
@@ -17261,6 +17404,7 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::{
+        KODE_GALAT,
         baca_trailer, buang_duplikat_signoff_manual, json_escape, nama_default, signoff_json,
         signoffs_json, trailers_json,
         co_authors_json, identitas_berlaku, validasi_co_author, validasi_identitas,
@@ -20430,4 +20574,175 @@ mod tests {
         assert_eq!(hasil, sha256_hex(&data));
     }
 
+    /// Tabel kode galat README lawan registri
+    /// KODE_GALAT lawan literal kode di source
+    /// (run 31 Des 2026 20.01, tim Zeus+Aegir+Ra,
+    /// kontrak Apollo/Poseidon/Gna/Fuxi): tabel
+    /// di antara penanda error-codes harus memuat
+    /// persis kode registri, urutan sama, exit
+    /// semua 1, tanpa dobel; tiap kode registri
+    /// harus benar-benar muncul di source di luar
+    /// registri itu sendiri (literal "kode" atau
+    /// (kode) di pesan teks --man/--completion);
+    /// dan tiap literal snake_case di source
+    /// harus kode registri atau masuk daftar
+    /// bukan-kode eksplisit di bawah, supaya kode
+    /// baru yang lupa didokumentasikan langsung
+    /// menggagalkan tes, bukan basi diam-diam.
+    #[test]
+    fn tabel_kode_galat_readme_konsisten() {
+        let akar = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let readme = std::fs::read_to_string(akar.join("README.md"))
+            .expect("README.md harus terbaca dari tes");
+        let awal = readme
+            .find("<!-- error-codes:start -->")
+            .expect("penanda error-codes:start hilang dari README");
+        let akhir = readme
+            .find("<!-- error-codes:end -->")
+            .expect("penanda error-codes:end hilang dari README");
+        assert!(awal < akhir, "penanda tabel kode galat terbalik");
+        let mut dari_readme: Vec<String> = Vec::new();
+        for baris in readme[awal..akhir].lines() {
+            let baris = baris.trim();
+            if !baris.starts_with("| `") {
+                continue;
+            }
+            let sel: Vec<&str> = baris.split('|').collect();
+            assert_eq!(
+                sel.len(),
+                6,
+                "baris tabel kode galat harus 4 kolom: {baris}"
+            );
+            let kode = sel[1].trim().trim_matches('`');
+            assert_eq!(
+                sel[2].trim(),
+                "1",
+                "exit kode {kode} di README harus 1"
+            );
+            assert!(
+                !sel[3].trim().is_empty() && !sel[4].trim().is_empty(),
+                "arti dan pemicu kode {kode} tidak boleh kosong"
+            );
+            dari_readme.push(kode.to_string());
+        }
+        let registri: Vec<String> =
+            KODE_GALAT.iter().map(|k| k.to_string()).collect();
+        assert_eq!(
+            dari_readme, registri,
+            "tabel kode galat README harus sama persis (isi dan urutan tahap) dengan KODE_GALAT"
+        );
+
+        // Source di luar modul tes dan di luar blok
+        // registri itu sendiri.
+        let source = std::fs::read_to_string(akar.join("src/main.rs"))
+            .expect("src/main.rs harus terbaca dari tes");
+        let badan = source
+            .split("\n#[cfg(test)]\nmod tests")
+            .next()
+            .expect("badan source sebelum modul tes");
+        let reg_awal = badan
+            .find("const KODE_GALAT")
+            .expect("registri KODE_GALAT hilang dari source");
+        let reg_akhir = badan[reg_awal..]
+            .find("];")
+            .map(|i| reg_awal + i + 2)
+            .expect("blok registri KODE_GALAT tidak tertutup");
+        let luar_registri = format!(
+            "{}{}",
+            &badan[..reg_awal],
+            &badan[reg_akhir..]
+        );
+        for kode in KODE_GALAT {
+            assert!(
+                luar_registri.contains(&format!("\"{kode}\""))
+                    || luar_registri.contains(&format!("({kode})")),
+                "kode {kode} di registri tapi tidak pernah dikeluarkan source"
+            );
+        }
+
+        // Literal snake_case murni di source: kode
+        // registri, atau bukan kode (field JSON,
+        // penanda bentuk internal, nilai target_kind
+        // dan tree_source). Literal baru di luar
+        // dua himpunan ini menggagalkan tes supaya
+        // manusia memutuskan dia kode atau bukan.
+        const BUKAN_KODE: &[&str] = &[
+            "archive_sha256",
+            "co_authors",
+            "reflog_message",
+            "lfs_pointers",
+            "invalid_lfs_pointers",
+            "color_dobel",
+            "color_nilai",
+            "verbose_dobel",
+            "verbose_nilai",
+            "quiet_dobel",
+            "quiet_nilai",
+            "progress_dobel",
+            "progress_nilai",
+            "progress_keduanya",
+            "no_progress_dobel",
+            "no_progress_nilai",
+            "broken_or_missing",
+            "relative_inside",
+            "relative_outside",
+            "merge_commit",
+            "verified_merge",
+            "head_unproven",
+            "trailer_unproven",
+            "current_heads",
+        ];
+        let chars: Vec<char> = luar_registri.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            match chars[i] {
+                '"' => {
+                    // Literal string: kumpulkan isi
+                    // mentah, hormati escape.
+                    let mut isi = String::new();
+                    i += 1;
+                    while i < chars.len() && chars[i] != '"' {
+                        if chars[i] == '\\' && i + 1 < chars.len() {
+                            isi.push(chars[i]);
+                            isi.push(chars[i + 1]);
+                            i += 2;
+                        } else {
+                            isi.push(chars[i]);
+                            i += 1;
+                        }
+                    }
+                    i += 1;
+                    let snake = isi.contains('_')
+                        && isi
+                            .chars()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                        && isi.chars().next().is_some_and(|c| c.is_ascii_lowercase());
+                    if snake {
+                        assert!(
+                            KODE_GALAT.contains(&isi.as_str())
+                                || BUKAN_KODE.contains(&isi.as_str()),
+                            "literal {isi} di source belum terdaftar: kalau kode galat, masukkan KODE_GALAT dan tabel README; kalau bukan, masukkan BUKAN_KODE di tes ini"
+                        );
+                    }
+                }
+                '\'' => {
+                    // Literal char ('x', '\"', '\\')
+                    // dilewati supaya kutip di dalamnya
+                    // tidak membuka string palsu;
+                    // lifetime ('a) bukan char.
+                    if i + 3 < chars.len()
+                        && chars[i + 1] == '\\'
+                        && chars[i + 3] == '\''
+                    {
+                        i += 4;
+                    } else if i + 2 < chars.len() && chars[i + 2] == '\'' {
+                        i += 3;
+                    } else {
+                        i += 1;
+                    }
+                }
+                _ => i += 1,
+            }
+        }
+    }
 }
