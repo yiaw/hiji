@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::io::{IsTerminal, Read, Write};
 use std::process::{Command, ExitCode, Stdio};
 
+use unicode_normalization::UnicodeNormalization;
+
 /// Daftar kanonis kode galat yang bisa keluar
 /// dari hiji (run 31 Des 2026 20.01, tim
 /// Zeus+Aegir+Ra): satu-satunya daftar yang
@@ -35,6 +37,7 @@ const KODE_GALAT: &[&str] = &[
     "invalid_folder_name",
     "folder_name_collision",
     "path_case_collision",
+    "path_normalization_collision",
     "output_inside_source",
     "invalid_message",
     "invalid_message_file",
@@ -1138,10 +1141,10 @@ use NilaiFlag::{Opsional, Tanpa, Wajib};
 
 const FLAG_RESIMI: &[FlagResmi] = &[
     fr("--output", Some("-o"), Wajib, false, "folder", "", true, "Output folder (multi-repository form)"),
-    fr("--from", None, Wajib, false, "folder", "", true, "Merge every git repository directly inside this folder in one run, in folder-name order, each landing in a folder named after its repository; only direct children are scanned, not the folder itself or repositories nested deeper, plain folders and files are ignored, and bare repositories and linked worktrees count; requires an output folder, no positional repositories, no custom folder-name or branch flags, once only, and not with verify mode, refused with invalid_from otherwise; a folder with fewer than two repositories is refused with invalid_from, the same repository twice (for example through a symlink or a second worktree) with duplicate_source, an output folder inside the source folder with output_inside_source, two repositories whose destination folder names differ only in capitalisation with path_case_collision, and a repository whose destination folder name is not portable (.git in any capitalisation, a Windows reserved name such as CON or con.txt, a console device name CONIN$/CONOUT$, a name containing a character Windows forbids in file names (< > : \" | ? *), or a name ending in a dot or space) with invalid_folder_name, all before anything is written; merge and dry-run JSON carry from as the folder exactly as given, or null without this flag; available since 0.75.0, and older versions refuse this flag as unknown"),
+    fr("--from", None, Wajib, false, "folder", "", true, "Merge every git repository directly inside this folder in one run, in folder-name order, each landing in a folder named after its repository; only direct children are scanned, not the folder itself or repositories nested deeper, plain folders and files are ignored, and bare repositories and linked worktrees count; requires an output folder, no positional repositories, no custom folder-name or branch flags, once only, and not with verify mode, refused with invalid_from otherwise; a folder with fewer than two repositories is refused with invalid_from, the same repository twice (for example through a symlink or a second worktree) with duplicate_source, an output folder inside the source folder with output_inside_source, two repositories whose destination folder names differ only in capitalisation with path_case_collision, two repositories whose destination folder names are the same after Unicode NFC normalisation with path_normalization_collision, and a repository whose destination folder name is not portable (.git in any capitalisation, a Windows reserved name such as CON or con.txt, a console device name CONIN$/CONOUT$, a name containing a character Windows forbids in file names (< > : \" | ? *), or a name ending in a dot or space) with invalid_folder_name, all before anything is written; merge and dry-run JSON carry from as the folder exactly as given, or null without this flag; available since 0.75.0, and older versions refuse this flag as unknown"),
     fr("--nama-a", None, Wajib, false, "folder", "", false, "Folder name for repo A"),
     fr("--nama-b", None, Wajib, false, "folder", "", false, "Folder name for repo B"),
-    fr("--nama", None, Wajib, true, "folder", "", false, "Folder name for the next source (repeatable); destination folder names that differ only in capitalisation, whether set explicitly or derived from the repository name or URL, are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems and the result would not be portable, and this applies on Linux too; non-portable destination folder names (.git in any capitalisation, the Windows reserved names CON/PRN/AUX/NUL/COM1-9/LPT1-9 and the console device names CONIN$/CONOUT$ with or without an extension, names containing a character Windows forbids in file names (< > : \" | ? *), and names ending in a dot or space) are refused with invalid_folder_name before anything is written; verify mode does not check either"),
+    fr("--nama", None, Wajib, true, "folder", "", false, "Folder name for the next source (repeatable); destination folder names that differ only in capitalisation, whether set explicitly or derived from the repository name or URL, are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems and the result would not be portable, and this applies on Linux too; destination folder names that are the same after Unicode NFC normalisation (for example caf\u{e9} with U+00E9 beside cafe plus combining U+0301), including when they also differ in capitalisation, are refused with path_normalization_collision before anything is written, because normalisation-insensitive filesystems treat them as one name; normalisation is only a comparison key and a single name is never rewritten; non-portable destination folder names (.git in any capitalisation, the Windows reserved names CON/PRN/AUX/NUL/COM1-9/LPT1-9 and the console device names CONIN$/CONOUT$ with or without an extension, names containing a character Windows forbids in file names (< > : \" | ? *), and names ending in a dot or space) are refused with invalid_folder_name before anything is written; verify mode does not check either"),
     fr("--branch-a", None, Wajib, false, "branch", "", false, "Branch of repo A"),
     fr("--branch-b", None, Wajib, false, "branch", "", false, "Branch of repo B"),
     fr("--branch", None, Wajib, true, "branch", "", false, "Branch for the next source (repeatable)"),
@@ -1661,7 +1664,7 @@ fn halaman_man() -> String {
     }
     s.push_str(".SH DESCRIPTION\n");
     for paragraf in [
-        "hiji merges two or more git repositories into one new repository. Each source lands in its own folder inside the output repository, and a merge commit joins the source histories, so every original commit stays reachable and traceable from the result. Destination folder names that differ only in capitalisation are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems, and non-portable destination folder names (.git in any capitalisation, the Windows reserved names CON/PRN/AUX/NUL/COM1-9/LPT1-9 and the console device names CONIN$/CONOUT$ with or without an extension, names containing a character Windows forbids in file names (< > : \" | ? *), and names ending in a dot or space) are refused with invalid_folder_name; --verify does not check either.",
+        "hiji merges two or more git repositories into one new repository. Each source lands in its own folder inside the output repository, and a merge commit joins the source histories, so every original commit stays reachable and traceable from the result. Destination folder names that differ only in capitalisation are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems, destination folder names that are the same after Unicode NFC normalisation are refused with path_normalization_collision before anything is written, because normalisation-insensitive filesystems treat them as one name, and non-portable destination folder names (.git in any capitalisation, the Windows reserved names CON/PRN/AUX/NUL/COM1-9/LPT1-9 and the console device names CONIN$/CONOUT$ with or without an extension, names containing a character Windows forbids in file names (< > : \" | ? *), and names ending in a dot or space) are refused with invalid_folder_name; --verify does not check either.",
         "Sources may be local folders or remote URLs. hiji never pushes anything and never modifies a source repository; publishing the merged result is left to you. Remotes recorded with --origin or --remote are only written into the merged repository's config, without fetching from or pushing to them.",
         "With --dry-run, hiji prints the merge plan and exits without writing anything. With --verify, hiji checks an existing merged output (or a bundle file) against its sources and exits without changing it. With --json, the result or failure is printed as one JSON object on stdout.",
         "The --completion and --man forms stand alone: each prints to stdout and exits, needs no repository and no git, reads no config, and writes no file. Redirect stdout yourself to install a completion script or this manual page.",
@@ -1759,7 +1762,7 @@ fn man_dari_argumen() -> Option<ExitCode> {
 
 fn usage() -> &'static str {
     "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--archive-sha256] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--from <folder>] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--archive-sha256] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--stat] [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --verify --bundle <file> [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --completion <bash|zsh|fish>\n       hiji --man\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nDestination folder names that differ only in capitalisation are\nrefused with path_case_collision before anything is written, and\nnon-portable destination folder names (.git in any capitalisation,\nthe Windows reserved names CON/PRN/AUX/NUL/COM1-9/LPT1-9 and\nthe console device names CONIN$/CONOUT$ with or without an\nextension, names containing a character Windows forbids in\nfile names (< > : \" | ? *), and names ending in a dot or\nspace) are refused with invalid_folder_name.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --from <folder>        Merge every git repository directly inside <folder> in one run, like hiji --output merged --from repos: only direct children are scanned (not <folder> itself and not repositories nested deeper), plain folders and files inside are ignored, bare repositories and linked worktrees count as repositories, sources are taken in folder-name order so the same folder always merges in the same order, and each repository lands in a folder named after it exactly as when listed by hand (a trailing .git is dropped from the folder name). Available since 0.75.0, and older versions refuse this flag as unknown before writing anything. It requires --output and replaces the positional repository list: giving positional repositories as well, giving it without --output, repeating it, a missing value, and combining it with --nama/--nama-a/--nama-b/--branch/--branch-a/--branch-b (folder names come from the repository names and each source uses its own main branch) or with --verify are refused with invalid_from before anything is written. A missing folder, a folder that is not a folder, and a folder holding fewer than two repositories directly inside are refused with invalid_from too, the same repository found twice (for example through a symlink or a second worktree of one repository) is refused with duplicate_source, and an output folder that is <folder> itself or inside it is refused with output_inside_source, so a merge never writes into the folder it scanned, two repositories whose destination folder names differ only in capitalisation are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems and the result would not be portable, and a repository whose destination folder name is not portable (.git in any capitalisation, a Windows reserved name such as CON or con.txt, a console device name CONIN$/CONOUT$, a name containing a character Windows forbids in file names (< > : \" | ? *), or a name ending in a dot or space) is refused with invalid_folder_name before anything is written. Every other merge option still works, including --dry-run and --json: merge and dry-run JSON carry from as the folder exactly as given (null without this flag) and list the scanned sources in order, and a dry run writes nothing. Verify the result by listing the repositories as usual, without --from (not with --verify)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable); destination folder names that differ only in capitalisation, whether set with --nama or derived from the repository name or URL, are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems and the result would not be portable, and this applies on Linux too; non-portable destination folder names (.git in any capitalisation, the Windows reserved names CON/PRN/AUX/NUL/COM1-9/LPT1-9 and the console device names CONIN$/CONOUT$ with or without an extension, names containing a character Windows forbids in file names (< > : \" | ? *), and names ending in a dot or space) are refused with invalid_folder_name before anything is written; --verify does not check either\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--stat] [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --verify --bundle <file> [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --completion <bash|zsh|fish>\n       hiji --man\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nDestination folder names that differ only in capitalisation are\nrefused with path_case_collision before anything is written, and\ndestination folder names that are the same after Unicode NFC\nnormalisation are refused with path_normalization_collision\nbefore anything is written, and non-portable destination folder names (.git in any capitalisation,\nthe Windows reserved names CON/PRN/AUX/NUL/COM1-9/LPT1-9 and\nthe console device names CONIN$/CONOUT$ with or without an\nextension, names containing a character Windows forbids in\nfile names (< > : \" | ? *), and names ending in a dot or\nspace) are refused with invalid_folder_name.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --from <folder>        Merge every git repository directly inside <folder> in one run, like hiji --output merged --from repos: only direct children are scanned (not <folder> itself and not repositories nested deeper), plain folders and files inside are ignored, bare repositories and linked worktrees count as repositories, sources are taken in folder-name order so the same folder always merges in the same order, and each repository lands in a folder named after it exactly as when listed by hand (a trailing .git is dropped from the folder name). Available since 0.75.0, and older versions refuse this flag as unknown before writing anything. It requires --output and replaces the positional repository list: giving positional repositories as well, giving it without --output, repeating it, a missing value, and combining it with --nama/--nama-a/--nama-b/--branch/--branch-a/--branch-b (folder names come from the repository names and each source uses its own main branch) or with --verify are refused with invalid_from before anything is written. A missing folder, a folder that is not a folder, and a folder holding fewer than two repositories directly inside are refused with invalid_from too, the same repository found twice (for example through a symlink or a second worktree of one repository) is refused with duplicate_source, and an output folder that is <folder> itself or inside it is refused with output_inside_source, so a merge never writes into the folder it scanned, two repositories whose destination folder names differ only in capitalisation are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems and the result would not be portable, two repositories whose destination folder names are the same after Unicode NFC normalisation are refused with path_normalization_collision before anything is written, because normalisation-insensitive filesystems treat them as one name, and a repository whose destination folder name is not portable (.git in any capitalisation, a Windows reserved name such as CON or con.txt, a console device name CONIN$/CONOUT$, a name containing a character Windows forbids in file names (< > : \" | ? *), or a name ending in a dot or space) is refused with invalid_folder_name before anything is written. Every other merge option still works, including --dry-run and --json: merge and dry-run JSON carry from as the folder exactly as given (null without this flag) and list the scanned sources in order, and a dry run writes nothing. Verify the result by listing the repositories as usual, without --from (not with --verify)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable); destination folder names that differ only in capitalisation, whether set with --nama or derived from the repository name or URL, are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems and the result would not be portable, and this applies on Linux too; destination folder names that are the same after Unicode NFC normalisation (for example caf\u{e9} with U+00E9 beside cafe plus combining U+0301), including when they also differ in capitalisation, are refused with path_normalization_collision before anything is written, because normalisation-insensitive filesystems treat them as one name; normalisation is only a comparison key and a single name is never rewritten; non-portable destination folder names (.git in any capitalisation, the Windows reserved names CON/PRN/AUX/NUL/COM1-9/LPT1-9 and the console device names CONIN$/CONOUT$ with or without an extension, names containing a character Windows forbids in file names (< > : \" | ? *), and names ending in a dot or space) are refused with invalid_folder_name before anything is written; --verify does not check either\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - reads the message from stdin once, also under --dry-run; stdin is consumed)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -8548,42 +8551,119 @@ fn validasi_nama(nama: &str, label: &str, portabel: bool) -> Result<(), String> 
     Ok(())
 }
 
-/// Bentrok kapital antar nama folder tujuan akhir
-/// (sejak 0.77.0, tim Zeus+Aegir+Ra): dua folder
+/// Jenis bentrok antar nama folder tujuan akhir:
+/// hanya kapitalisasi, hanya normalisasi, atau
+/// keduanya. Jenis menentukan kode galat dan
+/// redaksi pesan, supaya pasangan yang beda byte
+/// tidak diklaim hanya beda kapital (Poseidon).
+#[derive(Debug, PartialEq, Eq)]
+enum BentrokNama {
+    Kapital,
+    Normalisasi,
+    NormalisasiDanKapital,
+}
+
+/// Bentuk NFC satu nama, hanya sebagai kunci
+/// perbandingan: byte nama pengguna tidak pernah
+/// diubah, diganti, atau ditulis ulang
+/// (Hephaestus/Apollo).
+fn bentuk_nfc(nama: &str) -> String {
+    nama.nfc().collect()
+}
+
+/// Daftar code point satu nama buat pesan galat:
+/// dua nama yang sama sesudah normalisasi tampak
+/// persis sama di terminal, jadi glyph saja tidak
+/// cukup buat membedakannya (Fuxi/Isis).
+fn daftar_codepoint(nama: &str) -> String {
+    nama.chars()
+        .map(|c| format!("U+{:04X}", c as u32))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Bentrok antar nama folder tujuan akhir
+/// (kapital sejak 0.77.0, normalisasi Unicode
+/// sejak 0.80.0, tim Zeus+Aegir+Ra): dua folder
 /// sumber yang namanya hanya beda kapitalisasi
 /// (mis. Foo dan foo) bertabrakan di filesystem
 /// yang tidak peka kapitalisasi (bawaan Windows
-/// dan macOS), jadi hasil gabungan tidak portabel
-/// dan ditolak sebelum apa pun ditulis, juga di
-/// Linux yang filesystem-nya peka kapitalisasi.
-/// Yang dibandingkan nama tujuan akhir sesudah
-/// pemetaan --nama dan penurunan nama dari repo
-/// atau URL, bukan nama mentah sumber (Gna/Fuxi);
-/// folder --output yang beda kapital dengan
-/// folder sumber tidak ikut ditolak, yang ditolak
-/// hanya bentrok antar folder sumber di dalam
-/// hasil (Hephaestus). Lipatannya huruf kecil
-/// Unicode dari std (to_lowercase, bukan ASCII
-/// saja, Ares): bukan lipatan kapital penuh dan
-/// bukan normalisasi NFC/NFD, karena std tidak
-/// menyediakan keduanya dan dependensi baru buat
-/// itu tidak sepadan dengan nol dependensi hiji
-/// sekarang (keputusan atas masukan Tefnut, batas
-/// ini ditulis apa adanya di README). Nama yang
-/// sama persis bukan urusan fungsi ini: duplikat
-/// persis dan bentrok nama persis diperiksa lebih
-/// dulu dengan kodenya sendiri. Balikan pasangan
-/// nama pertama yang bertabrakan, urutan sumber.
-fn bentrok_kapital_nama(nama: &[String]) -> Option<(&str, &str)> {
+/// dan macOS), dan dua nama yang sama sesudah
+/// normalisasi NFC (mis. caf\u{e9} dengan U+00E9
+/// tunggal lawan cafe + aksen gabung U+0301)
+/// bertabrakan di filesystem yang tidak peka
+/// normalisasi (bawaan macOS), jadi hasil
+/// gabungan tidak portabel dan ditolak sebelum
+/// apa pun ditulis, juga di Linux tempat kedua
+/// nama sebenarnya sah berdampingan: penolakan
+/// ini pilihan portabilitas, bukan kebenaran
+/// universal (Hephaestus). Yang dibandingkan
+/// nama tujuan akhir sesudah pemetaan --nama
+/// (termasuk --nama-a/--nama-b) dan penurunan
+/// nama dari repo atau URL atau --from, bukan
+/// nama mentah sumber (Gna/Fuxi); folder
+/// --output tidak ikut dibandingkan
+/// (Hephaestus). Nama turunan sudah direduksi
+/// penurunan lama ke huruf/angka/-/_/. sehingga
+/// aksen gabung di nama folder sumber menjadi
+/// '-' dan tidak lagi bentrok; yang ditolak
+/// hanya bentrok nama tujuan akhirnya.
+/// Normalisasi hanya kunci perbandingan:
+/// nama tunggal berbentuk NFD yang tidak bentrok
+/// diterima persis byte-nya tanpa diubah
+/// (Apollo). NFC dihitung crate
+/// unicode-normalization (tabel Unicode 18.0.0,
+/// dijaga tes versi_unicode_tabel_nfc supaya
+/// README ikut diperbarui bila crate naik):
+/// keputusan lama di 0.77.0 bahwa dependensi
+/// buat normalisasi tidak sepadan gugur begitu
+/// penolakan NFC jadi fitur wajib, karena tabel
+/// dekomposisi/komposisi kanonis bukan hal yang
+/// aman ditulis dan dirawat tangan. Batas jujur:
+/// hanya ekuivalensi kanonis NFC, bukan NFKC
+/// (ligatur \u{fb01} lawan fi tetap lolos,
+/// Gna/Isis), bukan confusable/homoglyph, dan
+/// lipatan kapitalnya tetap huruf kecil Unicode
+/// dari std (to_lowercase), bukan lipatan penuh:
+/// \u{df} lawan ss dan sigma akhir \u{3c2} lawan
+/// \u{3c3} tetap lolos. Pasangan yang hanya sama
+/// sesudah NFC sekaligus pelipatan kapital
+/// (mis. \u{c9} lawan e + U+0301) ikut ditolak
+/// sebagai bentrok normalisasi (Tefnut/Isis).
+/// Nama yang sama persis bukan urusan fungsi
+/// ini: duplikat persis dan bentrok nama persis
+/// diperiksa lebih dulu dengan kodenya sendiri.
+/// Balikan pasangan nama pertama yang
+/// bertabrakan, urutan sumber, beserta jenisnya.
+fn bentrok_nama_tujuan(
+    nama: &[String],
+) -> Option<(&str, &str, BentrokNama)> {
+    // Kunci gabungan: NFC, lalu huruf kecil, lalu
+    // NFC lagi supaya hasil pelipatan yang
+    // berbentuk terurai ikut ternormalisasi.
+    let kunci = |calon: &str| -> String {
+        bentuk_nfc(calon)
+            .to_lowercase()
+            .as_str()
+            .nfc()
+            .collect()
+    };
     let mut terlihat: Vec<(String, &str)> = Vec::new();
     for calon in nama {
-        let kunci = calon.to_lowercase();
-        match terlihat.iter().find(|(k, _)| *k == kunci) {
+        let kunci_calon = kunci(calon);
+        match terlihat.iter().find(|(k, _)| *k == kunci_calon) {
             Some((_, lama)) if *lama != calon.as_str() => {
-                return Some((lama, calon));
+                let jenis = if bentuk_nfc(lama) == bentuk_nfc(calon) {
+                    BentrokNama::Normalisasi
+                } else if lama.to_lowercase() == calon.to_lowercase() {
+                    BentrokNama::Kapital
+                } else {
+                    BentrokNama::NormalisasiDanKapital
+                };
+                return Some((lama, calon, jenis));
             }
             Some(_) => {}
-            None => terlihat.push((kunci, calon)),
+            None => terlihat.push((kunci_calon, calon)),
         }
     }
     None
@@ -16908,9 +16988,11 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         nama.push(calon);
     }
 
-    // Bentrok kapital antar nama folder tujuan
-    // akhir (sejak 0.77.0): satu pemeriksaan
-    // bersama di sini menutup gabung biasa,
+    // Bentrok kapital dan normalisasi Unicode
+    // antar nama folder tujuan akhir (kapital
+    // sejak 0.77.0, normalisasi sejak 0.80.0):
+    // satu pemeriksaan bersama di sini menutup
+    // gabung biasa, --nama/--nama-a/--nama-b,
     // --from (sumbernya sudah teresolusi saat
     // parse), --dry-run, dan --json, semuanya
     // sebelum preflight git, editor, dan
@@ -16918,19 +17000,38 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
     // Urutannya sesudah duplikat persis dan
     // bentrok nama persis di atas, jadi nama sama
     // persis tetap berkode lama. --verify tidak
-    // ikut: hasil lama yang foldernya beda
-    // kapital saja tetap bisa diverifikasi apa
-    // adanya, penolakan ini hanya buat gabungan
-    // baru. Folder --output tidak dibandingkan.
+    // ikut: hasil lama yang foldernya bentrok
+    // kapital atau normalisasi saja tetap bisa
+    // diverifikasi apa adanya, penolakan ini
+    // hanya buat gabungan baru. Folder --output
+    // tidak dibandingkan.
     if !args.verify {
-        if let Some((lama, baru)) = bentrok_kapital_nama(&nama) {
-            return Err(gagal_awal(
-                &args,
-                "path_case_collision",
-                format!(
-                    "waduh, nama folder '{lama}' dan '{baru}' hanya beda kapitalisasi, di filesystem yang tidak peka kapitalisasi (bawaan Windows dan macOS) keduanya bertabrakan dan hasil gabungannya tidak portabel; kasih salah satunya nama folder yang benar-benar beda (pakai --nama, atau ganti nama repo sumbernya kalau pakai --from), tidak ada yang kuubah"
+        if let Some((lama, baru, jenis)) = bentrok_nama_tujuan(&nama) {
+            let (kode, pesan) = match jenis {
+                BentrokNama::Kapital => (
+                    "path_case_collision",
+                    format!(
+                        "waduh, nama folder '{lama}' dan '{baru}' hanya beda kapitalisasi, di filesystem yang tidak peka kapitalisasi (bawaan Windows dan macOS) keduanya bertabrakan dan hasil gabungannya tidak portabel; kasih salah satunya nama folder yang benar-benar beda (pakai --nama, atau ganti nama repo sumbernya kalau pakai --from), tidak ada yang kuubah"
+                    ),
                 ),
-            ));
+                BentrokNama::Normalisasi => (
+                    "path_normalization_collision",
+                    format!(
+                        "waduh, nama folder '{lama}' ({}) dan '{baru}' ({}) berbeda byte tetapi sama sesudah normalisasi Unicode NFC, di filesystem yang tidak peka normalisasi (bawaan macOS) keduanya bertabrakan dan hasil gabungannya tidak portabel; kasih salah satunya nama folder yang benar-benar beda (pakai --nama, atau ganti nama repo sumbernya kalau pakai --from), tidak ada yang kuubah",
+                        daftar_codepoint(lama),
+                        daftar_codepoint(baru)
+                    ),
+                ),
+                BentrokNama::NormalisasiDanKapital => (
+                    "path_normalization_collision",
+                    format!(
+                        "waduh, nama folder '{lama}' ({}) dan '{baru}' ({}) berbeda byte dan kapitalisasi tetapi sama sesudah normalisasi Unicode NFC dan pelipatan kapitalisasi, di filesystem yang tidak peka normalisasi dan kapitalisasi (bawaan macOS) keduanya bertabrakan dan hasil gabungannya tidak portabel; kasih salah satunya nama folder yang benar-benar beda (pakai --nama, atau ganti nama repo sumbernya kalau pakai --from), tidak ada yang kuubah",
+                        daftar_codepoint(lama),
+                        daftar_codepoint(baru)
+                    ),
+                ),
+            };
+            return Err(gagal_awal(&args, kode, pesan));
         }
     }
 
@@ -17554,7 +17655,7 @@ fn main() -> ExitCode {
 mod tests {
     use super::{
         KODE_GALAT,
-        baca_trailer, bentrok_kapital_nama, validasi_nama, buang_duplikat_signoff_manual, json_escape, nama_default, signoff_json,
+        baca_trailer, bentrok_nama_tujuan, BentrokNama, daftar_codepoint, validasi_nama, buang_duplikat_signoff_manual, json_escape, nama_default, signoff_json,
         signoffs_json, trailers_json,
         co_authors_json, identitas_berlaku, validasi_co_author, validasi_identitas,
         validasi_pesan, validasi_signoff,
@@ -17740,48 +17841,142 @@ mod tests {
     }
 
     #[test]
-    fn bentrok_kapital_nama_tujuan() {
+    fn bentrok_nama_tujuan_kapital_dan_normalisasi() {
         let nama = |daftar: &[&str]| -> Vec<String> {
             daftar.iter().map(|n| n.to_string()).collect()
         };
-        // Hanya beda kapital: bentrok, pasangan
-        // pertama urutan sumber yang dilaporkan.
+        // Hanya beda kapital: bentrok kapital,
+        // pasangan pertama urutan sumber yang
+        // dilaporkan.
         assert_eq!(
-            bentrok_kapital_nama(&nama(&["Foo", "bar", "foo"])),
-            Some(("Foo", "foo"))
+            bentrok_nama_tujuan(&nama(&["Foo", "bar", "foo"])),
+            Some(("Foo", "foo", BentrokNama::Kapital))
         );
         assert_eq!(
-            bentrok_kapital_nama(&nama(&["foo", "FOO"])),
-            Some(("foo", "FOO"))
+            bentrok_nama_tujuan(&nama(&["foo", "FOO"])),
+            Some(("foo", "FOO", BentrokNama::Kapital))
         );
-        // Beda nama beneran: lolos.
-        assert_eq!(bentrok_kapital_nama(&nama(&["Foo", "bar"])), None);
-        assert_eq!(bentrok_kapital_nama(&nama(&["Foo", "Foo-2"])), None);
-        // Sama persis bukan bentrok kapital: kode
-        // duplikat/bentrok persis yang bicara lebih
-        // dulu, fungsi ini diam.
-        assert_eq!(bentrok_kapital_nama(&nama(&["Foo", "Foo"])), None);
         // Lipatan Unicode, bukan ASCII saja:
-        // Ä/ä dan Σ/σ sama-sama ketangkap.
+        // \u{c4}/\u{e4} dan \u{3a3}/\u{3c3}
+        // sama-sama ketangkap.
         assert_eq!(
-            bentrok_kapital_nama(&nama(&["Ärger", "ärger"])),
-            Some(("Ärger", "ärger"))
+            bentrok_nama_tujuan(&nama(&["\u{c4}rger", "\u{e4}rger"])),
+            Some(("\u{c4}rger", "\u{e4}rger", BentrokNama::Kapital))
         );
         assert_eq!(
-            bentrok_kapital_nama(&nama(&["Σ", "σ"])),
-            Some(("Σ", "σ"))
+            bentrok_nama_tujuan(&nama(&["\u{3a3}", "\u{3c3}"])),
+            Some(("\u{3a3}", "\u{3c3}", BentrokNama::Kapital))
         );
-        // Batas jujur lipatan huruf kecil: ß tidak
-        // dilipat jadi ss, sigma akhir ς tidak
-        // disamakan dengan σ, dan bentuk NFC lawan
-        // NFD tidak disamakan; semuanya lolos di
-        // sini dan batasnya ditulis di README.
-        assert_eq!(bentrok_kapital_nama(&nama(&["straße", "STRASSE"])), None);
-        assert_eq!(bentrok_kapital_nama(&nama(&["ς", "σ"])), None);
+        // Sama sesudah normalisasi NFC (sejak
+        // 0.80.0): caf\u{e9} precomposed lawan
+        // cafe + aksen gabung, dua urutan, dan
+        // pasangan di posisi kedua-ketiga dari
+        // tiga nama tetap ketangkap.
         assert_eq!(
-            bentrok_kapital_nama(&nama(&["caf\u{e9}", "cafe\u{301}"])),
+            bentrok_nama_tujuan(&nama(&["caf\u{e9}", "cafe\u{301}"])),
+            Some(("caf\u{e9}", "cafe\u{301}", BentrokNama::Normalisasi))
+        );
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["cafe\u{301}", "caf\u{e9}"])),
+            Some(("cafe\u{301}", "caf\u{e9}", BentrokNama::Normalisasi))
+        );
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["bar", "caf\u{e9}", "cafe\u{301}"])),
+            Some(("caf\u{e9}", "cafe\u{301}", BentrokNama::Normalisasi))
+        );
+        // Contoh lain Ares: \u{c5} lawan A +
+        // ring gabung, tanda angstrom U+212B yang
+        // ekuivalen kanonis dengan \u{c5}, Hangul
+        // suku kata lawan jamo terurai, dan urutan
+        // aksen gabung yang tertukar tetap sama
+        // sesudah NFC.
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["\u{c5}", "A\u{30a}"])),
+            Some(("\u{c5}", "A\u{30a}", BentrokNama::Normalisasi))
+        );
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["\u{212b}", "\u{c5}"])),
+            Some(("\u{212b}", "\u{c5}", BentrokNama::Normalisasi))
+        );
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["\u{ac00}", "\u{1100}\u{1161}"])),
+            Some(("\u{ac00}", "\u{1100}\u{1161}", BentrokNama::Normalisasi))
+        );
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["a\u{315}\u{300}", "\u{e0}\u{315}"])),
+            Some(("a\u{315}\u{300}", "\u{e0}\u{315}", BentrokNama::Normalisasi))
+        );
+        // Gabungan beda kapital dan normalisasi
+        // ikut ditolak sebagai bentrok
+        // normalisasi (Tefnut/Isis).
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["\u{c9}", "e\u{301}"])),
+            Some(("\u{c9}", "e\u{301}", BentrokNama::NormalisasiDanKapital))
+        );
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["CAF\u{c9}", "cafe\u{301}"])),
+            Some(("CAF\u{c9}", "cafe\u{301}", BentrokNama::NormalisasiDanKapital))
+        );
+        // Beda nama beneran: lolos, termasuk
+        // caf\u{e9} lawan cafe tanpa aksen
+        // (Ares) dan nama NFD tunggal yang tidak
+        // bentrok (Apollo: tidak diubah).
+        assert_eq!(bentrok_nama_tujuan(&nama(&["Foo", "bar"])), None);
+        assert_eq!(bentrok_nama_tujuan(&nama(&["Foo", "Foo-2"])), None);
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["caf\u{e9}", "cafe"])),
             None
         );
+        assert_eq!(bentrok_nama_tujuan(&nama(&["cafe\u{301}"])), None);
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["cafe\u{301}", "tujuan-b"])),
+            None
+        );
+        // Batas jujur: NFKC tidak dicek (ligatur
+        // \u{fb01} lawan fi lolos, Gna/Isis),
+        // lipatan kapital bukan lipatan penuh
+        // (\u{df} tidak jadi ss, sigma akhir
+        // \u{3c2} tidak disamakan \u{3c3}).
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["\u{fb01}", "fi"])),
+            None
+        );
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["stra\u{df}e", "STRASSE"])),
+            None
+        );
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["\u{3c2}", "\u{3c3}"])),
+            None
+        );
+        // Sama persis bukan bentrok di sini: kode
+        // duplikat/bentrok persis yang bicara
+        // lebih dulu, fungsi ini diam.
+        assert_eq!(bentrok_nama_tujuan(&nama(&["Foo", "Foo"])), None);
+        assert_eq!(
+            bentrok_nama_tujuan(&nama(&["caf\u{e9}", "caf\u{e9}"])),
+            None
+        );
+        // Code point buat pesan galat: glyph NFC
+        // dan NFD tampak sama, daftar ini yang
+        // membedakannya (Fuxi/Isis).
+        assert_eq!(
+            daftar_codepoint("caf\u{e9}"),
+            "U+0063 U+0061 U+0066 U+00E9"
+        );
+        assert_eq!(
+            daftar_codepoint("cafe\u{301}"),
+            "U+0063 U+0061 U+0066 U+0065 U+0301"
+        );
+    }
+
+    #[test]
+    fn versi_unicode_tabel_nfc() {
+        // README menyebut versi Unicode tabel NFC
+        // apa adanya; naikkan crate berarti tes
+        // ini gagal dan README wajib ikut
+        // diperbarui pada perubahan yang sama.
+        assert_eq!(unicode_normalization::UNICODE_VERSION, (18, 0, 0));
     }
 
     #[test]

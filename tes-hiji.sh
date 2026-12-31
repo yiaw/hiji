@@ -384,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4537,7 +4537,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4785,7 +4785,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4970,7 +4970,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5208,7 +5208,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5421,7 +5421,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5525,7 +5525,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5604,7 +5604,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5690,7 +5690,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5757,7 +5757,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5892,7 +5892,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 
 
 
@@ -6002,7 +6002,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6192,7 +6192,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6357,7 +6357,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 
@@ -7688,7 +7688,7 @@ CONTOH77="$AKAR/examples/ci.sh"
 [ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
 grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
   || gagal "README tidak menautkan examples/ci.sh"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 buat_repo ci77-a "isi CI A"
 buat_repo ci77-b "isi CI B"
 buat_repo ci77-c "isi CI C"
@@ -7917,7 +7917,7 @@ grep -qF "hiji --completion zsh > _hiji" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion zsh"
 grep -qF "hiji --completion fish >" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion fish"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 # halaman manual --man (0.56.0, tim Zeus+Aegir+Ra,
@@ -7949,7 +7949,7 @@ cmp -s "$TMP/man79.txt" "$TMP/man79-nogit.txt" \
 # struktur roff: .TH versi crate + tanggal tetap,
 # section wajib, murni ASCII tanpa ANSI/NUL,
 # newline akhir, tidak ada baris makro asing
-head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.79.0" "User Commands"' \
+head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.80.0" "User Commands"' \
   || gagal "--man baris .TH salah: $(head -1 "$TMP/man79.txt")"
 for bagian79 in ".SH NAME" ".SH SYNOPSIS" ".SH DESCRIPTION" ".SH OPTIONS" \
     ".SH EXAMPLES" ".EX" ".EE" '.SH "EXIT STATUS"' '.SH "SEE ALSO"'; do
@@ -8055,7 +8055,7 @@ grep -qF "hiji --man > hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh hiji --man > hiji.1"
 grep -qF "hiji --man > ~/.local/share/man/man1/hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang man page"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 
@@ -8126,7 +8126,7 @@ grep -q 'invalid_message_template' "$TMP/out80j.json" \
   || gagal "template stdin tidak berkode invalid_message_template"
 grep -qF -- "--message-file - --json" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pipe stdin"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 
@@ -8372,7 +8372,7 @@ grep -qF -- '\-\-archive\-prefix' "$TMP/man81.txt" \
   || gagal "man tidak memuat --archive-prefix"
 grep -qF "hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 
@@ -8633,7 +8633,7 @@ grep -qF "not proof of source origin or authenticity" "$AKAR/README.md" \
   || gagal "README tidak menyebut arsip bukan bukti asal"
 grep -qF "gzip bytes are not promised identical" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte gzip tidak dijanjikan identik"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 
@@ -8930,7 +8930,7 @@ grep -qF "zip bytes are likewise not" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte zip tidak dijanjikan identik"
 grep -qF 'merged.Tar.Gz' "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut merged.Tar.Gz"
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 # 84. --archive <berkas.tgz>: alias pendek tar+gzip
@@ -16494,7 +16494,7 @@ grep -qF ".tbz, in" "$AKAR/examples/ci.sh" \
 grep -qF "archive-lrz" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak punya tahap archive-lrz .tar.lrz"
 
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 
@@ -16789,7 +16789,7 @@ grep -qF "## Merge every repository in a folder" "$AKAR/README.md" \
   || gagal "README tidak punya bagian --from"
 
 # 108. tabel kode galat README (sejak 0.76.0):
-# penanda ada, 121 baris kode, exit semua 1,
+# penanda ada, 122 baris kode, exit semua 1,
 # kode contoh tiap tahap hadir; konsistensi
 # penuh lawan registri source dijaga cargo test
 # tabel_kode_galat_readme_konsisten.
@@ -16800,9 +16800,10 @@ grep -qF '<!-- error-codes:end -->' "$AKAR/README.md" \
 grep -qF '## Error codes' "$AKAR/README.md" \
   || gagal "README tidak punya bagian Error codes"
 JUMLAH_KODE108="$(grep -c '^| `[a-z][a-z0-9_]*` | 1 |' "$AKAR/README.md")"
-[ "$JUMLAH_KODE108" -eq 121 ] \
-  || gagal "baris tabel kode galat $JUMLAH_KODE108, harusnya 121"
+[ "$JUMLAH_KODE108" -eq 122 ] \
+  || gagal "baris tabel kode galat $JUMLAH_KODE108, harusnya 122"
 for kode108 in invalid_man invalid_from path_case_collision \
+    path_normalization_collision \
     git_unavailable \
     merge_failed stat_failed_after_merge output_missing \
     bundle_not_found invalid_oid; do
@@ -17282,7 +17283,237 @@ grep -qF 'CONIN$' "$TMP/man111.txt" \
 grep -qF 'CONIN$' "$AKAR/README.md" \
   || gagal "README tidak menyebut CONIN\$"
 
-[ "$("$BIN" --version)" = "hiji 0.79.0" ] || gagal "version bukan hiji 0.79.0"
+# 112. bentrok normalisasi Unicode nama folder
+# tujuan (sejak 0.80.0): cafe NFC (e tunggal
+# U+00E9) lawan cafe + aksen gabung U+0301 NFD
+# ditolak path_normalization_collision sebelum
+# apa pun ditulis, urutan tukar dan tiga repo
+# juga; permukaan --nama/--nama-a/--nama-b/
+# --dry-run/--json sama; --from nama turunan
+# Hangul NFC lawan jamo NFD ditolak; cafe NFC
+# lawan cafe polos lolos; ligatur fi lawan fi
+# lolos (NFKC tidak dicek); nama NFD tunggal
+# lolos persis byte-nya tidak diubah; nama sama
+# persis tetap folder_name_collision; nama
+# turunan folder sumber cafe+aksen gabung sudah
+# direduksi penurunan lama jadi cafe- jadi
+# tidak bentrok dengan cafe NFC; --verify tidak
+# ikut menolak hasil yang sudah ada. Byte nama
+# dibuat printf oktal supaya bentuk NFC/NFD
+# pasti, tidak mengandalkan normalisasi editor.
+buat_repo normal112-sumber/repo-a "isi A112"
+buat_repo normal112-sumber/repo-b "isi B112"
+buat_repo normal112-sumber/repo-c "isi C112"
+NFC112="$(printf 'caf\303\251')"
+NFD112="$(printf 'cafe\314\201')"
+[ "$(printf %s "$NFC112" | wc -c | tr -d ' ')" -eq 5 ] \
+  || gagal "nama NFC112 bukan 5 byte"
+[ "$(printf %s "$NFD112" | wc -c | tr -d ' ')" -eq 6 ] \
+  || gagal "nama NFD112 bukan 6 byte"
+# pasangan NFC lawan NFD lewat --nama --json:
+# exit persis 1, kode baru, pesan menyebut code
+# point pembeda, folder induk tetap kosong
+# persis, sumber tidak berubah
+mkdir -p "$TMP/normal112-induk"
+"$BIN" --output "$TMP/normal112-induk/hasil" \
+  "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" \
+  --nama "$NFC112" --nama "$NFD112" --json \
+  > "$TMP/out112.json" 2>/dev/null
+KODE112=$?
+[ "$KODE112" -eq 1 ] \
+  || gagal "NFC+NFD exit-nya $KODE112, harusnya 1"
+grep -q '"code":"path_normalization_collision"' "$TMP/out112.json" \
+  || gagal "NFC+NFD kodenya bukan path_normalization_collision"
+grep -qF 'U+00E9' "$TMP/out112.json" \
+  || gagal "pesan NFC+NFD tidak menyebut U+00E9"
+grep -qF 'U+0301' "$TMP/out112.json" \
+  || gagal "pesan NFC+NFD tidak menyebut U+0301"
+[ -z "$(find "$TMP/normal112-induk" -mindepth 1)" ] \
+  || gagal "NFC+NFD meninggalkan berkas di folder induk"
+[ -z "$(git -C "$TMP/normal112-sumber/repo-a" status --porcelain)" ] \
+  || gagal "sumber A112 berubah sesudah penolakan"
+[ -z "$(git -C "$TMP/normal112-sumber/repo-b" status --porcelain)" ] \
+  || gagal "sumber B112 berubah sesudah penolakan"
+# urutan ditukar, bentuk teks: tetap ditolak,
+# output tidak ada
+"$BIN" --output "$TMP/hasil112-tukar" \
+  "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" \
+  --nama "$NFD112" --nama "$NFC112" \
+  > "$TMP/out112-tukar.txt" 2>&1
+KODE112=$?
+[ "$KODE112" -eq 1 ] \
+  || gagal "NFD+NFC exit-nya $KODE112, harusnya 1"
+grep -qF 'U+0301' "$TMP/out112-tukar.txt" \
+  || gagal "pesan NFD+NFC tidak menyebut U+0301"
+[ ! -e "$TMP/hasil112-tukar" ] \
+  || gagal "NFD+NFC meninggalkan output"
+# tiga repo, pasangan bentrok di posisi
+# kedua-ketiga: tetap ditolak tanpa output
+"$BIN" --output "$TMP/hasil112-tiga" \
+  "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" \
+  "$TMP/normal112-sumber/repo-c" \
+  --nama bar --nama "$NFC112" --nama "$NFD112" --json \
+  > "$TMP/out112-tiga.json" 2>/dev/null
+KODE112=$?
+[ "$KODE112" -eq 1 ] \
+  || gagal "tiga repo NFC+NFD exit-nya $KODE112, harusnya 1"
+grep -q '"code":"path_normalization_collision"' "$TMP/out112-tiga.json" \
+  || gagal "tiga repo NFC+NFD kodenya salah"
+[ ! -e "$TMP/hasil112-tiga" ] \
+  || gagal "tiga repo NFC+NFD meninggalkan output"
+# bentuk dua repo --nama-a/--nama-b
+"$BIN" "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" "$TMP/hasil112-ab" \
+  --nama-a "$NFC112" --nama-b "$NFD112" --json \
+  > "$TMP/out112-ab.json" 2>/dev/null
+KODE112=$?
+[ "$KODE112" -eq 1 ] \
+  || gagal "--nama-a/b NFC+NFD exit-nya $KODE112, harusnya 1"
+grep -q '"code":"path_normalization_collision"' "$TMP/out112-ab.json" \
+  || gagal "--nama-a/b NFC+NFD kodenya salah"
+[ ! -e "$TMP/hasil112-ab" ] \
+  || gagal "--nama-a/b NFC+NFD meninggalkan output"
+# --dry-run --json: kode sama, bentuk dry-run,
+# tidak ada yang ditulis
+"$BIN" --output "$TMP/hasil112-dry" \
+  "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" \
+  --nama "$NFC112" --nama "$NFD112" --dry-run --json \
+  > "$TMP/out112-dry.json" 2>/dev/null
+KODE112=$?
+[ "$KODE112" -eq 1 ] \
+  || gagal "dry-run NFC+NFD exit-nya $KODE112, harusnya 1"
+grep -q '"dry_run":true' "$TMP/out112-dry.json" \
+  || gagal "dry-run NFC+NFD bukan bentuk dry-run"
+grep -q '"code":"path_normalization_collision"' "$TMP/out112-dry.json" \
+  || gagal "dry-run NFC+NFD kodenya salah"
+[ ! -e "$TMP/hasil112-dry" ] \
+  || gagal "dry-run NFC+NFD membuat output"
+# gabungan beda kapital dan normalisasi:
+# CAFE aksen kapital NFC lawan cafe NFD
+"$BIN" --output "$TMP/hasil112-kapital" \
+  "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" \
+  --nama "$(printf 'CAF\303\211')" --nama "$NFD112" --json \
+  > "$TMP/out112-kapital.json" 2>/dev/null
+KODE112=$?
+[ "$KODE112" -eq 1 ] \
+  || gagal "kapital+normalisasi exit-nya $KODE112, harusnya 1"
+grep -q '"code":"path_normalization_collision"' "$TMP/out112-kapital.json" \
+  || gagal "kapital+normalisasi kodenya salah"
+[ ! -e "$TMP/hasil112-kapital" ] \
+  || gagal "kapital+normalisasi meninggalkan output"
+# nama sama persis tetap kode lama
+"$BIN" --output "$TMP/hasil112-sama" \
+  "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" \
+  --nama "$NFC112" --nama "$NFC112" --json \
+  > "$TMP/out112-sama.json" 2>/dev/null \
+  && gagal "--nama NFC+NFC persis harusnya ditolak"
+grep -q '"code":"folder_name_collision"' "$TMP/out112-sama.json" \
+  || gagal "--nama NFC+NFC persis kodenya bukan folder_name_collision"
+[ ! -e "$TMP/hasil112-sama" ] \
+  || gagal "--nama NFC+NFC persis meninggalkan output"
+# --from: nama turunan Hangul suku kata NFC
+# (U+AC00) lawan jamo terurai (U+1100 U+1161)
+# sama sesudah NFC, ditolak tanpa output
+GA_NFC112="$(printf '\352\260\200')"
+GA_NFD112="$(printf '\341\204\200\341\205\241')"
+buat_repo "normal112-from/$GA_NFC112" "isi ga nfc"
+buat_repo "normal112-from/$GA_NFD112" "isi ga nfd"
+mkdir -p "$TMP/dari112"
+cp -r "$TMP/normal112-from/$GA_NFC112" \
+  "$TMP/normal112-from/$GA_NFD112" "$TMP/dari112/"
+"$BIN" --output "$TMP/hasil112-from" --from "$TMP/dari112" --json \
+  > "$TMP/out112-from.json" 2>/dev/null
+KODE112=$?
+[ "$KODE112" -eq 1 ] \
+  || gagal "--from Hangul NFC+NFD exit-nya $KODE112, harusnya 1"
+grep -q '"code":"path_normalization_collision"' "$TMP/out112-from.json" \
+  || gagal "--from Hangul NFC+NFD kodenya salah"
+[ ! -e "$TMP/hasil112-from" ] \
+  || gagal "--from Hangul NFC+NFD meninggalkan output"
+# nama turunan folder sumber cafe NFC lawan
+# cafe+aksen gabung: penurunan lama mereduksi
+# aksen gabung jadi '-', nama tujuan akhirnya
+# cafe- yang beda beneran, jadi lolos persis
+# seperti a?b jadi a-b di bagian 111
+buat_repo "normal112-turunan/$NFC112" "isi cafe nfc"
+buat_repo "normal112-turunan/$NFD112" "isi cafe nfd"
+"$BIN" "$TMP/normal112-turunan/$NFC112" \
+  "$TMP/normal112-turunan/$NFD112" "$TMP/hasil112-turunan" \
+  > /dev/null \
+  || gagal "gabung turunan cafe NFC+NFD harusnya lolos"
+[ "$(cat "$TMP/hasil112-turunan/$NFC112/isi.txt")" = "isi cafe nfc" ] \
+  || gagal "isi folder turunan cafe NFC salah"
+[ "$(cat "$TMP/hasil112-turunan/cafe-/isi.txt")" = "isi cafe nfd" ] \
+  || gagal "isi folder turunan cafe- salah"
+# cafe NFC lawan cafe polos tanpa aksen: nama
+# beda beneran, lolos
+"$BIN" --output "$TMP/hasil112-cafe" \
+  "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" \
+  --nama "$NFC112" --nama cafe > /dev/null \
+  || gagal "gabung cafe NFC+cafe polos gagal"
+[ "$(cat "$TMP/hasil112-cafe/$NFC112/isi.txt")" = "isi A112" ] \
+  || gagal "isi folder cafe NFC salah"
+[ "$(cat "$TMP/hasil112-cafe/cafe/isi.txt")" = "isi B112" ] \
+  || gagal "isi folder cafe polos salah"
+# nama NFD tunggal yang tidak bentrok lolos
+# persis byte-nya: folder hasil dan pohon git
+# memakai bentuk NFD, bukan diubah ke NFC
+"$BIN" --output "$TMP/hasil112-nfd" \
+  "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" \
+  --nama "$NFD112" --nama tujuan-b > /dev/null \
+  || gagal "gabung nama NFD tunggal gagal"
+[ "$(cat "$TMP/hasil112-nfd/$NFD112/isi.txt")" = "isi A112" ] \
+  || gagal "isi folder NFD tunggal salah"
+[ ! -e "$TMP/hasil112-nfd/$NFC112" ] \
+  || gagal "nama NFD tunggal diubah jadi NFC"
+git -C "$TMP/hasil112-nfd" -c core.quotepath=false \
+  ls-tree --name-only HEAD | grep -Fxq "$NFD112" \
+  || gagal "pohon git tidak memuat nama NFD persis"
+# ligatur fi (U+FB01) lawan fi hanya sama
+# sesudah NFKC: tidak dicek, lolos
+"$BIN" --output "$TMP/hasil112-ligatur" \
+  "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" \
+  --nama "$(printf '\357\254\201')" --nama fi > /dev/null \
+  || gagal "gabung ligatur+fi harusnya lolos"
+[ "$(cat "$TMP/hasil112-ligatur/fi/isi.txt")" = "isi B112" ] \
+  || gagal "isi folder fi salah"
+# --verify tidak ikut: hasil yang foldernya
+# cafe NFC dan cafe NFD tetap lolos
+# diverifikasi apa adanya
+cp -r "$TMP/hasil112-cafe" "$TMP/verif112"
+git -C "$TMP/verif112" mv cafe "$NFD112"
+git -C "$TMP/verif112" commit -qm "ganti nama cafe jadi bentuk NFD"
+"$BIN" --verify "$TMP/verif112" \
+  "$TMP/normal112-sumber/repo-a" \
+  "$TMP/normal112-sumber/repo-b" \
+  --nama "$NFC112" --nama "$NFD112" --json \
+  > "$TMP/out112-verify.json" \
+  || gagal "verify folder NFC+NFD harusnya lolos"
+grep -q '"ok":true' "$TMP/out112-verify.json" \
+  || gagal "verify folder NFC+NFD tidak ok"
+# permukaan: help, man, README menyebut ini
+"$BIN" --help > "$TMP/help112.txt" || gagal "help 112 gagal"
+grep -qF 'path_normalization_collision' "$TMP/help112.txt" \
+  || gagal "help tidak menyebut path_normalization_collision"
+"$BIN" --man > "$TMP/man112.txt" || gagal "man 112 gagal"
+grep -qF 'path_normalization_collision' "$TMP/man112.txt" \
+  || gagal "man tidak menyebut path_normalization_collision"
+grep -qF '## Folder names that are the same after Unicode normalisation' \
+  "$AKAR/README.md" \
+  || gagal "README tidak punya bagian bentrok normalisasi"
+grep -qF '| `path_normalization_collision` | 1 |' "$AKAR/README.md" \
+  || gagal "tabel kode galat tidak memuat path_normalization_collision"
+
+[ "$("$BIN" --version)" = "hiji 0.80.0" ] || gagal "version bukan hiji 0.80.0"
 cd "$TMP"
 
 echo "SEMUA TES LULUS"
