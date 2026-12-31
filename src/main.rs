@@ -908,6 +908,30 @@ struct Args {
     stat: bool,
     stat_dobel: bool,
     stat_nilai: bool,
+    /// Pindai folder sumber (--from <folder>,
+    /// sejak 0.75.0): semua repo git yang jadi
+    /// anak langsung folder itu digabung satu
+    /// jalan, urut nama folder anak, nama folder
+    /// hasil dari nama repo seperti daftar manual.
+    /// Pindaian jalan saat parse (baca saja) dan
+    /// kegagalannya disimpan di from_gagal supaya
+    /// ditolak berkode di real_main sebelum
+    /// menulis, bukan error parse polos. Bentuk
+    /// mentah tampil di JSON field from, bentuk
+    /// absolut buat cek output di dalam folder
+    /// sumber. Sekali saja, wajib bareng
+    /// --output, tanpa argumen posisi, tanpa
+    /// --nama/--branch, dan bukan --verify;
+    /// semuanya ditolak invalid_from. Repo yang
+    /// sama dua kali (symlink/worktree ke repo
+    /// yang sama) duplicate_source, output di
+    /// dalam folder sumber output_inside_source.
+    from: Option<String>,
+    from_abs: Option<PathBuf>,
+    from_dobel: bool,
+    from_hilang: bool,
+    from_salah_bentuk: Option<String>,
+    from_gagal: Option<(&'static str, String)>,
 }
 
 /// Satu flag resmi hiji buat completion shell
@@ -970,6 +994,7 @@ use NilaiFlag::{Opsional, Tanpa, Wajib};
 
 const FLAG_RESIMI: &[FlagResmi] = &[
     fr("--output", Some("-o"), Wajib, false, "folder", "", true, "Output folder (multi-repository form)"),
+    fr("--from", None, Wajib, false, "folder", "", true, "Merge every git repository directly inside this folder in one run, in folder-name order, each landing in a folder named after its repository; only direct children are scanned, not the folder itself or repositories nested deeper, plain folders and files are ignored, and bare repositories and linked worktrees count; requires an output folder, no positional repositories, no custom folder-name or branch flags, once only, and not with verify mode, refused with invalid_from otherwise; a folder with fewer than two repositories is refused with invalid_from, the same repository twice (for example through a symlink or a second worktree) with duplicate_source, and an output folder inside the source folder with output_inside_source, all before anything is written; merge and dry-run JSON carry from as the folder exactly as given, or null without this flag; available since 0.75.0, and older versions refuse this flag as unknown"),
     fr("--nama-a", None, Wajib, false, "folder", "", false, "Folder name for repo A"),
     fr("--nama-b", None, Wajib, false, "folder", "", false, "Folder name for repo B"),
     fr("--nama", None, Wajib, true, "folder", "", false, "Folder name for the next source (repeatable)"),
@@ -1426,6 +1451,8 @@ fn sintaks_flag_man(f: &FlagResmi) -> String {
 const CONTOH_MAN: &[&str] = &[
     "hiji repo-a repo-b merged",
     "hiji --output merged repo-a repo-b repo-c",
+    "hiji --output merged --from repos",
+    "hiji --output merged --from repos --dry-run --json",
     "hiji repo-a repo-b merged --bundle merged.bundle",
     "hiji repo-a repo-b merged --archive merged.tar",
     "hiji repo-a repo-b merged --archive merged.tar.gz",
@@ -1587,8 +1614,8 @@ fn man_dari_argumen() -> Option<ExitCode> {
 }
 
 fn usage() -> &'static str {
-    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--archive-sha256] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--archive-sha256] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--stat] [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --verify --bundle <file> [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --completion <bash|zsh|fish>\n       hiji --man\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
+    "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--archive-sha256] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--from <folder>] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--archive-sha256] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--stat] [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --verify --bundle <file> [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --completion <bash|zsh|fish>\n       hiji --man\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --from <folder>        Merge every git repository directly inside <folder> in one run, like hiji --output merged --from repos: only direct children are scanned (not <folder> itself and not repositories nested deeper), plain folders and files inside are ignored, bare repositories and linked worktrees count as repositories, sources are taken in folder-name order so the same folder always merges in the same order, and each repository lands in a folder named after it exactly as when listed by hand (a trailing .git is dropped from the folder name). Available since 0.75.0, and older versions refuse this flag as unknown before writing anything. It requires --output and replaces the positional repository list: giving positional repositories as well, giving it without --output, repeating it, a missing value, and combining it with --nama/--nama-a/--nama-b/--branch/--branch-a/--branch-b (folder names come from the repository names and each source uses its own main branch) or with --verify are refused with invalid_from before anything is written. A missing folder, a folder that is not a folder, and a folder holding fewer than two repositories directly inside are refused with invalid_from too, the same repository found twice (for example through a symlink or a second worktree of one repository) is refused with duplicate_source, and an output folder that is <folder> itself or inside it is refused with output_inside_source, so a merge never writes into the folder it scanned. Every other merge option still works, including --dry-run and --json: merge and dry-run JSON carry from as the folder exactly as given (null without this flag) and list the scanned sources in order, and a dry run writes nothing. Verify the result by listing the repositories as usual, without --from (not with --verify)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - reads the message from stdin once, also under --dry-run; stdin is consumed)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -1628,6 +1655,180 @@ fn usage() -> &'static str {
   --no-progress          Never show stage progress lines, like git --no-progress, neither on a terminal nor to a file; stdout, JSON, and exit codes are unchanged and there is no progress field in JSON. Combining it with --quiet/-q, --verbose, --color, --verify, --dry-run, or --json is fine: hiji --no-progress, hiji --no-progress --quiet, hiji --verify --no-progress, hiji --dry-run --no-progress --json. Once only and without a value; --no-progress=<anything>, repeating it, and combining it with --progress are refused with invalid_progress before anything is written
   --dry-run              Print the merge plan and exit without writing anything. Every mode (merge, --dry-run, --verify, and --verify --bundle) first checks that git can be run: hiji requires an executable `git` on PATH, and if git is missing or cannot be run the command fails before writing anything with code git_unavailable in JSON and text, exit non-zero, no output created and any existing output left unchanged; argument errors are still reported first, and there is no overall minimum git version, features that need a newer git are gated per feature
   --verify               Check a merged output against its sources and exit; with --bundle <file> and no positional arguments, check that bundle file directly instead (see --bundle). Git LFS pointer files in the merged tree are detected and reported (text warning, JSON lfs_pointers with path, oid, and size) because the LFS objects behind them are not downloaded or verified; without --strict that is a warning only, and a file with the exact LFS pointer header but a broken oid or size fails as invalid_lfs_pointer either way. Submodule entries (gitlinks, mode 160000) in the merged tree are likewise detected and reported (text warning, JSON submodules array with path and commit, always present and empty when there are none) because the submodule contents live in another repository and are not fetched or verified, with or without a .gitmodules file; without --strict that is a warning only. Symlinks (mode 120000) in the merged tree are likewise detected and reported (text warning with aggregate counts per target kind only, JSON symlinks array of objects with path, target_kind, and target_sha256, always present and empty when there are none, raw targets never shown) because their targets are not followed or verified, whether they point at a file, a folder, nowhere, an absolute path, or outside the repository; target_kind is one of relative_inside, relative_outside, absolute, broken_or_missing, or unreadable, classified lexically from the target string stored in the tree without following it or touching the filesystem outside the tree, and target_sha256 is the SHA-256 of that exact target string (null when the target blob cannot be read), only a marker for comparing reports, not proof the target exists, can be read, or is safe; a broken symlink is not object corruption and without --strict that is a warning only. Each of the lfs_pointers, invalid_lfs_pointers, submodules, and symlinks lists shows at most 100 entries sorted by path, with <name>_total and <name>_truncated fields always present in JSON and a total/shown/truncated summary line in text; --strict and invalid-pointer failures still come from the full scan, even when the entry that causes them is beyond the 100 shown, and an incomplete scan is reported separately from truncation. Add --stat to also print the merged-tree summary (basis empty_tree) in the same run, below the verdict in text and as the top-level stat object in JSON; a failed verify still shows the summary when the tree can be read and keeps its failure exit code, a counting failure alone exits 1 with stat_failed while the verdict is kept, and both together report the verify failure first\n  --strict               With --verify: fail if a merged folder changed or a source moved since the merge (empty sources still pass; requires the Hiji-Source trailers), fail with lfs_pointer_unverified if the merged tree contains Git LFS pointer files, because their objects are not verified here, and fail with submodule_gitlink_unverified if the merged tree contains submodule entries (gitlinks), because their contents are not verified here, and fail with symlink_unverified if the merged tree contains symlinks, because their targets are not followed or verified here; a healthy repository that uses Git LFS, submodules, or symlinks therefore fails strict verify on purpose, until those objects and contents are fetched and checked separately and the symlinks are reviewed by hand. With --verify --bundle, a changed folder, LFS pointers, submodule gitlinks, and symlinks fail the same way; source movement cannot be checked from a bundle alone\n  --json                 Print one JSON object instead of text (merge, --dry-run, or --verify)\n  --completion <bash|zsh|fish>  Print a shell completion script for bash, zsh, or fish (exactly, lower case) to stdout and exit; also --completion=<shell>. It stands alone: combining it with any other flag or argument, including --json, --verify, or --dry-run, or naming any other shell is refused with invalid_completion before anything is written. It needs no repository and no git, reads no config, and writes no file; redirect stdout to a file yourself to install it (see the README)\n  --man                  Print the manual page (roff, hiji.1) to stdout and exit. It stands alone: combining it with any other flag or argument, including --json, --verify, --dry-run, or --completion, repeating it, or giving it a value (--man=<anything>) is refused with invalid_man before anything is written. It needs no repository and no git, reads no config, and writes no file; redirect stdout to a file yourself to install the page (see the README)\n  --version              Show version\n  -h, --help             Show this help"
+}
+
+/// Git-dir sebuah anak folder --from kalau anak
+/// itu repo git: folder .git berisi HEAD, berkas
+/// .git penunjuk gitdir (worktree/submodule), atau
+/// tata letak bare (HEAD + objects/ + refs/).
+/// None berarti bukan repo dan anak itu dilewati;
+/// berkas .git berformat gitdir: yang targetnya
+/// hilang adalah repo rusak, jadi galat berkode,
+/// bukan dilewati diam-diam.
+fn git_dir_anak_from(anak: &Path, nama: &str) -> Result<Option<PathBuf>, (&'static str, String)> {
+    let dotgit = anak.join(".git");
+    if dotgit.is_dir() {
+        if dotgit.join("HEAD").is_file() {
+            return Ok(Some(dotgit));
+        }
+        return Ok(None);
+    }
+    if dotgit.is_file() {
+        let isi = fs::read_to_string(&dotgit).unwrap_or_default();
+        let baris = isi.lines().next().unwrap_or("").trim();
+        if let Some(target) = baris.strip_prefix("gitdir:") {
+            let target = target.trim();
+            let tujuan = if Path::new(target).is_absolute() {
+                PathBuf::from(target)
+            } else {
+                anak.join(target)
+            };
+            if tujuan.is_dir() && tujuan.join("HEAD").is_file() {
+                return Ok(Some(tujuan));
+            }
+            return Err((
+                "invalid_from",
+                format!(
+                    "waduh, repo '{nama}' di dalam folder --from berkas .git-nya menunjuk gitdir '{target}' yang tidak ada atau rusak, perbaiki repo itu atau keluarkan dari folder sumber, tidak ada yang kuubah"
+                ),
+            ));
+        }
+        return Ok(None);
+    }
+    if anak.join("HEAD").is_file()
+        && anak.join("objects").is_dir()
+        && anak.join("refs").is_dir()
+    {
+        return Ok(Some(anak.to_path_buf()));
+    }
+    Ok(None)
+}
+
+/// Pindai folder --from (sejak 0.75.0): repo git
+/// anak langsung saja, urut nama folder anak
+/// (byte-wise, deterministik), folder/berkas polos
+/// dilewati, repo bersarang lebih dalam dan folder
+/// sumber itu sendiri tidak ikut. Repo yang sama
+/// dua kali kedeteksi dari path kanonik anak dan
+/// git-common-dir-nya, jadi symlink ke repo
+/// tetangga dan worktree kedua dari repo yang sama
+/// ditolak duplicate_source. Kurang dari dua repo
+/// ditolak invalid_from. Hasil path sumber bentuk
+/// "<folder persis seperti diberikan>/<nama anak>"
+/// supaya JSON/trailer sejajar daftar manual.
+fn pindai_from(folder: &str) -> Result<Vec<String>, (&'static str, String)> {
+    if folder.is_empty() {
+        return Err((
+            "invalid_from",
+            "waduh, --from butuh nama folder sumber, mis. hiji --output merged --from repos".to_string(),
+        ));
+    }
+    let akar = Path::new(folder);
+    if !akar.exists() {
+        return Err((
+            "invalid_from",
+            format!("waduh, folder --from '{folder}' tidak ditemukan, periksa path-nya, tidak ada yang kuubah"),
+        ));
+    }
+    if !akar.is_dir() {
+        return Err((
+            "invalid_from",
+            format!("waduh, --from '{folder}' bukan folder, kasih folder yang berisi repo-repo yang mau digabung, tidak ada yang kuubah"),
+        ));
+    }
+    let entri = fs::read_dir(akar).map_err(|e| {
+        (
+            "invalid_from",
+            format!("waduh, folder --from '{folder}' tidak bisa dibaca: {e}, tidak ada yang kuubah"),
+        )
+    })?;
+    // (nama anak, path anak, git-common-dir kanonik)
+    let mut kandidat: Vec<(String, PathBuf, PathBuf)> = Vec::new();
+    for e in entri {
+        let e = e.map_err(|err| {
+            (
+                "invalid_from",
+                format!("waduh, isi folder --from '{folder}' tidak bisa dibaca: {err}, tidak ada yang kuubah"),
+            )
+        })?;
+        let anak = e.path();
+        if !anak.is_dir() {
+            continue;
+        }
+        let nama = match e.file_name().into_string() {
+            Ok(n) => n,
+            Err(_) => {
+                // Nama bukan UTF-8: repo di situ tidak
+                // bisa disebut di JSON/trailer, jadi
+                // ditolak terang-terangan; bukan repo
+                // dilewati seperti folder polos lain.
+                if git_dir_anak_from(&anak, "?")?.is_some() {
+                    return Err((
+                        "invalid_from",
+                        format!("waduh, ada repo dengan nama folder bukan UTF-8 di dalam --from '{folder}', ganti nama folder repo itu dulu, tidak ada yang kuubah"),
+                    ));
+                }
+                continue;
+            }
+        };
+        if nama == ".git" {
+            continue;
+        }
+        let Some(git_dir) = git_dir_anak_from(&anak, &nama)? else {
+            continue;
+        };
+        // Git-common-dir: worktree menunjuk git-dir
+        // sendiri yang berkas commondir-nya menunjuk
+        // git-dir utama, jadi dua worktree satu repo
+        // ketahuan sama. Tanpa berkas itu git-dir
+        // sendiri yang dipakai.
+        let umum = match fs::read_to_string(git_dir.join("commondir")) {
+            Ok(isi) => {
+                let target = isi.trim();
+                if Path::new(target).is_absolute() {
+                    PathBuf::from(target)
+                } else {
+                    git_dir.join(target)
+                }
+            }
+            Err(_) => git_dir,
+        };
+        kandidat.push((nama, anak, path_absolut(&umum)));
+    }
+    kandidat.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut terlihat: Vec<(String, PathBuf, PathBuf)> = Vec::new();
+    for (nama, anak, umum) in &kandidat {
+        let anak_kanon = path_absolut(anak);
+        if let Some((nama_lama, _, _)) = terlihat
+            .iter()
+            .find(|(_, anak_lama, umum_lama)| *anak_lama == anak_kanon || umum_lama == umum)
+        {
+            return Err((
+                "duplicate_source",
+                format!(
+                    "waduh, repo '{nama_lama}' dan '{nama}' di dalam folder --from '{folder}' adalah repo yang sama (symlink atau worktree dari repo yang sama), keluarkan salah satu dari folder sumber, tidak ada yang kuubah"
+                ),
+            ));
+        }
+        terlihat.push((nama.clone(), anak_kanon, umum.clone()));
+    }
+    if kandidat.is_empty() {
+        return Err((
+            "invalid_from",
+            format!("waduh, tidak ada repo git langsung di dalam folder --from '{folder}', hiji hanya memindai anak langsung folder itu (bukan folder itu sendiri atau repo bersarang lebih dalam), tidak ada yang kuubah"),
+        ));
+    }
+    if kandidat.len() == 1 {
+        return Err((
+            "invalid_from",
+            format!("waduh, cuma satu repo ('{}') langsung di dalam folder --from '{folder}', butuh minimal dua repo buat digabung, tidak ada yang kuubah", kandidat[0].0),
+        ));
+    }
+    let awalan = folder.trim_end_matches(['/', '\\']);
+    Ok(kandidat
+        .iter()
+        .map(|(nama, _, _)| format!("{awalan}/{nama}"))
+        .collect())
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -1735,6 +1936,9 @@ fn parse_args() -> Result<Args, String> {
     let mut stat = false;
     let mut stat_dobel = false;
     let mut stat_nilai = false;
+    let mut from: Option<String> = None;
+    let mut from_dobel = false;
+    let mut from_hilang = false;
     let mut dry_run = false;
     let mut verify = false;
     let mut strict = false;
@@ -2550,6 +2754,21 @@ fn parse_args() -> Result<Args, String> {
                 no_progress = true;
                 no_progress_nilai = true;
             }
+            "--from" => {
+                match it.next() {
+                    Some(v) => {
+                        if from.is_some() { from_dobel = true; } else { from = Some(v); }
+                    }
+                    None => {
+                        if from.is_some() { from_dobel = true; }
+                        from_hilang = true;
+                    }
+                }
+            }
+            s if s.starts_with("--from=") => {
+                let v = s["--from=".len()..].to_string();
+                if from.is_some() { from_dobel = true; } else { from = Some(v); }
+            }
             "--stat" => {
                 if stat { stat_dobel = true; } else { stat = true; }
             }
@@ -2583,7 +2802,52 @@ fn parse_args() -> Result<Args, String> {
         || branch_b.is_some()
         || !nama_list.is_empty()
         || !branch_list.is_empty();
-    let (repos, output) = if verify && (bundle_verify || bundle_verify_salah_bentuk) {
+    // --from menggantikan daftar repo posisi:
+    // pindaiannya jalan di sini (baca saja) dan
+    // kegagalan bentuk/pindai disimpan supaya
+    // ditolak berkode di real_main, sejajar
+    // bundle_verify_salah_bentuk di atas.
+    let from_disebut = from.is_some() || from_dobel || from_hilang;
+    let mut from_salah_bentuk: Option<String> = None;
+    let mut from_gagal: Option<(&'static str, String)> = None;
+    let (repos, output) = if from_disebut && verify {
+        let out = output
+            .clone()
+            .unwrap_or_else(|| pos.first().map(PathBuf::from).unwrap_or_default());
+        let repos = if pos.len() > 1 { pos[1..].to_vec() } else { Vec::new() };
+        (repos, out)
+    } else if from_disebut {
+        if !pos.is_empty() {
+            from_salah_bentuk = Some(
+                "waduh, --from tidak bisa bareng daftar repo posisi, --from sudah memindai repo di dalam foldernya; pakai hiji --output <folder-output> --from <folder-sumber> tanpa repo posisi".to_string(),
+            );
+        }
+        match output.clone() {
+            Some(out) => {
+                let repos = if from_salah_bentuk.is_none() {
+                    match from.as_deref().map(pindai_from) {
+                        Some(Ok(r)) => r,
+                        Some(Err(e)) => {
+                            from_gagal = Some(e);
+                            Vec::new()
+                        }
+                        None => Vec::new(),
+                    }
+                } else {
+                    Vec::new()
+                };
+                (repos, out)
+            }
+            None => {
+                if from_salah_bentuk.is_none() {
+                    from_salah_bentuk = Some(
+                        "waduh, --from wajib bareng --output <folder-output>, mis. hiji --output merged --from repos".to_string(),
+                    );
+                }
+                (Vec::new(), PathBuf::new())
+            }
+        }
+    } else if verify && (bundle_verify || bundle_verify_salah_bentuk) {
         // Sumber/output tidak dipakai di bentuk
         // ini; nilai seadanya hanya supaya Args
         // utuh, penolakan salah bentuk di
@@ -2631,6 +2895,7 @@ fn parse_args() -> Result<Args, String> {
     // kalau satu repo lupa diberi nama/branch (masukan Kratos).
     if !bundle_verify
         && !bundle_verify_salah_bentuk
+        && !from_disebut
         && ((!nama_list.is_empty() && nama_list.len() != repos.len())
             || (!branch_list.is_empty() && branch_list.len() != repos.len()))
     {
@@ -2683,6 +2948,9 @@ fn parse_args() -> Result<Args, String> {
         .as_deref()
         .map(|v| path_absolut(Path::new(v)));
     let separate_git_dir_abs = separate_git_dir
+        .as_deref()
+        .map(|v| path_absolut(Path::new(v)));
+    let from_abs = from
         .as_deref()
         .map(|v| path_absolut(Path::new(v)));
     Ok(Args {
@@ -2817,6 +3085,12 @@ fn parse_args() -> Result<Args, String> {
         stat,
         stat_dobel,
         stat_nilai,
+        from,
+        from_abs,
+        from_dobel,
+        from_hilang,
+        from_salah_bentuk,
+        from_gagal,
     })
 }
 
@@ -5691,6 +5965,15 @@ fn reflog_message_json(args: &Args) -> String {
 /// path persis argumen, null tanpa flag (preseden
 /// message/author). Verify selalu null: bundle
 /// tidak dicatat di riwayat (Mani).
+/// Field from JSON gabung/dry-run: folder --from
+/// persis seperti diberikan, null tanpa flag.
+fn from_json(args: &Args) -> String {
+    args.from
+        .as_deref()
+        .map(json_str)
+        .unwrap_or_else(|| "null".to_string())
+}
+
 fn bundle_json(args: &Args) -> String {
     args.bundle
         .as_deref()
@@ -9933,9 +10216,10 @@ fn kerjakan(
             })
             .collect();
         return Ok((format!(
-            "{{\"ok\":{},\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"archive_sha256\":{},\"stat\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[{}]}}",
+            "{{\"ok\":{},\"output\":{},\"from\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"merge_commit\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"archive_sha256\":{},\"stat\":{},\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"failures\":[{}]}}",
             !stat_gagal(&stat_hasil),
             json_str(&args.output.display().to_string()),
+            from_json(args),
             json_str(output_branch_efektif(args)),
             origin_json(args),
             remotes_json(args, remotes),
@@ -10761,8 +11045,9 @@ fn dry_run_json(
     peringatan_ip_lokal(args);
 
     Ok(format!(
-        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"archive_sha256\":{},\"stat\":null,\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
+        "{{\"ok\":true,\"dry_run\":true,\"output\":{},\"from\":{},\"output_branch\":{},\"origin\":{},\"remotes\":{},\"tag\":{},\"tag_message\":{},\"encoding\":{},\"cleanup\":{},\"log\":{},\"config\":{},\"description\":{},\"object_format\":{},\"bare\":{},\"template\":{},\"separate_git_dir\":{},\"no_checkout\":{},\"shared\":{},\"ref_format\":{},\"message\":{},\"message_file\":{},\"message_template\":{},\"allow_empty_message\":{},\"edit\":{},\"author\":{},\"committer\":{},\"date\":{},\"author_date\":{},\"committer_date\":{},\"trailers\":{},\"signoffs\":{},\"signoff\":{},\"co_authors\":{},\"notes\":{},\"reflog_message\":{},\"depth\":{},\"filter\":{},\"jobs\":{},\"timeout\":{},\"retry\":{},\"ip_version\":{},\"bundle\":{},\"archive\":{},\"archive_sha256\":{},\"stat\":null,\"gpg_sign\":{},\"signing_format\":{},\"sources\":[{}],\"merge_parent_count\":{},\"failures\":[]}}",
         json_str(&args.output.display().to_string()),
+        from_json(args),
         json_str(output_branch_efektif(args)),
         origin_json(args),
         remotes_json(args, remotes),
@@ -14550,6 +14835,67 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         ));
     }
 
+    // --from cuma buat gabung/dry-run (sejak
+    // 0.75.0): bareng --verify, berulang, nilai
+    // hilang, bareng --nama/--branch, bentuk salah
+    // (repo posisi atau tanpa --output), dan hasil
+    // pindai gagal (folder tidak ada/bukan folder/
+    // kurang dari dua repo) ditolak invalid_from,
+    // repo sama dua kali duplicate_source, dan
+    // output sama dengan atau di dalam folder
+    // sumber output_inside_source, semuanya sebelum
+    // memeriksa atau menulis apa pun. Verify hasil
+    // --from tanpa flag ini, sebut repo-nya seperti
+    // biasa.
+    if args.from.is_some() || args.from_dobel || args.from_hilang {
+        if args.verify {
+            return Err(gagal_awal(
+                &*args,
+                "invalid_from",
+                "waduh, --from cuma buat gabung atau --dry-run, bukan --verify; verify hasil --from sebut repo-nya satu-satu tanpa --from".to_string(),
+            ));
+        }
+        if args.from_dobel {
+            return Err(gagal_awal(
+                &*args,
+                "invalid_from",
+                "waduh, --from cuma boleh disebut sekali".to_string(),
+            ));
+        }
+        if args.from_hilang {
+            return Err(gagal_awal(
+                &*args,
+                "invalid_from",
+                "waduh, --from butuh nama folder sumber, mis. hiji --output merged --from repos".to_string(),
+            ));
+        }
+        if args.nama_branch_disebut {
+            return Err(gagal_awal(
+                &*args,
+                "invalid_from",
+                "waduh, --nama/--branch tidak bisa bareng --from; nama folder hasil dari nama repo dan tiap sumber memakai branch utamanya sendiri, atau sebut repo-nya satu-satu tanpa --from buat nama/branch kustom".to_string(),
+            ));
+        }
+        if let Some(pesan) = &args.from_salah_bentuk {
+            return Err(gagal_awal(&*args, "invalid_from", pesan.clone()));
+        }
+        if let Some((kode, pesan)) = &args.from_gagal {
+            return Err(gagal_awal(&*args, kode, pesan.clone()));
+        }
+        if let (Some(folder), Some(folder_abs)) = (&args.from, &args.from_abs) {
+            if args.output_abs == *folder_abs || args.output_abs.starts_with(folder_abs) {
+                return Err(gagal_awal(
+                    &*args,
+                    "output_inside_source",
+                    format!(
+                        "waduh, folder output {} sama dengan atau di dalam folder sumber --from '{folder}', pilih folder output di luar folder sumber, tidak ada yang kuubah",
+                        args.output.display()
+                    ),
+                ));
+            }
+        }
+    }
+
     // --edit cuma buat gabung/dry-run; bareng
     // --verify, bareng --message-file, berulang, dan
     // bentuk bernilai --edit=<apa pun>/-e<apa pun>
@@ -16623,6 +16969,10 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
             }
             None => String::new(),
         };
+        let from_baris = match &args.from {
+            Some(f) => format!("\n  from   : {f} ({} repo anak langsung, urut nama folder; dry-run tidak menulis)", args.sources.len()),
+            None => String::new(),
+        };
         let stat_baris = if args.stat {
             "\n  stat: planned (isi pohon gabungan lawan pohon kosong akan dihitung sesudah commit gabungan jadi; dry-run tidak menulis dan tidak mengarang angka, JSON stat:null)".to_string()
         } else {
@@ -16653,7 +17003,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         peringatan_ip_lokal(&*args);
         cetak_progress(&*args, 3, 3, "done (dry-run, nothing written)");
         return Ok(senyap(&*args, format!(
-            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, {frasa_riwayat}){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "Dry run - nothing will be written.\n{}\n  output : {} (new {}git repository, {frasa_riwayat}){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             baris.join("\n"),
             args.output.display(),
             if args.bare { "bare " } else { "" },
@@ -16690,6 +17040,7 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
             jobs_baris,
             archive_baris,
             stat_baris,
+            from_baris,
         )));
     }
 
@@ -16918,7 +17269,7 @@ mod tests {
         validasi_encoding, validasi_origin, validasi_remote, validasi_output_branch, validasi_tag, validasi_tag_message, validasi_trailer,
         bersihkan_pesan, validasi_cleanup, GARIS_GUNTING,
         subjek_bersih, validasi_log, validasi_config, config_json, config_nilai,
-        validasi_description, output_di_dalam_sumber, Source,
+        validasi_description, output_di_dalam_sumber, Source, pindai_from,
         normalisasi_shared, izin_shared, shared_config_git, catatan_shared_windows,
         ref_format_sah, klasifikasi_refstorage, validasi_note, notes_json, validasi_reflog_message,
         validasi_depth, baca_depth_trailer, depth_json, validasi_filter, baca_filter_trailer,
@@ -16943,6 +17294,64 @@ mod tests {
     };
     use std::path::Path;
 
+
+    #[test]
+    fn pindai_from_urut_dan_saringan() {
+        // Pindaian --from struktural: repo palsu cukup
+        // .git/HEAD atau tata letak bare, tanpa git.
+        let akar = std::env::temp_dir().join(format!(
+            "hiji-tes-from-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&akar);
+        let buat = |rel: &str| {
+            let d = akar.join(rel);
+            std::fs::create_dir_all(d.join(".git")).unwrap();
+            std::fs::write(d.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+        };
+        buat("sumber/zeta");
+        buat("sumber/alfa");
+        // Bare: HEAD + objects/ + refs/ di anak itu sendiri.
+        let bare = akar.join("sumber/gamma.git");
+        std::fs::create_dir_all(bare.join("objects")).unwrap();
+        std::fs::create_dir_all(bare.join("refs")).unwrap();
+        std::fs::write(bare.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        // Folder polos, berkas, dan repo bersarang dilewati.
+        std::fs::create_dir_all(akar.join("sumber/polos")).unwrap();
+        buat("sumber/polos/bersarang");
+        std::fs::write(akar.join("sumber/catatan.txt"), "x").unwrap();
+        let sumber = akar.join("sumber").to_string_lossy().to_string();
+        let hasil = pindai_from(&sumber).unwrap();
+        assert_eq!(
+            hasil,
+            vec![
+                format!("{sumber}/alfa"),
+                format!("{sumber}/gamma.git"),
+                format!("{sumber}/zeta"),
+            ]
+        );
+        // Kosong dan satu repo ditolak invalid_from.
+        std::fs::create_dir_all(akar.join("kosong")).unwrap();
+        let kosong = akar.join("kosong").to_string_lossy().to_string();
+        assert_eq!(pindai_from(&kosong).unwrap_err().0, "invalid_from");
+        std::fs::create_dir_all(akar.join("satu/only/.git")).unwrap();
+        std::fs::write(akar.join("satu/only/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
+        let satu = akar.join("satu").to_string_lossy().to_string();
+        assert_eq!(pindai_from(&satu).unwrap_err().0, "invalid_from");
+        // Folder hilang dan bukan folder invalid_from.
+        assert_eq!(pindai_from(&format!("{sumber}/tidak-ada")).unwrap_err().0, "invalid_from");
+        assert_eq!(
+            pindai_from(&format!("{sumber}/catatan.txt")).unwrap_err().0,
+            "invalid_from"
+        );
+        // Symlink ke repo tetangga duplicate_source.
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(akar.join("sumber/alfa"), akar.join("sumber/dupe")).unwrap();
+            assert_eq!(pindai_from(&sumber).unwrap_err().0, "duplicate_source");
+        }
+        let _ = std::fs::remove_dir_all(&akar);
+    }
 
     #[test]
     fn stat_urai_numstat() {

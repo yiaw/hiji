@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.74.0](https://img.shields.io/badge/version-0.74.0-blueviolet)
+![Version: 0.75.0](https://img.shields.io/badge/version-0.75.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -48,6 +48,55 @@ hiji ./repo-a ./repo-b ./merged --dry-run --json | jq -e '.ok == true and (.sour
 hiji ./repo-a ./repo-b ./merged --json | jq -e '.ok == true and (.merge_commit|length) == 40'
 hiji --verify ./merged ./repo-a ./repo-b --json | jq -e '.ok == true'
 ```
+
+## Merge every repository in a folder
+
+Pass `--from <folder>` to merge every git repository directly
+inside one folder in a single run, instead of listing them:
+
+```bash
+hiji --output merged --from repos --dry-run --json
+hiji --output merged --from repos --json
+hiji --verify merged repos/repo-a repos/repo-b --json
+```
+
+Only direct children of the folder are scanned: the folder
+itself is not a source, repositories nested deeper inside a
+plain subfolder are not picked up, and plain folders and
+files inside are ignored. Bare repositories and linked
+worktrees count as repositories. Sources are taken in
+folder-name order, so the same folder always merges in the
+same order, and each repository lands in a folder named
+after it exactly as when listed by hand (a trailing `.git`
+is dropped from the folder name, so `gamma.git` lands in
+`gamma/`). Each source uses its own main branch.
+
+`--from` requires `--output` and replaces the positional
+repository list. Giving positional repositories as well,
+giving it without `--output`, repeating it, a missing
+value, and combining it with `--nama`/`--branch` (including
+the `-a`/`-b` forms) or with `--verify` are refused with
+failure code `invalid_from` in `--json` output before
+anything is written. A missing folder, a path that is not
+a folder, and a folder holding fewer than two repositories
+directly inside are refused with `invalid_from` too. The
+same repository found twice — for example through a
+symlink to a neighbouring repository or a second worktree
+of one repository — is refused with `duplicate_source`,
+and an output folder that is the source folder itself or
+inside it is refused with `output_inside_source`, so a
+merge never writes into the folder it scanned.
+
+Every other merge option still works, including
+`--dry-run` and `--json`. In `--json` output the dry-run
+plan and the merge result carry a `from` field with the
+folder exactly as given (`null` without the flag) and list
+the scanned sources in order; a dry run writes nothing and
+does not create the output folder. Verify the result by
+listing the repositories as usual, without `--from`.
+`--from` is available since 0.75.0, and older versions
+refuse this flag as unknown, so pin hiji 0.75.0 or newer
+in CI that uses it.
 
 ## CI example
 
@@ -2948,6 +2997,7 @@ history (see "Limit remote history depth" above).
 ## Features
 
 - Sources can be local paths or git URLs.
+- `--from <folder>` merges every git repository directly inside one folder in a single run, in folder-name order, each landing in a folder named after its repository; plain folders and files are ignored, repositories nested deeper are not picked up, fewer than two repositories or a missing folder is refused with `invalid_from`, the same repository twice (symlink or second worktree) with `duplicate_source`, and an output folder inside the source folder with `output_inside_source`, all before anything is written. It requires `--output`, takes no positional repositories or `--nama`/`--branch`, and is not combined with `--verify`; merge and dry-run JSON carry `from` as the folder exactly as given, or `null` without the flag.
 - Two repositories use the short form; three or more use `--output` with the source list after it. `--nama` and `--branch` can be repeated and apply to the sources in order.
 - The same repository listed twice is refused before anything is written, and a failure halfway cleans the output up so the run can be repeated.
 - Output folder names can be set per repository, and clashing names are made distinct automatically.
@@ -3020,6 +3070,9 @@ hiji <repo-a> <repo-b> <output-folder> \
 # three or more repositories:
 hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
   [--nama <folder>]... [--branch <branch>]...
+
+# every repository directly inside one folder:
+hiji --output <output-folder> --from <folder>
 ```
 
 Folder names default to the repository names. Branches default to each source repository's main branch.

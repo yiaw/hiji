@@ -384,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4537,7 +4537,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4785,7 +4785,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4970,7 +4970,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5208,7 +5208,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5421,7 +5421,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5525,7 +5525,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5604,7 +5604,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5690,7 +5690,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5757,7 +5757,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5892,7 +5892,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 
 
 
@@ -6002,7 +6002,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6192,7 +6192,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6357,7 +6357,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 
@@ -7688,7 +7688,7 @@ CONTOH77="$AKAR/examples/ci.sh"
 [ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
 grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
   || gagal "README tidak menautkan examples/ci.sh"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 buat_repo ci77-a "isi CI A"
 buat_repo ci77-b "isi CI B"
 buat_repo ci77-c "isi CI C"
@@ -7917,7 +7917,7 @@ grep -qF "hiji --completion zsh > _hiji" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion zsh"
 grep -qF "hiji --completion fish >" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion fish"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 # halaman manual --man (0.56.0, tim Zeus+Aegir+Ra,
@@ -7949,7 +7949,7 @@ cmp -s "$TMP/man79.txt" "$TMP/man79-nogit.txt" \
 # struktur roff: .TH versi crate + tanggal tetap,
 # section wajib, murni ASCII tanpa ANSI/NUL,
 # newline akhir, tidak ada baris makro asing
-head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.74.0" "User Commands"' \
+head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.75.0" "User Commands"' \
   || gagal "--man baris .TH salah: $(head -1 "$TMP/man79.txt")"
 for bagian79 in ".SH NAME" ".SH SYNOPSIS" ".SH DESCRIPTION" ".SH OPTIONS" \
     ".SH EXAMPLES" ".EX" ".EE" '.SH "EXIT STATUS"' '.SH "SEE ALSO"'; do
@@ -8055,7 +8055,7 @@ grep -qF "hiji --man > hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh hiji --man > hiji.1"
 grep -qF "hiji --man > ~/.local/share/man/man1/hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang man page"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 
@@ -8126,7 +8126,7 @@ grep -q 'invalid_message_template' "$TMP/out80j.json" \
   || gagal "template stdin tidak berkode invalid_message_template"
 grep -qF -- "--message-file - --json" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pipe stdin"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 
@@ -8372,7 +8372,7 @@ grep -qF -- '\-\-archive\-prefix' "$TMP/man81.txt" \
   || gagal "man tidak memuat --archive-prefix"
 grep -qF "hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 
@@ -8633,7 +8633,7 @@ grep -qF "not proof of source origin or authenticity" "$AKAR/README.md" \
   || gagal "README tidak menyebut arsip bukan bukti asal"
 grep -qF "gzip bytes are not promised identical" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte gzip tidak dijanjikan identik"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 
@@ -8930,7 +8930,7 @@ grep -qF "zip bytes are likewise not" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte zip tidak dijanjikan identik"
 grep -qF 'merged.Tar.Gz' "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut merged.Tar.Gz"
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 # 84. --archive <berkas.tgz>: alias pendek tar+gzip
@@ -16494,7 +16494,7 @@ grep -qF ".tbz, in" "$AKAR/examples/ci.sh" \
 grep -qF "archive-lrz" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak punya tahap archive-lrz .tar.lrz"
 
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 
@@ -16668,7 +16668,127 @@ grep -qF "archive-sha256" "$AKAR/examples/ci.sh" \
 grep -qF "sha256sum -c merged-sha.tar.sha256" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menjalankan sha256sum -c pendamping"
 
-[ "$("$BIN" --version)" = "hiji 0.74.0" ] || gagal "version bukan hiji 0.74.0"
+# 107. --from: gabung semua repo anak langsung satu folder
+mkdir -p "$TMP/sumber107/zeta" "$TMP/sumber107/alfa" \
+  "$TMP/sumber107/polos/bersarang" "$TMP/gamma107"
+for r107 in zeta alfa; do
+  cd "$TMP/sumber107/$r107" && git init -q -b main \
+    && echo "isi $r107" > isi.txt && git add . \
+    && git commit -qm "commit $r107"
+done
+cd "$TMP/gamma107" && git init -q -b main && echo "isi gamma" > isi.txt \
+  && git add . && git commit -qm "commit gamma"
+git clone -q --bare "$TMP/gamma107" "$TMP/sumber107/gamma.git"
+cd "$TMP/sumber107/polos/bersarang" && git init -q -b main \
+  && echo bersarang > isi.txt && git add . && git commit -qm "commit bersarang"
+echo catatan > "$TMP/sumber107/catatan.txt"
+# dry-run json: urut nama, folder dari nama repo, tidak menulis
+"$BIN" --output "$TMP/hasil107" --from "$TMP/sumber107" --dry-run --json \
+  > "$TMP/out107-dry.json" || gagal "dry-run --from gagal"
+grep -qF "\"from\":\"$TMP/sumber107\"" "$TMP/out107-dry.json" \
+  || gagal "dry-run --from tidak membawa field from"
+grep -q '"merge_parent_count":3' "$TMP/out107-dry.json" \
+  || gagal "dry-run --from parent bukan 3"
+URUT107="$(grep -o '"folder":"[^"]*"' "$TMP/out107-dry.json" | tr '\n' ' ')"
+[ "$URUT107" = '"folder":"alfa" "folder":"gamma" "folder":"zeta" ' ] \
+  || gagal "urutan folder --from salah: $URUT107"
+[ ! -e "$TMP/hasil107" ] || gagal "dry-run --from membuat output"
+# gabung json + verify manual sebut repo satu-satu
+"$BIN" --output "$TMP/hasil107" --from "$TMP/sumber107" --json \
+  > "$TMP/out107.json" || gagal "gabung --from gagal"
+grep -q '"ok":true' "$TMP/out107.json" || gagal "gabung --from tidak ok"
+[ "$(cat "$TMP/hasil107/alfa/isi.txt")" = "isi alfa" ] \
+  || gagal "isi folder alfa --from salah"
+[ "$(cat "$TMP/hasil107/gamma/isi.txt")" = "isi gamma" ] \
+  || gagal "isi folder gamma --from salah"
+[ "$(cat "$TMP/hasil107/zeta/isi.txt")" = "isi zeta" ] \
+  || gagal "isi folder zeta --from salah"
+[ ! -e "$TMP/hasil107/polos" ] || gagal "repo bersarang ikut --from"
+PARENT107="$(git -C "$TMP/hasil107" cat-file -p HEAD | grep -c '^parent ')"
+[ "$PARENT107" -eq 3 ] || gagal "parent --from $PARENT107, harusnya 3"
+"$BIN" --verify "$TMP/hasil107" "$TMP/sumber107/alfa" \
+  "$TMP/sumber107/gamma.git" "$TMP/sumber107/zeta" --json \
+  > "$TMP/out107-verify.json" || gagal "verify hasil --from gagal"
+grep -q '"ok":true' "$TMP/out107-verify.json" \
+  || gagal "verify hasil --from tidak ok"
+# bentuk equals + dry-run teks menyebut from
+"$BIN" --output "$TMP/hasil107b" --from="$TMP/sumber107" --dry-run \
+  > "$TMP/out107-teks.txt" || gagal "dry-run teks --from= gagal"
+grep -qF "from   : $TMP/sumber107 (3 repo anak langsung" "$TMP/out107-teks.txt" \
+  || gagal "dry-run teks tidak menyebut from"
+[ ! -e "$TMP/hasil107b" ] || gagal "dry-run teks --from membuat output"
+# penolakan invalid_from: kosong, satu repo, hilang, bukan folder,
+# repo posisi, tanpa --output, dobel, --nama, --branch, --verify
+mkdir -p "$TMP/kosong107" "$TMP/satu107/only"
+cd "$TMP/satu107/only" && git init -q -b main && echo x > x.txt \
+  && git add . && git commit -qm "commit only"
+for kasus107 in \
+  "--output $TMP/h107x --from $TMP/kosong107 --json" \
+  "--output $TMP/h107x --from $TMP/satu107 --json" \
+  "--output $TMP/h107x --from $TMP/tidak-ada107 --json" \
+  "--output $TMP/h107x --from $TMP/sumber107/catatan.txt --json" \
+  "--output $TMP/h107x --from $TMP/sumber107 $TMP/sumber107/alfa --json" \
+  "--from $TMP/sumber107 --json" \
+  "--output $TMP/h107x --from $TMP/sumber107 --from $TMP/sumber107 --json" \
+  "--output $TMP/h107x --from $TMP/sumber107 --nama x --json" \
+  "--output $TMP/h107x --from $TMP/sumber107 --branch main --json" \
+  "--verify --from $TMP/sumber107 $TMP/hasil107 $TMP/sumber107/alfa $TMP/sumber107/zeta --json"
+do
+  # shellcheck disable=SC2086
+  "$BIN" $kasus107 > "$TMP/out107-buruk.json" 2>/dev/null \
+    && gagal "--from tidak sah [$kasus107] harusnya ditolak"
+  grep -q '"code":"invalid_from"' "$TMP/out107-buruk.json" \
+    || gagal "--from tidak sah [$kasus107] kodenya bukan invalid_from"
+done
+[ ! -e "$TMP/h107x" ] || gagal "--from tidak sah meninggalkan output"
+# output di dalam folder sumber: output_inside_source, tidak menulis
+"$BIN" --output "$TMP/sumber107/merged" --from "$TMP/sumber107" --json \
+  > "$TMP/out107-dalam.json" 2>/dev/null \
+  && gagal "output di dalam --from harusnya ditolak"
+grep -q '"code":"output_inside_source"' "$TMP/out107-dalam.json" \
+  || gagal "output di dalam --from kodenya bukan output_inside_source"
+[ ! -e "$TMP/sumber107/merged" ] \
+  || gagal "output di dalam --from meninggalkan folder"
+# repo sama dua kali: symlink dan worktree kedua duplicate_source
+ln -s alfa "$TMP/sumber107/dupe107"
+"$BIN" --output "$TMP/h107y" --from "$TMP/sumber107" --json \
+  > "$TMP/out107-dupe.json" 2>/dev/null \
+  && gagal "symlink duplikat --from harusnya ditolak"
+grep -q '"code":"duplicate_source"' "$TMP/out107-dupe.json" \
+  || gagal "symlink duplikat --from kodenya bukan duplicate_source"
+rm "$TMP/sumber107/dupe107"
+git -C "$TMP/sumber107/alfa" worktree add -q "$TMP/sumber107/alfa-wt"
+"$BIN" --output "$TMP/h107y" --from "$TMP/sumber107" --json \
+  > "$TMP/out107-wt.json" 2>/dev/null \
+  && gagal "worktree duplikat --from harusnya ditolak"
+grep -q '"code":"duplicate_source"' "$TMP/out107-wt.json" \
+  || gagal "worktree duplikat --from kodenya bukan duplicate_source"
+git -C "$TMP/sumber107/alfa" worktree remove --force "$TMP/sumber107/alfa-wt"
+[ ! -e "$TMP/h107y" ] || gagal "duplikat --from meninggalkan output"
+# permukaan: help, usage, completion, man, README
+"$BIN" --help > "$TMP/help107.txt" || gagal "help 107 gagal"
+grep -qF -- '--from <folder>' "$TMP/help107.txt" \
+  || gagal "help tidak menyebut --from"
+grep -qF 'Available since 0.75.0, and older versions refuse this flag as unknown' \
+  "$TMP/help107.txt" || gagal "help tidak menyebut sejak 0.75.0"
+grep -qF '[--from <folder>]' "$TMP/help107.txt" \
+  || gagal "usage tidak menyebut [--from <folder>]"
+for shell107 in bash zsh fish; do
+  "$BIN" --completion "$shell107" > "$TMP/completion107.txt" \
+    || gagal "completion $shell107 107 gagal"
+  grep -qF -- '--from' "$TMP/completion107.txt" \
+    || gagal "completion $shell107 tidak menyebut --from"
+done
+"$BIN" --man > "$TMP/man107.txt" || gagal "man 107 gagal"
+grep -qF -- '\-\-from' "$TMP/man107.txt" || gagal "man tidak menyebut --from"
+grep -qF 'hiji \-\-output merged \-\-from repos' "$TMP/man107.txt" \
+  || gagal "man tidak memuat contoh --from"
+grep -qF "hiji --output merged --from repos --json" "$AKAR/README.md" \
+  || gagal "README tidak memuat contoh --from"
+grep -qF "## Merge every repository in a folder" "$AKAR/README.md" \
+  || gagal "README tidak punya bagian --from"
+
+[ "$("$BIN" --version)" = "hiji 0.75.0" ] || gagal "version bukan hiji 0.75.0"
 cd "$TMP"
 
 echo "SEMUA TES LULUS"
