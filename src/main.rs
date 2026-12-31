@@ -34,6 +34,7 @@ const KODE_GALAT: &[&str] = &[
     "duplicate_source",
     "invalid_folder_name",
     "folder_name_collision",
+    "path_case_collision",
     "output_inside_source",
     "invalid_message",
     "invalid_message_file",
@@ -1137,10 +1138,10 @@ use NilaiFlag::{Opsional, Tanpa, Wajib};
 
 const FLAG_RESIMI: &[FlagResmi] = &[
     fr("--output", Some("-o"), Wajib, false, "folder", "", true, "Output folder (multi-repository form)"),
-    fr("--from", None, Wajib, false, "folder", "", true, "Merge every git repository directly inside this folder in one run, in folder-name order, each landing in a folder named after its repository; only direct children are scanned, not the folder itself or repositories nested deeper, plain folders and files are ignored, and bare repositories and linked worktrees count; requires an output folder, no positional repositories, no custom folder-name or branch flags, once only, and not with verify mode, refused with invalid_from otherwise; a folder with fewer than two repositories is refused with invalid_from, the same repository twice (for example through a symlink or a second worktree) with duplicate_source, and an output folder inside the source folder with output_inside_source, all before anything is written; merge and dry-run JSON carry from as the folder exactly as given, or null without this flag; available since 0.75.0, and older versions refuse this flag as unknown"),
+    fr("--from", None, Wajib, false, "folder", "", true, "Merge every git repository directly inside this folder in one run, in folder-name order, each landing in a folder named after its repository; only direct children are scanned, not the folder itself or repositories nested deeper, plain folders and files are ignored, and bare repositories and linked worktrees count; requires an output folder, no positional repositories, no custom folder-name or branch flags, once only, and not with verify mode, refused with invalid_from otherwise; a folder with fewer than two repositories is refused with invalid_from, the same repository twice (for example through a symlink or a second worktree) with duplicate_source, an output folder inside the source folder with output_inside_source, and two repositories whose destination folder names differ only in capitalisation with path_case_collision, all before anything is written; merge and dry-run JSON carry from as the folder exactly as given, or null without this flag; available since 0.75.0, and older versions refuse this flag as unknown"),
     fr("--nama-a", None, Wajib, false, "folder", "", false, "Folder name for repo A"),
     fr("--nama-b", None, Wajib, false, "folder", "", false, "Folder name for repo B"),
-    fr("--nama", None, Wajib, true, "folder", "", false, "Folder name for the next source (repeatable)"),
+    fr("--nama", None, Wajib, true, "folder", "", false, "Folder name for the next source (repeatable); destination folder names that differ only in capitalisation, whether set explicitly or derived from the repository name or URL, are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems and the result would not be portable, and this applies on Linux too; verify mode does not check this"),
     fr("--branch-a", None, Wajib, false, "branch", "", false, "Branch of repo A"),
     fr("--branch-b", None, Wajib, false, "branch", "", false, "Branch of repo B"),
     fr("--branch", None, Wajib, true, "branch", "", false, "Branch for the next source (repeatable)"),
@@ -1660,7 +1661,7 @@ fn halaman_man() -> String {
     }
     s.push_str(".SH DESCRIPTION\n");
     for paragraf in [
-        "hiji merges two or more git repositories into one new repository. Each source lands in its own folder inside the output repository, and a merge commit joins the source histories, so every original commit stays reachable and traceable from the result.",
+        "hiji merges two or more git repositories into one new repository. Each source lands in its own folder inside the output repository, and a merge commit joins the source histories, so every original commit stays reachable and traceable from the result. Destination folder names that differ only in capitalisation are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems; --verify does not check this.",
         "Sources may be local folders or remote URLs. hiji never pushes anything and never modifies a source repository; publishing the merged result is left to you. Remotes recorded with --origin or --remote are only written into the merged repository's config, without fetching from or pushing to them.",
         "With --dry-run, hiji prints the merge plan and exits without writing anything. With --verify, hiji checks an existing merged output (or a bundle file) against its sources and exits without changing it. With --json, the result or failure is printed as one JSON object on stdout.",
         "The --completion and --man forms stand alone: each prints to stdout and exits, needs no repository and no git, reads no config, and writes no file. Redirect stdout yourself to install a completion script or this manual page.",
@@ -1758,7 +1759,7 @@ fn man_dari_argumen() -> Option<ExitCode> {
 
 fn usage() -> &'static str {
     "Usage: hiji <repo-a> <repo-b> <output-folder> [--nama-a <folder>] [--nama-b <folder>] [--branch-a <branch>] [--branch-b <branch>] [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--archive-sha256] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]\n       hiji --output <output-folder> <repo-1> <repo-2> [repo-3 ...] [--from <folder>] [--nama <folder>]... [--branch <branch>]... [--message <text>] [--message-file <path>] [--message-template <path>] [--allow-empty-message] [--edit] [--author <name-email>] [--committer <name-email>] [--date <rfc3339>] [--author-date <rfc3339>] [--committer-date <rfc3339>] [--trailer <key=value>]... [--signoff[=<name-email>]]... [--co-author <name-email>]... [--gpg-sign[=<key-id>]] [--no-gpg-sign] [--signing-format <openpgp|ssh|x509>] [--output-branch <branch>] [--origin <url>] [--remote <name=url>]... [--tag <name>] [--tag-message <text>] [--encoding <name>] [--cleanup <mode>] [--log[=<n>]] [--config <key=value>]... [--description <text>] [--object-format <sha1|sha256>] [--bare] [--template <folder>] [--separate-git-dir <folder>] [--no-checkout] [--shared[=<mode>]] [--ref-format=<files|reftable>] [--note <text>]... [--reflog-message <text>] [--depth <n>] [--filter <spec>] [--jobs <n>] [--timeout <seconds>] [--retry <n>] [--ipv4|--ipv6] [--bundle <file>] [--archive <file>] [--archive-prefix <prefix>] [--archive-sha256] [--stat] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--dry-run] [--json]
-       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--stat] [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --verify --bundle <file> [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --completion <bash|zsh|fish>\n       hiji --man\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --from <folder>        Merge every git repository directly inside <folder> in one run, like hiji --output merged --from repos: only direct children are scanned (not <folder> itself and not repositories nested deeper), plain folders and files inside are ignored, bare repositories and linked worktrees count as repositories, sources are taken in folder-name order so the same folder always merges in the same order, and each repository lands in a folder named after it exactly as when listed by hand (a trailing .git is dropped from the folder name). Available since 0.75.0, and older versions refuse this flag as unknown before writing anything. It requires --output and replaces the positional repository list: giving positional repositories as well, giving it without --output, repeating it, a missing value, and combining it with --nama/--nama-a/--nama-b/--branch/--branch-a/--branch-b (folder names come from the repository names and each source uses its own main branch) or with --verify are refused with invalid_from before anything is written. A missing folder, a folder that is not a folder, and a folder holding fewer than two repositories directly inside are refused with invalid_from too, the same repository found twice (for example through a symlink or a second worktree of one repository) is refused with duplicate_source, and an output folder that is <folder> itself or inside it is refused with output_inside_source, so a merge never writes into the folder it scanned. Every other merge option still works, including --dry-run and --json: merge and dry-run JSON carry from as the folder exactly as given (null without this flag) and list the scanned sources in order, and a dry run writes nothing. Verify the result by listing the repositories as usual, without --from (not with --verify)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable)\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
+       hiji --verify <output-folder> <repo-1> <repo-2> [repo-3 ...] [--nama <folder>]... [--branch <branch>]... [--stat] [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --verify --bundle <file> [--strict] [--quiet] [--verbose] [--color[=<always|auto|never>]] [--progress|--no-progress] [--json]\n       hiji --completion <bash|zsh|fish>\n       hiji --man\n\nMerge two or more git repositories into one, preserving every commit history.\nEach source lands in its own folder inside the output repository.\nDestination folder names that differ only in capitalisation are\nrefused with path_case_collision before anything is written.\nIn the multi-repository form, --nama and --branch may be repeated;\nthey apply to the sources in the order given.\n\nOptions:\n  -o, --output <folder>  Output folder (multi-repository form)\n  --from <folder>        Merge every git repository directly inside <folder> in one run, like hiji --output merged --from repos: only direct children are scanned (not <folder> itself and not repositories nested deeper), plain folders and files inside are ignored, bare repositories and linked worktrees count as repositories, sources are taken in folder-name order so the same folder always merges in the same order, and each repository lands in a folder named after it exactly as when listed by hand (a trailing .git is dropped from the folder name). Available since 0.75.0, and older versions refuse this flag as unknown before writing anything. It requires --output and replaces the positional repository list: giving positional repositories as well, giving it without --output, repeating it, a missing value, and combining it with --nama/--nama-a/--nama-b/--branch/--branch-a/--branch-b (folder names come from the repository names and each source uses its own main branch) or with --verify are refused with invalid_from before anything is written. A missing folder, a folder that is not a folder, and a folder holding fewer than two repositories directly inside are refused with invalid_from too, the same repository found twice (for example through a symlink or a second worktree of one repository) is refused with duplicate_source, and an output folder that is <folder> itself or inside it is refused with output_inside_source, so a merge never writes into the folder it scanned, and two repositories whose destination folder names differ only in capitalisation are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems and the result would not be portable. Every other merge option still works, including --dry-run and --json: merge and dry-run JSON carry from as the folder exactly as given (null without this flag) and list the scanned sources in order, and a dry run writes nothing. Verify the result by listing the repositories as usual, without --from (not with --verify)\n  --nama-a <folder>      Folder name for repo A (default: repo name)\n  --nama-b <folder>      Folder name for repo B (default: repo name)\n  --nama <folder>        Folder name for the next source (repeatable); destination folder names that differ only in capitalisation, whether set with --nama or derived from the repository name or URL, are refused with path_case_collision before anything is written, because they collide on case-insensitive filesystems and the result would not be portable, and this applies on Linux too; --verify does not check this\n  --branch-a <branch>    Branch of repo A (default: its main branch)\n  --branch-b <branch>    Branch of repo B (default: its main branch)\n  --branch <branch>      Branch for the next source (repeatable)\n  --message <text>       Custom merge commit message (Hiji-Source trailers are still appended; can combine with --edit; not with --verify)
   -F, --message-file <path>  Read the merge commit message from a UTF-8 file, like git commit -F (not with --message, --edit, or --verify; - reads the message from stdin once, also under --dry-run; stdin is consumed)\n  --message-template <path>  Read the merge commit message from a UTF-8 template file, like git commit --template; with --edit the template is the editor's starting text (not with --message, --message-file, or --verify; placeholders are left as-is; this is different from --template, the repository template folder)\n  --allow-empty-message  Allow an empty merge commit message, like git commit --allow-empty-message: an empty or whitespace-only --message or --message-file, and a message that becomes empty after --cleanup, are accepted instead of refused, and the merge commit message then holds only the automatic blocks and trailers (the Hiji-Log block with --log, custom --trailer lines, Co-authored-by, Signed-off-by, and the Hiji-Source trailers; the plain source list is not added). It only permits emptiness: without --message and --message-file the default message is used exactly as before, and a non-empty message is unchanged. A fake Hiji-Source: line and control characters are still refused, and a missing or unreadable --message-file keeps its usual failure. Once only and without a value; --allow-empty-message=<anything>, repeating it, and combining it with --verify are refused with invalid_allow_empty_message before anything is written. Verify an empty-message result without this flag, as usual (not with --verify)\n  -e, --edit             Open an editor for the merge commit message, like git commit --edit. The editor is chosen like git: GIT_EDITOR, then core.editor from git config, then VISUAL, then EDITOR, then vi (notepad on Windows); empty values are skipped, and the command runs through a shell so an editor with arguments such as \"code --wait\" works. The editor starts with the --message text when given, otherwise the default merge message, plus # instruction lines that are removed from the final message (except with --cleanup=verbatim, which keeps the text exactly, instruction lines included, so delete them yourself there); a # in the middle of a line is kept. --message may be an empty draft to fill in the editor. The edited message is validated exactly like --message: empty or whitespace-only is refused unless --allow-empty-message is given, and a fake Hiji-Source: line or control characters are refused with invalid_message. --cleanup applies after the edit, and the automatic blocks and trailers (the source list or Hiji-Log block, custom --trailer lines, Co-authored-by, Signed-off-by, and Hiji-Source) are appended after the edited message as usual. An editor that exits non-zero or cannot be started fails with edit_failed before the output folder is created, so no half-made output is left and the sources are unchanged; stdout stays pure JSON, the editor runs on the terminal. --dry-run never opens the editor, it only records the intent (edit:true in JSON, message as given or null). Once only and without a value; --edit=<anything>, repeating it, and combining it with --verify or --message-file are refused with invalid_edit before anything is written. Verify an edited result without this flag, as usual (not with --verify)
   --author <name-email>  Merge commit author, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
   --committer <name-email>  Merge commit committer, as \"Name <email>\" (default: hiji <hiji@localhost>; not with --verify)
@@ -8468,6 +8469,47 @@ fn validasi_nama(nama: &str, label: &str) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// Bentrok kapital antar nama folder tujuan akhir
+/// (sejak 0.77.0, tim Zeus+Aegir+Ra): dua folder
+/// sumber yang namanya hanya beda kapitalisasi
+/// (mis. Foo dan foo) bertabrakan di filesystem
+/// yang tidak peka kapitalisasi (bawaan Windows
+/// dan macOS), jadi hasil gabungan tidak portabel
+/// dan ditolak sebelum apa pun ditulis, juga di
+/// Linux yang filesystem-nya peka kapitalisasi.
+/// Yang dibandingkan nama tujuan akhir sesudah
+/// pemetaan --nama dan penurunan nama dari repo
+/// atau URL, bukan nama mentah sumber (Gna/Fuxi);
+/// folder --output yang beda kapital dengan
+/// folder sumber tidak ikut ditolak, yang ditolak
+/// hanya bentrok antar folder sumber di dalam
+/// hasil (Hephaestus). Lipatannya huruf kecil
+/// Unicode dari std (to_lowercase, bukan ASCII
+/// saja, Ares): bukan lipatan kapital penuh dan
+/// bukan normalisasi NFC/NFD, karena std tidak
+/// menyediakan keduanya dan dependensi baru buat
+/// itu tidak sepadan dengan nol dependensi hiji
+/// sekarang (keputusan atas masukan Tefnut, batas
+/// ini ditulis apa adanya di README). Nama yang
+/// sama persis bukan urusan fungsi ini: duplikat
+/// persis dan bentrok nama persis diperiksa lebih
+/// dulu dengan kodenya sendiri. Balikan pasangan
+/// nama pertama yang bertabrakan, urutan sumber.
+fn bentrok_kapital_nama(nama: &[String]) -> Option<(&str, &str)> {
+    let mut terlihat: Vec<(String, &str)> = Vec::new();
+    for calon in nama {
+        let kunci = calon.to_lowercase();
+        match terlihat.iter().find(|(k, _)| *k == kunci) {
+            Some((_, lama)) if *lama != calon.as_str() => {
+                return Some((lama, calon));
+            }
+            Some(_) => {}
+            None => terlihat.push((kunci, calon)),
+        }
+    }
+    None
 }
 
 /// Tentukan branch: yang diminta dicek keberadaannya,
@@ -16785,6 +16827,32 @@ fn real_main_dalam(args: &mut Args) -> Result<String, String> {
         nama.push(calon);
     }
 
+    // Bentrok kapital antar nama folder tujuan
+    // akhir (sejak 0.77.0): satu pemeriksaan
+    // bersama di sini menutup gabung biasa,
+    // --from (sumbernya sudah teresolusi saat
+    // parse), --dry-run, dan --json, semuanya
+    // sebelum preflight git, editor, dan
+    // pembuatan output apa pun (Apollo/Poseidon).
+    // Urutannya sesudah duplikat persis dan
+    // bentrok nama persis di atas, jadi nama sama
+    // persis tetap berkode lama. --verify tidak
+    // ikut: hasil lama yang foldernya beda
+    // kapital saja tetap bisa diverifikasi apa
+    // adanya, penolakan ini hanya buat gabungan
+    // baru. Folder --output tidak dibandingkan.
+    if !args.verify {
+        if let Some((lama, baru)) = bentrok_kapital_nama(&nama) {
+            return Err(gagal_awal(
+                &args,
+                "path_case_collision",
+                format!(
+                    "waduh, nama folder '{lama}' dan '{baru}' hanya beda kapitalisasi, di filesystem yang tidak peka kapitalisasi (bawaan Windows dan macOS) keduanya bertabrakan dan hasil gabungannya tidak portabel; kasih salah satunya nama folder yang benar-benar beda (pakai --nama, atau ganti nama repo sumbernya kalau pakai --from), tidak ada yang kuubah"
+                ),
+            ));
+        }
+    }
+
     // Preflight git (run 29 Des 08.01): sesudah
     // semua validasi argumen di atas (argumen
     // rusak tetap error argumen walau git tidak
@@ -17405,7 +17473,7 @@ fn main() -> ExitCode {
 mod tests {
     use super::{
         KODE_GALAT,
-        baca_trailer, buang_duplikat_signoff_manual, json_escape, nama_default, signoff_json,
+        baca_trailer, bentrok_kapital_nama, buang_duplikat_signoff_manual, json_escape, nama_default, signoff_json,
         signoffs_json, trailers_json,
         co_authors_json, identitas_berlaku, validasi_co_author, validasi_identitas,
         validasi_pesan, validasi_signoff,
@@ -17588,6 +17656,51 @@ mod tests {
         assert_eq!(nama_default("https://github.com/org/repo.git/"), "repo");
         assert_eq!(nama_default("https://github.com/org/my.repo_v2"), "my.repo_v2");
         assert_eq!(nama_default("/home/user/proyek/undangi"), "undangi");
+    }
+
+    #[test]
+    fn bentrok_kapital_nama_tujuan() {
+        let nama = |daftar: &[&str]| -> Vec<String> {
+            daftar.iter().map(|n| n.to_string()).collect()
+        };
+        // Hanya beda kapital: bentrok, pasangan
+        // pertama urutan sumber yang dilaporkan.
+        assert_eq!(
+            bentrok_kapital_nama(&nama(&["Foo", "bar", "foo"])),
+            Some(("Foo", "foo"))
+        );
+        assert_eq!(
+            bentrok_kapital_nama(&nama(&["foo", "FOO"])),
+            Some(("foo", "FOO"))
+        );
+        // Beda nama beneran: lolos.
+        assert_eq!(bentrok_kapital_nama(&nama(&["Foo", "bar"])), None);
+        assert_eq!(bentrok_kapital_nama(&nama(&["Foo", "Foo-2"])), None);
+        // Sama persis bukan bentrok kapital: kode
+        // duplikat/bentrok persis yang bicara lebih
+        // dulu, fungsi ini diam.
+        assert_eq!(bentrok_kapital_nama(&nama(&["Foo", "Foo"])), None);
+        // Lipatan Unicode, bukan ASCII saja:
+        // Ä/ä dan Σ/σ sama-sama ketangkap.
+        assert_eq!(
+            bentrok_kapital_nama(&nama(&["Ärger", "ärger"])),
+            Some(("Ärger", "ärger"))
+        );
+        assert_eq!(
+            bentrok_kapital_nama(&nama(&["Σ", "σ"])),
+            Some(("Σ", "σ"))
+        );
+        // Batas jujur lipatan huruf kecil: ß tidak
+        // dilipat jadi ss, sigma akhir ς tidak
+        // disamakan dengan σ, dan bentuk NFC lawan
+        // NFD tidak disamakan; semuanya lolos di
+        // sini dan batasnya ditulis di README.
+        assert_eq!(bentrok_kapital_nama(&nama(&["straße", "STRASSE"])), None);
+        assert_eq!(bentrok_kapital_nama(&nama(&["ς", "σ"])), None);
+        assert_eq!(
+            bentrok_kapital_nama(&nama(&["caf\u{e9}", "cafe\u{301}"])),
+            None
+        );
     }
 
     #[test]
