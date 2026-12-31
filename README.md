@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.80.0](https://img.shields.io/badge/version-0.83.0-blueviolet)
+![Version: 0.84.0](https://img.shields.io/badge/version-0.84.0-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
@@ -102,7 +102,13 @@ hand with `--nama` to choose distinct folder names. A repository
 whose destination folder name is not portable — `.git` in
 any capitalisation, a Windows reserved name such as `CON`
 or `con.txt`, a console device name `CONIN$`/`CONOUT$`, a
-name containing a character Windows forbids in file names
+name that becomes `.git` or one of those reserved names
+after Unicode NFKC compatibility normalisation (since
+0.83.0), a name whose NFKC form contains a character
+Windows forbids in file names (`< > : " | ? * / \`) or
+ends in a dot or space (such as full-width `a？b`, `a．`,
+or `a／..／.git`; since 0.84.0), a name containing a
+character Windows forbids in file names
 (`< > : " | ? *`), or a name ending in a dot or space, or a name
 containing an invisible or blank-looking
 character — is refused with `invalid_folder_name` before anything is
@@ -211,9 +217,11 @@ checked, using Unicode 18.0.0 normalisation tables.
 Compatibility equivalence (NFKC) is not checked between
 names, so a ligature such as `ﬁ` beside `fi` and
 full-width letters beside ordinary letters are allowed
-(the one NFKC check, since 0.83.0, is a single name that
-becomes `.git` or a Windows reserved name, described in
-the next section); look-alike
+(the NFKC checks, since 0.83.0 and 0.84.0, are about a
+single name that becomes `.git` or a Windows reserved
+name, or whose NFKC form contains a character Windows
+forbids in file names or ends in a dot or space,
+described in the next section); look-alike
 characters from different scripts (homoglyphs) are not
 checked either, and the capitalisation side remains
 Unicode lowercasing rather than full case folding, as
@@ -251,7 +259,14 @@ normalisation — for example full-width `ＣＯＮ` or
 `ＣＯＮ.txt`, `COM¹` or `COM¹.log`, and `．ｇｉｔ` —
 since 0.83.0, with the refusal quoting the NFKC form it
 becomes (NFKC is only a comparison key; a name is never
-rewritten), names containing a character Windows forbids in
+rewritten), names whose Unicode NFKC compatibility
+normalisation contains a character Windows forbids in
+file names (`< > : " | ? * / \`) or ends in a dot or
+space — for example full-width `a？b`, which becomes
+`a?b`, `a．`, which becomes `a.`, and `a／..／.git`,
+which becomes `a/../.git` — since 0.84.0, likewise with
+the refusal quoting the original name and the NFKC form
+it becomes, names containing a character Windows forbids in
 file names (`< > : " | ? *`), names ending in a dot
 or a space, which Windows silently strips, and names
 containing an invisible or blank-looking
@@ -295,7 +310,8 @@ URL-derived names, and repositories found by
 or without `--json`. Names derived from a repository
 path, a URL, or `--from` are already reduced by the
 long-standing derivation to letters, digits, `-`, `_`,
-and `.`, so a source folder named `a?b` lands as `a-b`
+and `.`, so a source folder named `a?b` lands as `a-b`,
+a source folder named `a？b` likewise lands as `a-b`,
 and `CONIN$` lands as `CONIN-`; the refusal applies
 when the final derived name is still not portable, as
 with `CON` and `con.txt`, and to explicit `--nama`
@@ -307,12 +323,14 @@ checked. Similar names that are fine everywhere,
 such as `console`, `con-foo`, `conin`, `conout`, `com10`,
 `.github`, a name with a space in the middle such as
 `repo saya`, Unicode names such as `café`, full-width
-names that do not become a reserved name such as
-`ｒｅｐｏ`, and `COM¹⁰`, which becomes `COM10` after
+names whose NFKC form is fine such as `ｒｅｐｏ` and
+`ａｂｃ-１２３`, and `COM¹⁰`, which becomes `COM10` after
 NFKC, merge as usual, byte for byte as given: only whole
-reserved names (including after NFKC) and the exact
-forbidden characters are refused, never a prefix or a
-resemblance. `--verify` does not apply this check, so a
+reserved names (including after NFKC), the exact
+forbidden characters (including in the NFKC form), and
+a dot or space ending (including in the NFKC form) are
+refused, never a prefix or a resemblance. `--verify`
+does not apply this check, so a
 result merged by an older version that already
 contains a `CON/` folder can still be verified as it
 stands.
@@ -324,10 +342,17 @@ block `COM0`/`LPT0` as well, so rename those by hand
 if the result must live there), and so is `COM¹⁰`,
 which becomes `COM10` after NFKC. Since 0.83.0 the
 NFKC check covers exactly a name that becomes `.git`
-or a reserved name (with or without an extension);
-it is not a general NFKC collision check between two
-names, and other compatibility look-alikes are not
-caught. The invisible-character list is explicit and is not
+or a reserved name (with or without an extension), and
+since 0.84.0 a name whose NFKC form contains a
+character Windows forbids in file names
+(`< > : " | ? * / \`) or ends in a dot or space; it is
+not a general NFKC collision check between two names,
+and other compatibility look-alikes are not caught.
+A name already refused by the older rules — a forbidden
+character or a dot or space ending in the name as
+given — keeps that older refusal message, so the NFKC
+form is only quoted when it is what makes the name
+not portable. The invisible-character list is explicit and is not
 complete anti-disguise protection: homoglyphs and
 other look-alike names are not checked, and only the
 code points and positions named above are refused.
@@ -338,7 +363,9 @@ with the invisible characters, and in 0.82.0 with
 the wider invisible/blank-looking list, orphan
 variation selectors, and orphan combining marks, and
 in 0.83.0 with names that become `.git` or a Windows
-reserved name after NFKC normalisation;
+reserved name after NFKC normalisation, and in 0.84.0
+with names whose NFKC form contains a character
+Windows forbids in file names or ends in a dot or space;
 older versions merge the names added in each step
 without this refusal, apart from the
 exact lower-case `.git`, which they already refused.
@@ -3242,10 +3269,10 @@ history (see "Limit remote history depth" above).
 ## Features
 
 - Sources can be local paths or git URLs.
-- `--from <folder>` merges every git repository directly inside one folder in a single run, in folder-name order, each landing in a folder named after its repository; plain folders and files are ignored, repositories nested deeper are not picked up, fewer than two repositories or a missing folder is refused with `invalid_from`, the same repository twice (symlink or second worktree) with `duplicate_source`, an output folder inside the source folder with `output_inside_source`, two repositories whose destination folder names differ only in capitalisation with `path_case_collision`, two repositories whose destination folder names are the same after Unicode NFC normalisation with `path_normalization_collision`, and a repository whose destination folder name is not portable (`.git` in any capitalisation, a Windows reserved name such as `CON` or `con.txt`, a console device name `CONIN$`/`CONOUT$`, a name that becomes `.git` or one of those reserved names after Unicode NFKC compatibility normalisation (since 0.83.0), a name containing a character Windows forbids in file names (`< > : " | ? *`), or a name ending in a dot or space, or a name containing an invisible or blank-looking character) with `invalid_folder_name`, all before anything is written. It requires `--output`, takes no positional repositories or `--nama`/`--branch`, and is not combined with `--verify`; merge and dry-run JSON carry `from` as the folder exactly as given, or `null` without the flag.
+- `--from <folder>` merges every git repository directly inside one folder in a single run, in folder-name order, each landing in a folder named after its repository; plain folders and files are ignored, repositories nested deeper are not picked up, fewer than two repositories or a missing folder is refused with `invalid_from`, the same repository twice (symlink or second worktree) with `duplicate_source`, an output folder inside the source folder with `output_inside_source`, two repositories whose destination folder names differ only in capitalisation with `path_case_collision`, two repositories whose destination folder names are the same after Unicode NFC normalisation with `path_normalization_collision`, and a repository whose destination folder name is not portable (`.git` in any capitalisation, a Windows reserved name such as `CON` or `con.txt`, a console device name `CONIN$`/`CONOUT$`, a name that becomes `.git` or one of those reserved names after Unicode NFKC compatibility normalisation (since 0.83.0), a name whose NFKC form contains a character Windows forbids in file names (`< > : " | ? * / \`) or ends in a dot or space (such as full-width `a？b`, `a．`, or `a／..／.git`; since 0.84.0), a name containing a character Windows forbids in file names (`< > : " | ? *`), or a name ending in a dot or space, or a name containing an invisible or blank-looking character) with `invalid_folder_name`, all before anything is written. It requires `--output`, takes no positional repositories or `--nama`/`--branch`, and is not combined with `--verify`; merge and dry-run JSON carry `from` as the folder exactly as given, or `null` without the flag.
 - Two repositories use the short form; three or more use `--output` with the source list after it. `--nama` and `--branch` can be repeated and apply to the sources in order.
 - The same repository listed twice is refused before anything is written, and a failure halfway cleans the output up so the run can be repeated.
-- Output folder names can be set per repository, and clashing default names are made distinct automatically. Two destination folder names that differ only in capitalisation (such as `Foo` and `foo`, whether set with `--nama`, derived from repository paths or URLs, or found by `--from`) are refused with `path_case_collision` before anything is written, on Linux too, because they collide on case-insensitive filesystems and the result would not be portable; `--verify` does not check this. Two destination folder names that are the same after Unicode NFC normalisation (such as `café` with U+00E9 beside `cafe` plus combining U+0301, whether set with `--nama`, derived from repository paths or URLs, or found by `--from`, including when they also differ in capitalisation) are refused with `path_normalization_collision` before anything is written, on Linux too, because they collide on normalisation-insensitive filesystems; normalisation is only a comparison key, so a single name is never rewritten, compatibility equivalence (NFKC) between names such as the ligature `ﬁ` beside `fi` is not checked, and `--verify` does not check this either. Destination folder names that are not portable (`.git` in any capitalisation, the Windows reserved names `CON`/`PRN`/`AUX`/`NUL`/`COM1`–`COM9`/`LPT1`–`LPT9` and the console device names `CONIN$`/`CONOUT$` with or without an extension, names that become `.git` or one of those reserved names after Unicode NFKC compatibility normalisation (such as `ＣＯＮ`, `ＣＯＮ.txt`, `COM¹`, or `．ｇｉｔ`; since 0.83.0), names containing a character Windows forbids in file names (`< > : " | ? *`), names ending in a dot or space, and names containing an invisible or blank-looking character, whether set with `--nama`, derived from repository paths or URLs, or found by `--from`) are refused with `invalid_folder_name` before anything is written, on Linux too; `--verify` does not check this either. See "Folder names that differ only in capitalisation", "Folder names that are the same after Unicode normalisation", and "Destination folder names that are not portable" above.
+- Output folder names can be set per repository, and clashing default names are made distinct automatically. Two destination folder names that differ only in capitalisation (such as `Foo` and `foo`, whether set with `--nama`, derived from repository paths or URLs, or found by `--from`) are refused with `path_case_collision` before anything is written, on Linux too, because they collide on case-insensitive filesystems and the result would not be portable; `--verify` does not check this. Two destination folder names that are the same after Unicode NFC normalisation (such as `café` with U+00E9 beside `cafe` plus combining U+0301, whether set with `--nama`, derived from repository paths or URLs, or found by `--from`, including when they also differ in capitalisation) are refused with `path_normalization_collision` before anything is written, on Linux too, because they collide on normalisation-insensitive filesystems; normalisation is only a comparison key, so a single name is never rewritten, compatibility equivalence (NFKC) between names such as the ligature `ﬁ` beside `fi` is not checked, and `--verify` does not check this either. Destination folder names that are not portable (`.git` in any capitalisation, the Windows reserved names `CON`/`PRN`/`AUX`/`NUL`/`COM1`–`COM9`/`LPT1`–`LPT9` and the console device names `CONIN$`/`CONOUT$` with or without an extension, names that become `.git` or one of those reserved names after Unicode NFKC compatibility normalisation (such as `ＣＯＮ`, `ＣＯＮ.txt`, `COM¹`, or `．ｇｉｔ`; since 0.83.0), names whose NFKC form contains a character Windows forbids in file names (`< > : " | ? * / \`) or ends in a dot or space (such as full-width `a？b`, `a．`, or `a／..／.git`; since 0.84.0), names containing a character Windows forbids in file names (`< > : " | ? *`), names ending in a dot or space, and names containing an invisible or blank-looking character, whether set with `--nama`, derived from repository paths or URLs, or found by `--from`) are refused with `invalid_folder_name` before anything is written, on Linux too; `--verify` does not check this either. See "Folder names that differ only in capitalisation", "Folder names that are the same after Unicode normalisation", and "Destination folder names that are not portable" above.
 - A branch can be chosen per source repository.
 - An output folder that already has content is refused, never overwritten.
 - Source repositories are not modified.
@@ -3320,7 +3347,7 @@ hiji --output <output-folder> <repo-1> <repo-2> <repo-3> \
 hiji --output <output-folder> --from <folder>
 ```
 
-Folder names default to the repository names. Two destination folder names that differ only in capitalisation are refused with `path_case_collision` before anything is written, because they collide on case-insensitive filesystems, two destination folder names that are the same after Unicode NFC normalisation are refused with `path_normalization_collision` before anything is written, because they collide on normalisation-insensitive filesystems, and non-portable destination folder names (`.git` in any capitalisation, Windows reserved names such as `CON` or `con.txt`, the console device names `CONIN$`/`CONOUT$`, names containing a character Windows forbids in file names (`< > : " | ? *`), and names ending in a dot or space, or a name containing an invisible or blank-looking character) are refused with `invalid_folder_name` before anything is written; see "Folder names that differ only in capitalisation", "Folder names that are the same after Unicode normalisation", and "Destination folder names that are not portable" above. Branches default to each source repository's main branch.
+Folder names default to the repository names. Two destination folder names that differ only in capitalisation are refused with `path_case_collision` before anything is written, because they collide on case-insensitive filesystems, two destination folder names that are the same after Unicode NFC normalisation are refused with `path_normalization_collision` before anything is written, because they collide on normalisation-insensitive filesystems, and non-portable destination folder names (`.git` in any capitalisation, Windows reserved names such as `CON` or `con.txt`, the console device names `CONIN$`/`CONOUT$`, names that become `.git` or one of those reserved names after Unicode NFKC compatibility normalisation (since 0.83.0), names whose NFKC form contains a character Windows forbids in file names (`< > : " | ? * / \`) or ends in a dot or space (such as full-width `a？b`, `a．`, or `a／..／.git`; since 0.84.0), names containing a character Windows forbids in file names (`< > : " | ? *`), and names ending in a dot or space, or a name containing an invisible or blank-looking character) are refused with `invalid_folder_name` before anything is written; see "Folder names that differ only in capitalisation", "Folder names that are the same after Unicode normalisation", and "Destination folder names that are not portable" above. Branches default to each source repository's main branch.
 
 Add `--bare` to either merge form to create the result as a bare repository instead of a working folder; see "Create a bare merged repository" above. Add `--separate-git-dir <folder>` to keep the git directory in a separate folder instead of a `.git` folder inside the output; see "Separate git directory" above. Add `--no-checkout` to create the merged repository without checking out the working tree; see "Merge without a checkout" above. Add `--shared[=<mode>]` to share the merged repository's git directory permissions; see "Share the merged repository" above. Add `--ref-format=<files|reftable>` to choose the merged repository's reference storage format; see "Choose the reference storage format" above. Add `--note <text>` (repeatable) to attach notes to the merge commit; see "Attach notes to the merge commit" above. Add `--reflog-message <text>` to set the reflog message of the merge commit entry; see "Set the reflog message of the merge commit" above. Add `--depth <n>` to limit how much history is fetched from remote sources; see "Limit remote history depth" above. Add `--jobs <n>` to fetch sources in parallel, at most `n` at a time, with an identical result; see "Fetch sources in parallel" above. Add `--allow-empty-message` to permit an empty merge commit message; see "Allow an empty merge message" above. Add `--edit` to open an editor for the merge commit message; see "Edit the merge message in an editor" above. Add `--quiet` to suppress the human success summary; see "Quiet output" above. Add `--verbose` for extra diagnostics on stderr only; see "Verbose output" above. Add `--color[=<always|auto|never>]` to colour the human output labels; see "Colour output" above. Add `--progress` or `--no-progress` to show or hide plain stage progress lines on stderr; see "Progress output" above.
 
@@ -3369,7 +3396,7 @@ in 0.76.0; the codes themselves predate it.
 | `invalid_quiet_json` | 1 | --quiet and --json cannot be combined | hiji --quiet --json with any repositories |
 | `invalid_from` | 1 | The --from folder or its combination with other flags is not usable | --from with --verify, --nama, --branch, or positional repositories; repeated or missing value; folder missing, not a folder, or holding fewer than two repositories |
 | `duplicate_source` | 1 | The same repository was given as a source twice | The same path listed twice, or found twice by --from through a symlink or second worktree |
-| `invalid_folder_name` | 1 | A destination folder name for a source is not usable | --nama with a path separator, an empty name, .git in any capitalisation, a Windows reserved name such as CON or con.txt, a console device name CONIN$/CONOUT$, a name that becomes .git or one of those reserved names after Unicode NFKC compatibility normalisation (such as ＣＯＮ, ＣＯＮ.txt, COM¹, or ．ｇｉｔ; since 0.83.0), a name containing a character Windows forbids in file names (< > : " ? * and the vertical bar), a name ending in a dot or space, or a name containing an invisible or blank-looking character, including names derived from a repository path or URL or found by --from; refused before anything is written, on Linux too, and the portable-name part is not checked by --verify |
+| `invalid_folder_name` | 1 | A destination folder name for a source is not usable | --nama with a path separator, an empty name, .git in any capitalisation, a Windows reserved name such as CON or con.txt, a console device name CONIN$/CONOUT$, a name that becomes .git or one of those reserved names after Unicode NFKC compatibility normalisation (such as ＣＯＮ, ＣＯＮ.txt, COM¹, or ．ｇｉｔ; since 0.83.0), a name whose NFKC form contains a character Windows forbids in file names (< > : " ? * / \\ and the vertical bar) or ends in a dot or space (such as full-width a？b, a．, or a／..／.git; since 0.84.0), a name containing a character Windows forbids in file names (< > : " ? * and the vertical bar), a name ending in a dot or space, or a name containing an invisible or blank-looking character, including names derived from a repository path or URL or found by --from; refused before anything is written, on Linux too, and the portable-name part is not checked by --verify |
 | `folder_name_collision` | 1 | Two explicit destination folder names are the same | --nama docs given for two different sources |
 | `path_case_collision` | 1 | Two destination folder names differ only in capitalisation, so they collide on case-insensitive filesystems | Repositories Foo and foo merged together, --nama Docs with --nama docs, or both found by --from; refused before anything is written, on Linux too, and not checked by --verify |
 | `path_normalization_collision` | 1 | Two destination folder names are the same after Unicode NFC normalisation (including when they also differ in capitalisation), so they collide on normalisation-insensitive filesystems | --nama café written with U+00E9 together with --nama cafe plus combining U+0301, or both found by --from; refused before anything is written, on Linux too, NFKC-only pairs such as the ligature ﬁ beside fi are not refused, and not checked by --verify |
