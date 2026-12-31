@@ -20634,8 +20634,11 @@ mod tests {
 
         // Source di luar modul tes dan di luar blok
         // registri itu sendiri.
+        // Checkout Windows bisa CRLF: normalkan
+        // dulu supaya pemisah modul tes ketemu.
         let source = std::fs::read_to_string(akar.join("src/main.rs"))
-            .expect("src/main.rs harus terbaca dari tes");
+            .expect("src/main.rs harus terbaca dari tes")
+            .replace("\r\n", "\n");
         let badan = source
             .split("\n#[cfg(test)]\nmod tests")
             .next()

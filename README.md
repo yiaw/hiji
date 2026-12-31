@@ -4,7 +4,7 @@
 
 **Repo A + repo B = one repo.** Hiji (Sundanese for "one") is a Rust CLI that merges two or more repositories into one complete repository. Each source lands in its own folder, and the commit history of every source stays traceable from the result. Formerly named gabung-repo.
 
-![Version: 0.76.0](https://img.shields.io/badge/version-0.76.0-blueviolet)
+![Version: 0.76.1](https://img.shields.io/badge/version-0.76.1-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange)
 ![Type: CLI](https://img.shields.io/badge/type-CLI-blue)
