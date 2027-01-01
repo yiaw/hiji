@@ -384,7 +384,7 @@ grep -q '"committer":null' "$TMP/out19d.json" || gagal "gabung --json tanpa --co
 # rusak ditolak invalid_trailer sebelum menulis, bareng --verify
 # ditolak sebelum memeriksa, tanpa flag trailers [], verify hasil
 # bertrailer dan hasil lama sama-sama lolos
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 grep -q -- "--trailer" "$TMP/help.txt" || gagal "help tidak menyebut --trailer"
 "$BIN" "$TMP/repo-a" "$TMP/repo-b" "$TMP/hasil-trailer" --dry-run --json \
   --trailer "Rilis=0.12.0" \
@@ -4537,7 +4537,7 @@ grep -q -- "--color\[=<always|auto|never>\]" "$TMP/help57.txt" \
   || gagal "help tidak menyebut sintaks --color"
 grep -q "hiji --color=always" "$TMP/help57.txt" \
   || gagal "help tidak ada contoh --color=always"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes color"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4785,7 +4785,7 @@ grep -q "hiji --no-progress" "$TMP/help58.txt" \
   || gagal "help tidak ada contoh --no-progress"
 grep -q "invalid_progress_quiet" "$TMP/help58.txt" \
   || gagal "help tidak menyebut invalid_progress_quiet"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes progress"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -4970,7 +4970,7 @@ grep -q "hiji --reflog-message=-penting" "$TMP/help59.txt" \
   || gagal "help tidak ada contoh --reflog-message=-penting"
 grep -q "invalid_reflog_message" "$TMP/help59.txt" \
   || gagal "help tidak menyebut invalid_reflog_message"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 [ "$(cd "$TMP/repo-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo A berubah sesudah tes reflog-message"
 [ "$(cd "$TMP/repo-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5208,7 +5208,7 @@ grep -q "hiji --depth=50" "$TMP/help60.txt" \
   || gagal "help tidak ada contoh --depth=50"
 grep -q "invalid_depth" "$TMP/help60.txt" \
   || gagal "help tidak menyebut invalid_depth"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 [ "$(cd "$TMP/repo-depth-a" && git status --porcelain | wc -l)" -eq 0 ] \
   || gagal "repo depth A berubah sesudah tes depth"
 [ "$(cd "$TMP/repo-depth-b" && git status --porcelain | wc -l)" -eq 0 ] \
@@ -5421,7 +5421,7 @@ grep -q "hiji --jobs=4" "$TMP/help61.txt" \
   || gagal "help tidak ada contoh --jobs=4"
 grep -q "invalid_jobs" "$TMP/help61.txt" \
   || gagal "help tidak menyebut invalid_jobs"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 for r in a b c d; do
   [ "$(cd "$TMP/repo-jobs-$r" && git status --porcelain | wc -l)" -eq 0 ] \
     || gagal "repo jobs $r berubah sesudah tes jobs"
@@ -5525,7 +5525,7 @@ grep -q -- "\[--filter <spec>\]" "$TMP/help62.txt" \
   || gagal "help tidak menyebut sintaks filter"
 grep -q "invalid_filter" "$TMP/help62.txt" \
   || gagal "help tidak menyebut invalid_filter"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 
 
 # 63. --timeout <detik>: batas ambil sumber remote
@@ -5604,7 +5604,7 @@ grep -q -- "\[--timeout <seconds>\]" "$TMP/help63.txt" \
   || gagal "help tidak menyebut sintaks timeout"
 grep -q "invalid_timeout" "$TMP/help63.txt" \
   || gagal "help tidak menyebut invalid_timeout"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 
 # 64. --retry <n>: ulangi ambil sumber remote yang
 # gagal sementara (Apollo/Loki/Wukong/Ares/Bestla/
@@ -5690,7 +5690,7 @@ grep -q -- "\[--retry <n>\]" "$TMP/help64.txt" \
   || gagal "help tidak menyebut sintaks retry"
 grep -q "invalid_retry" "$TMP/help64.txt" \
   || gagal "help tidak menyebut invalid_retry"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 
 # 65. --bundle <berkas>: git bundle hasil gabungan
 # (run 28 Des 20.01, tim Zeus+Aegir+Ra), json
@@ -5757,7 +5757,7 @@ grep -q -- "\[--bundle <file>\]" "$TMP/help65.txt" \
   || gagal "help tidak menyebut sintaks bundle"
 grep -q "invalid_bundle" "$TMP/help65.txt" \
   || gagal "help tidak menyebut invalid_bundle"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 
 # 66. --ipv4/-4 --ipv6/-6: batasi ambil sumber
 # remote ke satu keluarga IP (run 28 Des 21.01,
@@ -5892,7 +5892,7 @@ grep -q -- "\[--ipv4|--ipv6\]" "$TMP/help66.txt" \
   || gagal "help tidak menyebut sintaks ipv4/ipv6"
 grep -q "invalid_ip_version" "$TMP/help66.txt" \
   || gagal "help tidak menyebut invalid_ip_version"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 
 
 
@@ -6002,7 +6002,7 @@ PYEOF67E
 "$BIN" --help > help67.txt || gagal "--help gagal"
 grep -q "Relative source and output paths are resolved" help67.txt \
   || gagal "help tidak mendokumentasikan path relatif"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 # 68. path relatif argumen berkas/folder (0.53.2,
@@ -6192,7 +6192,7 @@ grep -q '"code":"invalid_separate_git_dir"' out68hilang3.json \
 "$BIN" --help > help68.txt || gagal "--help gagal"
 grep -q -- "--separate-git-dir paths: they are resolved once" help68.txt \
   || gagal "help tidak mendokumentasikan path relatif argumen berkas"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 # 69. --verify --bundle <berkas> (0.55.0, tim
@@ -6357,7 +6357,7 @@ grep -q -- "hiji --verify --bundle <file>" "$TMP/help69.txt" \
   || gagal "help tidak menyebut verify bundle"
 grep -q "bundle_not_found" "$TMP/help69.txt" \
   || gagal "help tidak menyebut bundle_not_found"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 
@@ -7688,7 +7688,7 @@ CONTOH77="$AKAR/examples/ci.sh"
 [ -x "$CONTOH77" ] || gagal "examples/ci.sh tidak ada/tidak executable"
 grep -qF '[examples/ci.sh](examples/ci.sh)' "$AKAR/README.md" \
   || gagal "README tidak menautkan examples/ci.sh"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 buat_repo ci77-a "isi CI A"
 buat_repo ci77-b "isi CI B"
 buat_repo ci77-c "isi CI C"
@@ -7917,7 +7917,7 @@ grep -qF "hiji --completion zsh > _hiji" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion zsh"
 grep -qF "hiji --completion fish >" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang completion fish"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 # halaman manual --man (0.56.0, tim Zeus+Aegir+Ra,
@@ -7949,7 +7949,7 @@ cmp -s "$TMP/man79.txt" "$TMP/man79-nogit.txt" \
 # struktur roff: .TH versi crate + tanggal tetap,
 # section wajib, murni ASCII tanpa ANSI/NUL,
 # newline akhir, tidak ada baris makro asing
-head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.85.0" "User Commands"' \
+head -1 "$TMP/man79.txt" | grep -qxF '.TH HIJI 1 "2026-12-30" "hiji 0.86.0" "User Commands"' \
   || gagal "--man baris .TH salah: $(head -1 "$TMP/man79.txt")"
 for bagian79 in ".SH NAME" ".SH SYNOPSIS" ".SH DESCRIPTION" ".SH OPTIONS" \
     ".SH EXAMPLES" ".EX" ".EE" '.SH "EXIT STATUS"' '.SH "SEE ALSO"'; do
@@ -8055,7 +8055,7 @@ grep -qF "hiji --man > hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh hiji --man > hiji.1"
 grep -qF "hiji --man > ~/.local/share/man/man1/hiji.1" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pasang man page"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 
@@ -8126,7 +8126,7 @@ grep -q 'invalid_message_template' "$TMP/out80j.json" \
   || gagal "template stdin tidak berkode invalid_message_template"
 grep -qF -- "--message-file - --json" "$AKAR/README.md" \
   || gagal "README tidak memuat contoh pipe stdin"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 
@@ -8372,7 +8372,7 @@ grep -qF -- '\-\-archive\-prefix' "$TMP/man81.txt" \
   || gagal "man tidak memuat --archive-prefix"
 grep -qF "hiji --output hasil-gabungan --archive hasil-gabungan.tar repo-a repo-b" \
   "$AKAR/README.md" || gagal "README tidak memuat contoh --archive"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 
@@ -8633,7 +8633,7 @@ grep -qF "not proof of source origin or authenticity" "$AKAR/README.md" \
   || gagal "README tidak menyebut arsip bukan bukti asal"
 grep -qF "gzip bytes are not promised identical" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte gzip tidak dijanjikan identik"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 
@@ -8930,7 +8930,7 @@ grep -qF "zip bytes are likewise not" "$AKAR/README.md" \
   || gagal "README tidak menyebut byte zip tidak dijanjikan identik"
 grep -qF 'merged.Tar.Gz' "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak menyebut merged.Tar.Gz"
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 # 84. --archive <berkas.tgz>: alias pendek tar+gzip
@@ -16494,7 +16494,7 @@ grep -qF ".tbz, in" "$AKAR/examples/ci.sh" \
 grep -qF "archive-lrz" "$AKAR/examples/ci.sh" \
   || gagal "contoh CI tidak punya tahap archive-lrz .tar.lrz"
 
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 
@@ -18154,7 +18154,245 @@ grep -qF 'same after Unicode NFKC compatibility normalisation' \
   "$AKAR/README.md" \
   || gagal "README tabel kode galat belum NFKC"
 
-[ "$("$BIN" --version)" = "hiji 0.85.0" ] || gagal "version bukan hiji 0.85.0"
+
+# --- 118. bentrok lipatan kapital penuh Unicode
+# antar nama folder tujuan (0.86.0, tim
+# Zeus+Aegir+Ra, ares/poseidon/apollo/
+# hephaestus/gna/tefnut/fuxi/isis): eszett
+# lawan ss, eszett kapital lawan ss, strasse
+# eszett lawan STRASSE, sigma akhir lawan
+# sigma, dan Sigma kapital lawan sigma akhir
+# ditolak path_case_collision sebelum menulis,
+# pesan menyebut kedua nama asli dan sama
+# sesudah lipatan kapital penuh Unicode; nama
+# tunggal tidak ditulis ulang; pasangan yang
+# juga butuh NFKC tetap
+# path_normalization_collision;
+# confusable/homoglyph di luar cakupan;
+# --verify tidak ikut menolak.
+buat_repo lipat118-sumber/repo-a "isi A118"
+buat_repo lipat118-sumber/repo-b "isi B118"
+buat_repo lipat118-sumber/repo-c "isi C118"
+ESZETT118=$(python3 -c "print(chr(0xdf))")
+ESZETTK118=$(python3 -c "print(chr(0x1e9e))")
+STRASSE118=$(python3 -c "print('stra'+chr(0xdf)+'e')")
+SIGMAA118=$(python3 -c "print(chr(0x3c2))")
+SIGMA118=$(python3 -c "print(chr(0x3c3))")
+SIGMAK118=$(python3 -c "print(chr(0x3a3))")
+mkdir -p "$TMP/lipat118-induk"
+"$BIN" --output "$TMP/lipat118-induk/hasil" \
+  "$TMP/lipat118-sumber/repo-a" \
+  "$TMP/lipat118-sumber/repo-b" \
+  --nama "$ESZETT118" --nama ss --json \
+  > "$TMP/out118.json" 2>/dev/null
+KODE118=$?
+[ "$KODE118" -eq 1 ] \
+  || gagal "eszett+ss exit-nya $KODE118, harusnya 1"
+grep -q '"code":"path_case_collision"' "$TMP/out118.json" \
+  || gagal "eszett+ss kodenya bukan path_case_collision"
+grep -qF "'$ESZETT118'" "$TMP/out118.json" \
+  || gagal "pesan eszett tidak menyebut nama eszett persis"
+grep -qF "'ss'" "$TMP/out118.json" \
+  || gagal "pesan eszett tidak menyebut nama ss persis"
+grep -qF 'sama sesudah lipatan kapital penuh Unicode' \
+  "$TMP/out118.json" \
+  || gagal "pesan eszett tidak menyebut lipatan kapital penuh Unicode"
+grep -qF "menjadi 'ss'" "$TMP/out118.json" \
+  || gagal "pesan eszett tidak menyebut bentuk lipatan ss"
+[ -z "$(find "$TMP/lipat118-induk" -mindepth 1)" ] \
+  || gagal "eszett+ss meninggalkan berkas di folder induk"
+[ -z "$(git -C "$TMP/lipat118-sumber/repo-a" status --porcelain)" ] \
+  || gagal "sumber A118 berubah sesudah penolakan"
+[ -z "$(git -C "$TMP/lipat118-sumber/repo-b" status --porcelain)" ] \
+  || gagal "sumber B118 berubah sesudah penolakan"
+# pasangan wajib lain, bentuk teks dan json
+for PASANGAN118 in \
+  "$ESZETTK118 ss" "$STRASSE118 STRASSE" \
+  "$SIGMAA118 $SIGMA118" "$SIGMAK118 $SIGMAA118" \
+  "$SIGMA118 $SIGMAA118"; do
+  set -- $PASANGAN118
+  "$BIN" --output "$TMP/hasil118-pasangan" \
+    "$TMP/lipat118-sumber/repo-a" \
+    "$TMP/lipat118-sumber/repo-b" \
+    --nama "$1" --nama "$2" --json \
+    > "$TMP/out118-pasangan.json" 2>/dev/null
+  KODE118=$?
+  [ "$KODE118" -eq 1 ] \
+    || gagal "pasangan lipatan $1+$2 exit-nya $KODE118, harusnya 1"
+  grep -q '"code":"path_case_collision"' \
+    "$TMP/out118-pasangan.json" \
+    || gagal "pasangan lipatan $1+$2 kodenya bukan path_case_collision"
+  grep -qF "'$1'" "$TMP/out118-pasangan.json" \
+    || gagal "pesan pasangan lipatan tidak menyebut $1 persis"
+  grep -qF "'$2'" "$TMP/out118-pasangan.json" \
+    || gagal "pesan pasangan lipatan tidak menyebut $2 persis"
+  grep -qF 'sama sesudah lipatan kapital penuh Unicode' \
+    "$TMP/out118-pasangan.json" \
+    || gagal "pesan pasangan lipatan $1+$2 tidak menyebut lipatan penuh"
+  [ ! -e "$TMP/hasil118-pasangan" ] \
+    || gagal "pasangan lipatan $1+$2 meninggalkan output"
+done
+# urutan ditukar, bentuk teks
+"$BIN" --output "$TMP/hasil118-tukar" \
+  "$TMP/lipat118-sumber/repo-a" \
+  "$TMP/lipat118-sumber/repo-b" \
+  --nama ss --nama "$ESZETT118" \
+  > "$TMP/out118-tukar.txt" 2>&1
+KODE118=$?
+[ "$KODE118" -eq 1 ] \
+  || gagal "ss+eszett exit-nya $KODE118, harusnya 1"
+grep -qF "$ESZETT118" "$TMP/out118-tukar.txt" \
+  || gagal "pesan tukar tidak menyebut nama eszett persis"
+[ ! -e "$TMP/hasil118-tukar" ] \
+  || gagal "ss+eszett meninggalkan output"
+# tiga repo, pasangan bentrok posisi kedua-ketiga
+"$BIN" --output "$TMP/hasil118-tiga" \
+  "$TMP/lipat118-sumber/repo-a" \
+  "$TMP/lipat118-sumber/repo-b" \
+  "$TMP/lipat118-sumber/repo-c" \
+  --nama bar --nama "$SIGMAA118" --nama "$SIGMA118" --json \
+  > "$TMP/out118-tiga.json" 2>/dev/null
+KODE118=$?
+[ "$KODE118" -eq 1 ] \
+  || gagal "tiga repo sigma exit-nya $KODE118, harusnya 1"
+grep -q '"code":"path_case_collision"' "$TMP/out118-tiga.json" \
+  || gagal "tiga repo sigma kodenya salah"
+[ ! -e "$TMP/hasil118-tiga" ] \
+  || gagal "tiga repo sigma meninggalkan output"
+# bentuk dua repo --nama-a/--nama-b
+"$BIN" "$TMP/lipat118-sumber/repo-a" \
+  "$TMP/lipat118-sumber/repo-b" "$TMP/hasil118-ab" \
+  --nama-a "$STRASSE118" --nama-b STRASSE --json \
+  > "$TMP/out118-ab.json" 2>/dev/null
+KODE118=$?
+[ "$KODE118" -eq 1 ] \
+  || gagal "--nama-a/b strasse exit-nya $KODE118, harusnya 1"
+grep -q '"code":"path_case_collision"' "$TMP/out118-ab.json" \
+  || gagal "--nama-a/b strasse kodenya salah"
+[ ! -e "$TMP/hasil118-ab" ] \
+  || gagal "--nama-a/b strasse meninggalkan output"
+# --dry-run --json: kode sama, tidak menulis
+"$BIN" --output "$TMP/hasil118-dry" \
+  "$TMP/lipat118-sumber/repo-a" \
+  "$TMP/lipat118-sumber/repo-b" \
+  --nama "$ESZETT118" --nama ss --dry-run --json \
+  > "$TMP/out118-dry.json" 2>/dev/null
+KODE118=$?
+[ "$KODE118" -eq 1 ] \
+  || gagal "dry-run eszett exit-nya $KODE118, harusnya 1"
+grep -q '"dry_run":true' "$TMP/out118-dry.json" \
+  || gagal "dry-run eszett bukan bentuk dry-run"
+grep -q '"code":"path_case_collision"' "$TMP/out118-dry.json" \
+  || gagal "dry-run eszett kodenya salah"
+[ ! -e "$TMP/hasil118-dry" ] \
+  || gagal "dry-run eszett membuat output"
+# --from: folder sumber eszett lawan ss, nama
+# turunan akhirnya bentrok sesudah lipatan penuh
+buat_repo "lipat118-from/$ESZETT118" "isi eszett from"
+buat_repo "lipat118-from/ss" "isi ss from"
+"$BIN" --output "$TMP/hasil118-from" \
+  --from "$TMP/lipat118-from" --json \
+  > "$TMP/out118-from.json" 2>/dev/null
+KODE118=$?
+[ "$KODE118" -eq 1 ] \
+  || gagal "--from eszett exit-nya $KODE118, harusnya 1"
+grep -q '"code":"path_case_collision"' "$TMP/out118-from.json" \
+  || gagal "--from eszett kodenya salah"
+[ ! -e "$TMP/hasil118-from" ] \
+  || gagal "--from eszett meninggalkan output"
+# pasangan yang juga butuh NFKC tetap bentrok
+# normalisasi, bukan digeser jadi bentrok
+# kapital: SS lebar penuh lawan eszett
+SSLEBAR118=$(python3 -c "print(chr(0xff33)+chr(0xff33))")
+"$BIN" --output "$TMP/hasil118-nfkc" \
+  "$TMP/lipat118-sumber/repo-a" \
+  "$TMP/lipat118-sumber/repo-b" \
+  --nama "$SSLEBAR118" --nama "$ESZETT118" --json \
+  > "$TMP/out118-nfkc.json" 2>/dev/null
+KODE118=$?
+[ "$KODE118" -eq 1 ] \
+  || gagal "SS lebar penuh+eszett exit-nya $KODE118, harusnya 1"
+grep -q '"code":"path_normalization_collision"' \
+  "$TMP/out118-nfkc.json" \
+  || gagal "SS lebar penuh+eszett kodenya bukan path_normalization_collision"
+[ ! -e "$TMP/hasil118-nfkc" ] \
+  || gagal "SS lebar penuh+eszett meninggalkan output"
+# nama tunggal eszett dan sigma akhir yang
+# tidak bentrok lolos persis byte-nya, tidak
+# ditulis ulang jadi ss atau sigma
+"$BIN" --output "$TMP/hasil118-tunggal" \
+  "$TMP/lipat118-sumber/repo-a" \
+  "$TMP/lipat118-sumber/repo-b" \
+  --nama "$ESZETT118" --nama "$SIGMAA118" > /dev/null \
+  || gagal "gabung nama eszett+sigma akhir tunggal gagal"
+[ "$(cat "$TMP/hasil118-tunggal/$ESZETT118/isi.txt")" = "isi A118" ] \
+  || gagal "isi folder eszett tunggal salah"
+[ "$(cat "$TMP/hasil118-tunggal/$SIGMAA118/isi.txt")" = "isi B118" ] \
+  || gagal "isi folder sigma akhir tunggal salah"
+[ ! -e "$TMP/hasil118-tunggal/ss" ] \
+  || gagal "nama eszett tunggal ditulis ulang jadi ss"
+[ ! -e "$TMP/hasil118-tunggal/$SIGMA118" ] \
+  || gagal "nama sigma akhir tunggal ditulis ulang jadi sigma"
+git -C "$TMP/hasil118-tunggal" -c core.quotepath=false \
+  ls-tree --name-only HEAD | grep -Fxq "$ESZETT118" \
+  || gagal "pohon git tidak memuat nama eszett persis"
+git -C "$TMP/hasil118-tunggal" -c core.quotepath=false \
+  ls-tree --name-only HEAD | grep -Fxq "$SIGMAA118" \
+  || gagal "pohon git tidak memuat nama sigma akhir persis"
+# confusable/homoglyph di luar cakupan: a Kiril
+# lawan a Latin tetap lolos
+AKIRIL118=$(python3 -c "print(chr(0x430))")
+"$BIN" --output "$TMP/hasil118-kiril" \
+  "$TMP/lipat118-sumber/repo-a" \
+  "$TMP/lipat118-sumber/repo-b" \
+  --nama "$AKIRIL118" --nama a > /dev/null \
+  || gagal "gabung a Kiril+a Latin harusnya lolos"
+[ "$(cat "$TMP/hasil118-kiril/a/isi.txt")" = "isi B118" ] \
+  || gagal "isi folder a Latin salah"
+# --verify tidak ikut: hasil yang foldernya
+# eszett dan ss tetap lolos diverifikasi
+cp -r "$TMP/hasil118-tunggal" "$TMP/verif118"
+git -C "$TMP/verif118" mv "$SIGMAA118" ss
+git -C "$TMP/verif118" commit -qm "ganti nama sigma akhir jadi ss"
+"$BIN" --verify "$TMP/verif118" \
+  "$TMP/lipat118-sumber/repo-a" \
+  "$TMP/lipat118-sumber/repo-b" \
+  --nama "$ESZETT118" --nama ss --json \
+  > "$TMP/out118-verify.json" \
+  || gagal "verify folder eszett+ss harusnya lolos"
+grep -q '"ok":true' "$TMP/out118-verify.json" \
+  || gagal "verify folder eszett+ss tidak ok"
+# permukaan: help, man, completion, README
+# menyebut sejak 0.86.0 dan lipatan penuh
+"$BIN" --help > "$TMP/help118.txt" || gagal "help 118 gagal"
+grep -qF 'since 0.86.0' "$TMP/help118.txt" \
+  || gagal "help tidak menyebut sejak 0.86.0"
+grep -qF 'full Unicode case folding' "$TMP/help118.txt" \
+  || gagal "help tidak menyebut full Unicode case folding"
+grep -qF 'confusable/homoglyph' "$TMP/help118.txt" \
+  || gagal "help tidak menyebut confusable/homoglyph di luar cakupan"
+"$BIN" --man > "$TMP/man118.txt" || gagal "man 118 gagal"
+grep -qF 'since 0.86.0' "$TMP/man118.txt" \
+  || gagal "man tidak menyebut sejak 0.86.0"
+grep -qF 'full Unicode case folding' "$TMP/man118.txt" \
+  || gagal "man tidak menyebut full Unicode case folding"
+"$BIN" --completion zsh > "$TMP/comp118.zsh" \
+  || gagal "completion zsh 118 gagal"
+grep -qF 'since 0.86.0' "$TMP/comp118.zsh" \
+  || gagal "completion zsh tidak menyebut sejak 0.86.0"
+"$BIN" --completion fish > "$TMP/comp118.fish" \
+  || gagal "completion fish 118 gagal"
+grep -qF 'since 0.86.0' "$TMP/comp118.fish" \
+  || gagal "completion fish tidak menyebut sejak 0.86.0"
+grep -qF 'since 0.86.0' "$AKAR/README.md" \
+  || gagal "README tidak menyebut sejak 0.86.0"
+grep -qF 'same after full Unicode case folding' \
+  "$AKAR/README.md" \
+  || gagal "README tabel kode galat belum lipatan penuh"
+grep -qF 'Confusable or homoglyph' "$AKAR/README.md" \
+  || gagal "README tidak menyebut confusable/homoglyph di luar cakupan"
+
+[ "$("$BIN" --version)" = "hiji 0.86.0" ] || gagal "version bukan hiji 0.86.0"
 cd "$TMP"
 
 echo "SEMUA TES LULUS"
